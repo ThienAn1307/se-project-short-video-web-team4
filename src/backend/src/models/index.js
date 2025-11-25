@@ -1,0 +1,63 @@
+// MySQL Models (Sequelize)
+const User = require("./User_mysql");
+const Follow = require("./Follow_mysql");
+const Category = require("./Category_mysql");
+const Notification = require("./Notification_mysql");
+const Report = require("./Report_mysql");
+const Admin = require("./Admin_mysql");
+
+// MongoDB Models (Mongoose)
+const Video = require("./Video_mongo");
+const VideoAsset = require("./VideoAsset_mongo");
+const Comment = require("./Comment_mongo");
+const Like = require("./Like_mongo");
+const Share = require("./Share_mongo");
+const Hashtag = require("./Hashtag_mongo");
+const Playlist = require("./Playlist_mongo");
+const SearchHistory = require("./SearchHistory_mongo");
+const WatchHistory = require("./WatchHistory_mongo");
+
+// Định nghĩa quan hệ MySQL (Sequelize Associations)
+const setupAssociations = () => {
+  // User - Follow relationships
+  User.hasMany(Follow, { as: "followers", foreignKey: "following_id" });
+  User.hasMany(Follow, { as: "following", foreignKey: "follower_id" });
+  Follow.belongsTo(User, { as: "follower", foreignKey: "follower_id" });
+  Follow.belongsTo(User, { as: "followedUser", foreignKey: "following_id" });
+
+  // User - Notification
+  User.hasMany(Notification, { foreignKey: "user_id" });
+  Notification.belongsTo(User, { foreignKey: "user_id" });
+
+  // User - Report
+  User.hasMany(Report, { as: "reports", foreignKey: "reporter_id" });
+  Report.belongsTo(User, { as: "reporter", foreignKey: "reporter_id" });
+
+  // Admin - Report
+  Admin.hasMany(Report, { as: "reviewedReports", foreignKey: "reviewed_by" });
+  Report.belongsTo(Admin, { as: "reviewer", foreignKey: "reviewed_by" });
+};
+
+module.exports = {
+  // MySQL Models
+  User,
+  Follow,
+  Category,
+  Notification,
+  Report,
+  Admin,
+
+  // MongoDB Models
+  Video,
+  VideoAsset,
+  Comment,
+  Like,
+  Share,
+  Hashtag,
+  Playlist,
+  SearchHistory,
+  WatchHistory,
+
+  // Setup function
+  setupAssociations,
+};
