@@ -1,7 +1,9 @@
-const express = require("express");
-const cors = require("cors");
+const express = require('express');
+const cors = require('cors');
+// ????
 require("dotenv").config();
 
+const jwt = requrie('jsonwebtoken');
 // Import kết nối DB
 const { connectMySQL, sequelize } = require("./config/mysql");
 const connectMongoDB = require("./config/mongo");
@@ -11,11 +13,16 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(cors());
-app.use(express.json()); // Để đọc JSON từ body request
+// Để đọc JSON từ body request
+app.use(express.json()); 
 
-// Route kiểm tra server
-app.get("/", (req, res) => {
-  res.send("TikTok Clone API is running...");
+
+app.post("/login", (req, res) => {
+  // Authentication User
+  
+  const username = req.body.username;
+  const user = {name: username, }
+  jwt.sign()
 });
 
 // Khởi động Server
