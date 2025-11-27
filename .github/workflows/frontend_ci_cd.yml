@@ -1,0 +1,38 @@
+# .github/workflows/frontend_ci_cd.yml
+name: 1. Frontend CI/CD (src/frontend)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/frontend/**' # Chỉ chạy khi thay đổi code Frontend
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/frontend/**' # Chỉ chạy khi PR liên quan đến Frontend
+
+jobs:
+  build-and-test-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Frontend Dependencies
+        run: npm install
+        working-directory: ./src/frontend # RẤT QUAN TRỌNG: Chạy lệnh trong thư mục frontend
+
+      - name: Run Frontend Tests
+        run: npm run test
+        working-directory: ./src/frontend
+        
+      - name: Build Frontend Application
+        run: npm run build
+        working-directory: ./src/frontend
