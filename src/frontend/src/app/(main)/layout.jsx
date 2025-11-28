@@ -2,7 +2,7 @@ import React from 'react';
 import Navbar from '../../components/layout/Navbar';
 import Sidebar from '../../components/layout/Sidebar';
 
-export default function MainLayout({ children }: { children: React.ReactNode }) {
+export default function MainLayout({ children }) {
   return (
     <div className="flex flex-col h-screen w-full bg-[#121212] text-white">
       {/* 1. Navbar dính trên cùng */}

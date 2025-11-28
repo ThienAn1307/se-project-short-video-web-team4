@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({ children }) {
   return (
     <div className="flex h-screen bg-slate-100">
       <aside className="w-64 bg-slate-800 text-white">
