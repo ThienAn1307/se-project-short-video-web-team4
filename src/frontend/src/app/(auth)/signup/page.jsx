@@ -54,7 +54,7 @@ export default function Page() {
                             type="submit"
                             className="w-full text-center text-red-500 font-bold mt-2 hover:underline"
                         >
-                            Đăng ký
+                            Đăng Ký
                         </button>
                     </form>
 
