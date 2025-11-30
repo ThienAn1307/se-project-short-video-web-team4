@@ -2,10 +2,15 @@ const AuthService = require("../services/auth.service");
 
 const AuthController = {
   async register(req, res) {
+    console.log("req.body =", req.body);
     try {
-      const result = await AuthService.register(req.body);
-      res.json(result);
+      const user = await AuthService.register(req.body);
+      return res.status(201).json({
+        message: "Register success",
+        user
+      });
     } catch (err) {
+      console.error("REGISTER ERROR:", err);
       res.status(400).json({ message: err.message });
     }
   },
