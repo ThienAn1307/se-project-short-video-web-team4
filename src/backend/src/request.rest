@@ -1,0 +1,37 @@
+### File này dùng để test request từ user
+### 1. REGISTER
+POST http://localhost:5001/auth/register
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "password": "123456"
+}
+
+
+### 2. LOGIN (nhận accessToken + refreshToken)
+POST http://localhost:5001/auth/login
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "password": "123456"
+}
+
+
+### 3. REFRESH TOKEN (đổi access token mới)
+POST http://localhost:5001/auth/token
+Content-Type: application/json
+
+{
+  "refreshToken": "{{ refreshToken }}"
+}
+
+
+### 4. LOGOUT (xóa refresh token khỏi server)
+POST http://localhost:5001/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{ refreshToken }}"
+}

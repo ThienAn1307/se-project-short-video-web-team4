@@ -16,6 +16,7 @@ const Hashtag = require("./Hashtag_mongo");
 const Playlist = require("./Playlist_mongo");
 const SearchHistory = require("./SearchHistory_mongo");
 const WatchHistory = require("./WatchHistory_mongo");
+const RefreshToken = require("./RefreshToken.model");
 
 // Định nghĩa quan hệ MySQL (Sequelize Associations)
 const setupAssociations = () => {
@@ -57,6 +58,7 @@ module.exports = {
   Playlist,
   SearchHistory,
   WatchHistory,
+  RefreshToken,
 
   // Setup function
   setupAssociations,
