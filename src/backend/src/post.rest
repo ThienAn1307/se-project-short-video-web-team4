@@ -1,0 +1,181 @@
+### ============================================
+### POST API CRUD OPERATIONS TEST
+### ============================================
+
+@baseUrl = http://localhost:3000/api
+
+### Setup Variables
+@contentType = application/json
+
+### ============================================
+### 1. AUTHENTICATION - Register and Login
+### ============================================
+
+### Register a new user for testing
+POST {{baseUrl}}/auth/register
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser",
+  "email": "testuser@example.com",
+  "password": "password123"
+}
+
+### Login to get access token
+POST {{baseUrl}}/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser",
+  "password": "password123"
+}
+
+### ============================================
+### 2. CREATE POST (Protected)
+### ============================================
+
+### Create a new post
+POST {{baseUrl}}/posts
+Content-Type: {{contentType}}
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+{
+  "category_id": 1,
+  "title": "Amazing short video tutorial",
+  "description": "Learn how to create amazing short videos with simple tips",
+  "video_url": "https://example.com/videos/tutorial.mp4",
+  "thumbnail_url": "https://example.com/thumbnails/tutorial.jpg",
+  "duration": 120,
+  "is_public": true,
+  "hashtags": ["tutorial", "video", "learn"],
+  "music": {
+    "title": "Background Music",
+    "artist": "Artist Name",
+    "url": "https://example.com/music.mp3"
+  }
+}
+
+### Create another post for testing
+POST {{baseUrl}}/posts
+Content-Type: {{contentType}}
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+{
+  "category_id": 2,
+  "title": "Funny dance challenge",
+  "description": "Join our dance challenge and show your moves!",
+  "video_url": "https://example.com/videos/dance.mp4",
+  "thumbnail_url": "https://example.com/thumbnails/dance.jpg",
+  "duration": 45,
+  "is_public": true,
+  "hashtags": ["dance", "challenge", "funny"]
+}
+
+### ============================================
+### 3. READ OPERATIONS
+### ============================================
+
+### Get all posts (with pagination)
+GET {{baseUrl}}/posts?page=1&limit=10&sortBy=-createdAt
+Content-Type: {{contentType}}
+
+### Get all posts by category
+GET {{baseUrl}}/posts?page=1&limit=10&category_id=1
+Content-Type: {{contentType}}
+
+### Get posts sorted by views
+GET {{baseUrl}}/posts?page=1&limit=10&sortBy=-views_count
+Content-Type: {{contentType}}
+
+### Get single post by ID
+GET {{baseUrl}}/posts/REPLACE_WITH_POST_ID
+Content-Type: {{contentType}}
+
+### Get posts by user ID
+GET {{baseUrl}}/posts/user/1?page=1&limit=10
+Content-Type: {{contentType}}
+
+### Get trending posts
+GET {{baseUrl}}/posts/trending/posts?limit=10
+Content-Type: {{contentType}}
+
+### Get trending posts by category
+GET {{baseUrl}}/posts/trending/posts?limit=10&category_id=1
+Content-Type: {{contentType}}
+
+### ============================================
+### 4. SEARCH OPERATIONS
+### ============================================
+
+### Search posts by keyword
+GET {{baseUrl}}/posts/search/posts?keyword=tutorial&page=1&limit=10
+Content-Type: {{contentType}}
+
+### Search posts by hashtag
+GET {{baseUrl}}/posts/search/posts?hashtag=dance&page=1&limit=10
+Content-Type: {{contentType}}
+
+### Search by both keyword and hashtag
+GET {{baseUrl}}/posts/search/posts?keyword=video&hashtag=tutorial&page=1&limit=10
+Content-Type: {{contentType}}
+
+### ============================================
+### 5. UPDATE POST (Protected)
+### ============================================
+
+### Update post title and description
+PUT {{baseUrl}}/posts/REPLACE_WITH_POST_ID
+Content-Type: {{contentType}}
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+{
+  "title": "Updated - Amazing short video tutorial",
+  "description": "Learn how to create amazing short videos with advanced tips and tricks"
+}
+
+### Update post visibility
+PUT {{baseUrl}}/posts/REPLACE_WITH_POST_ID
+Content-Type: {{contentType}}
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+{
+  "is_public": false
+}
+
+### Update post hashtags
+PUT {{baseUrl}}/posts/REPLACE_WITH_POST_ID
+Content-Type: {{contentType}}
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+{
+  "hashtags": ["updated", "hashtag", "new"]
+}
+
+### ============================================
+### 6. INCREMENT VIEWS
+### ============================================
+
+### Increment views count
+POST {{baseUrl}}/posts/REPLACE_WITH_POST_ID/views
+Content-Type: {{contentType}}
+
+### ============================================
+### 7. DELETE POST (Protected)
+### ============================================
+
+### Delete a post (soft delete)
+DELETE {{baseUrl}}/posts/REPLACE_WITH_POST_ID
+Content-Type: {{contentType}}
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+### ============================================
+### NOTES
+### ============================================
+### 
+### 1. Replace "YOUR_ACCESS_TOKEN" with the token from login response
+### 2. Replace "REPLACE_WITH_POST_ID" with actual post ID from create/get operations
+### 3. All endpoints except search, trending, and get operations require authentication
+### 4. Delete uses soft delete - sets is_deleted flag instead of removing from database
+### 5. Update only allows updating specific fields: title, description, thumbnail_url, is_public, hashtags, music
+### 6. Views increment endpoint is public - no authentication required
+###
