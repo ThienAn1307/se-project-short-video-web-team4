@@ -1,17 +1,24 @@
 "use client";
 import Link from 'next/link';
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search } from "lucide-react";
 
 export default function Sidebar({ isOpen, onClose }) {
+  const router = useRouter();
+
   const menuItems = [
-    { name: 'Đề xuất', icon: <Home size={22} />, active: true },
-    { name: 'Khám phá', icon: <Compass size={22} />, active: false },
-    { name: 'Đã theo dõi', icon: <UserCheck size={22} />, active: false },
-    { name: 'Tải lên', icon: <Upload size={22} />, active: false },
-    { name: 'Hồ sơ', icon: <User size={22} />, active: false },
-    { name: 'Thêm', icon: <MoreHorizontal size={22} />, active: false },
+    { name: 'Đề xuất', icon: <Home size={22} />, active: true, href: '/' },
+    { name: 'Khám phá', icon: <Compass size={22} />, active: false, href: '/explore' },
+    { name: 'Đã theo dõi', icon: <UserCheck size={22} />, active: false, href: '/login' },
+    { name: 'Tải lên', icon: <Upload size={22} />, active: false, href: '/login' },
+    { name: 'Hồ sơ', icon: <User size={22} />, active: false, href: '/login' },
+    { name: 'Thêm', icon: <MoreHorizontal size={22} />, active: false, href: '/login' },
   ];
+
+  const handleLoginRedirect = () => {
+    router.push('/login');
+  };
 
   return (
     <>
@@ -79,7 +86,7 @@ export default function Sidebar({ isOpen, onClose }) {
         <nav className="flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 xl:px-2 flex flex-col">
           {menuItems.map((item, index) => (
             <Link
-              href="#"
+              href={item.href}
               key={index}
               className={`
                 flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
@@ -98,9 +105,11 @@ export default function Sidebar({ isOpen, onClose }) {
           
           {/* Footer Button */}
           <div className="mt-4 px-3 md:px-1 xl:px-2 w-full">
-            <button className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg shadow-sm flex justify-center items-center">
-              <span className="block md:hidden xl:block">Đăng nhập</span>
-              <span className="hidden md:block xl:hidden text-sm">Đăn...</span> 
+            <button 
+              onClick={handleLoginRedirect}
+              className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg shadow-sm flex justify-center items-center">
+                <span className="block md:hidden xl:block">Đăng nhập</span>
+                <span className="hidden md:block xl:hidden text-sm">Đăn...</span> 
             </button>
           </div>
         </nav>

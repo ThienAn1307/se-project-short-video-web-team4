@@ -1,9 +1,11 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Music, Flag, Forward, Play, Volume2, VolumeX } from "lucide-react";
 import CommentSection from "./CommentSection";
 
 export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
+  const router = useRouter();
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false); 
   const [isMuted, setIsMuted] = useState(false);
@@ -13,6 +15,11 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
   const toggleComment = () => setIsCommentOpen(!isCommentOpen);
 
   // --- LOGIC XỬ LÝ CLICK THỦ CÔNG ---
+  const handleGuestAction = (e) => {
+    e.stopPropagation(); // Ngăn không cho click xuyên qua làm Play/Pause video
+    router.push('/login');
+  };
+
   const handleVideoPress = () => {
     if (!isVideo || !videoRef.current) return;
     
@@ -34,7 +41,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
   // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 60%)
   // Tự động dừng khi video trượt ra ngoài
   useEffect(() => {
-    if (!isVideo || !videoRef.current) return;
+    if (!isVideo) return;
 
     const options = {
       root: null,
@@ -44,11 +51,13 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
+        const videoElement = videoRef.current;
+
         if (entry.isIntersecting) {
           // Video lọt vào khung hình -> Phát
-          if (videoRef.current) {
-            videoRef.current.currentTime = 0;
-            const playPromise = videoRef.current.play();
+          if (videoElement) {
+            videoElement.currentTime = 0;
+            const playPromise = videoElement.play();
             if (playPromise !== undefined) {
               playPromise
                 .then(() => setIsPlaying(true))
@@ -57,14 +66,18 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
           }
         } else {
           // Video trượt ra ngoài -> Dừng ngay
-          videoRef.current.pause();
+          videoElement?.pause(); 
           setIsPlaying(false);
         }
       });
     };
 
     const observer = new IntersectionObserver(handleIntersection, options);
-    observer.observe(videoRef.current);
+    
+    // Kiểm tra lần nữa trước khi observe
+    if (videoRef.current) {
+        observer.observe(videoRef.current);
+    }
 
     // Cleanup khi component unmount
     return () => {
@@ -151,24 +164,49 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
             md:static md:justify-end md:h-full md:pb-8 md:ml-6
         `}>
              <div className="relative cursor-pointer group mb-2 transition-transform hover:scale-110">
-                <div className="w-12 h-12 rounded-full border border-white md:border-gray-200 overflow-hidden">
-                    <img src={data.avatarUrl} className="w-full h-full object-cover" />
+                <div 
+                    onClick={() => router.push(`/@${data.username}`)} // Chuyển hướng sang trang Profile
+                    className="w-12 h-12 rounded-full border border-white md:border-gray-200 overflow-hidden cursor-pointer"
+                >
+                    <img src={data.avatarUrl} className="w-full h-full object-cover" alt="avatar" />
                 </div>
-                <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-[#FE2C55] rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-white text-xs shadow-sm">+</div>
+
+                <div 
+                    onClick={(e) => {
+                        e.stopPropagation(); // Ngăn không cho click lan xuống Avatar (tránh mở Profile nhầm)
+                        handleGuestAction(e);
+                    }}
+                    className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-[#FE2C55] rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-white text-xs shadow-sm cursor-pointer hover:bg-[#e62a4d]"
+                >
+                    +
+                </div>
             </div>
 
-            <ActionButton icon={<Heart size={28} />} count={data.likes} />
+            {/* Like: Bắt login */}
+            <div onClick={handleGuestAction}>
+                <ActionButton icon={<Heart size={28} />} count={data.likes} />
+            </div>
             
+            {/* Comment: Giữ nguyên để MỞ BẢNG COMMENT (Cho xem, chưa bắt login) */}
             <div onClick={toggleComment}>
-                <ActionButton 
-                    icon={<MessageCircle size={28} className={isCommentOpen ? "md:fill-black" : ""} />} 
-                    count={data.comments} 
-                />
+                <ActionButton icon={<MessageCircle size={28} className={isCommentOpen ? "md:fill-black" : ""} />} count={data.comments} />
             </div>
 
-            <ActionButton icon={<Bookmark size={28} />} count={data.saves} />
-            <ActionButton icon={<Forward size={30} />} count={data.shares} />
-            <ActionButton icon={<Flag size={28} />} />
+            {/* Save: Bắt login */}
+            <div onClick={handleGuestAction}>
+                <ActionButton icon={<Bookmark size={28} />} count={data.saves} />
+            </div>
+
+
+            {/* Share: Bắt login */}
+            <div onClick={handleGuestAction}>
+                <ActionButton icon={<Forward size={30} />} count={data.shares} />
+            </div>
+
+            {/* Report: Bắt login */}
+            <div onClick={handleGuestAction}>
+                <ActionButton icon={<Flag size={28} />} />
+            </div>
             
             {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
              <div className={`

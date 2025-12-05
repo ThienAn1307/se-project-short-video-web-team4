@@ -1,6 +1,10 @@
+"use client";
+import { useRouter } from "next/navigation";
 import { X, Heart } from "lucide-react";
 
 export default function CommentSection({ onClose }) {
+  const router = useRouter();
+
   // Mock Data (Giữ nguyên để hiển thị danh sách comment)
   const comments = [
     { user: "danhcadoixinlink", text: "Cho mình xin link giày với sốp ơi", time: "5-12", likes: 5 },
@@ -80,8 +84,10 @@ export default function CommentSection({ onClose }) {
 
       {/* === FOOTER (NÚT ĐĂNG NHẬP) === */}
       <div className="p-3 md:p-4 border-t border-gray-100 bg-white shrink-0 pb-6 md:pb-4">
-        <button className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg">
-          Đăng nhập để bình luận
+        <button 
+          onClick={() => router.push('/login')}
+          className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg">
+            Đăng nhập để bình luận
         </button>
       </div>
     </div>
