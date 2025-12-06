@@ -2,18 +2,39 @@
 import Link from 'next/link';
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search } from "lucide-react";
+import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell } from "lucide-react";
 
-export default function Sidebar({ isOpen, onClose }) {
+export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
   const router = useRouter();
 
+  // Mock Data: Danh sách người đã follow (Chỉ hiện khi đã đăng nhập)
+  const followingAccounts = [
+    { id: 1, name: "No money no life", username: "toi_can_tien", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" },
+    { id: 2, name: "Nô lệ deadline", username: "deadline_king", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka" },
+    { id: 3, name: "Mèo Béo", username: "fat_cat_99", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mittens" },
+    { id: 4, name: "Coder Vie", username: "dev_xin_so", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Dev" },
+    { id: 5, name: "Travel Holic", username: "di_de_tro_ve", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Travel" },
+  ];
+  
   const menuItems = [
-    { name: 'Đề xuất', icon: <Home size={22} />, active: true, href: '/' },
-    { name: 'Khám phá', icon: <Compass size={22} />, active: false, href: '/explore' },
-    { name: 'Đã theo dõi', icon: <UserCheck size={22} />, active: false, href: '/login' },
-    { name: 'Tải lên', icon: <Upload size={22} />, active: false, href: '/login' },
-    { name: 'Hồ sơ', icon: <User size={22} />, active: false, href: '/login' },
-    { name: 'Thêm', icon: <MoreHorizontal size={22} />, active: false, href: '/login' },
+    // Các mục cơ bản (Luôn hiện)
+    { name: 'Đề xuất', icon: <Home size={20} />, active: true, href: '/' },
+    { name: 'Khám phá', icon: <Compass size={20} />, active: false, href: '/explore' },
+    
+    // Mục Follow (User -> link thật, Guest -> login)
+    { name: 'Đã theo dõi', icon: <UserCheck size={20} />, active: false, href: isLoggedIn ? '/following' : '/login' },
+
+    // Các mục chỉ hiện khi đã đăng nhập
+    ...(isLoggedIn ? [
+        { name: 'Bạn bè', icon: <Users size={20} />, active: false, href: '/friends' },
+        { name: 'Tin nhắn', icon: <Send size={20} />, active: false, href: '/messages' },
+        { name: 'Hoạt động', icon: <Bell size={20} />, active: false, href: '/notifications' }
+    ] : []),
+
+    // Các mục cơ bản (Luôn hiện)
+    { name: 'Tải lên', icon: <Upload size={20} />, active: false, href: isLoggedIn ? '/upload' : '/login' },
+    { name: 'Hồ sơ', icon: <User size={20} />, active: false, href: isLoggedIn ? '/profile' : '/login' },
+    { name: 'Thêm', icon: <MoreHorizontal size={20} />, active: false, href: isLoggedIn ? '/settings' : '/login' },
   ];
 
   const handleLoginRedirect = () => {
@@ -43,7 +64,7 @@ export default function Sidebar({ isOpen, onClose }) {
             
             {/* 1. Logo to (Hiện ở Mobile và PC) */}
             <div className="block md:hidden xl:block">
-               <Image src="/images/logo-toptop.svg" alt="Logo" width={180} height={60} className="h-auto object-contain" priority />
+               <Image src="/images/logo-toptop.svg" alt="Logo" width={150} height={40} className="h-auto object-contain" priority />
             </div>
 
             {/* 2. Logo nhỏ (Chỉ hiện ở màn hình vừa) */}
@@ -66,7 +87,7 @@ export default function Sidebar({ isOpen, onClose }) {
                 <input 
                   type="text" 
                   placeholder="Tìm kiếm" 
-                  className="w-full bg-[#F1F1F2] h-12 pl-11 pr-4 rounded-full text-base outline-none focus:bg-white focus:ring-2 focus:ring-gray-200 transition-all font-medium placeholder-gray-400"
+                  className="w-full bg-[#F1F1F2] h-10 pl-12 pr-4 rounded-full text-base outline-none focus:bg-white focus:ring-2 focus:ring-gray-200 transition-all font-medium placeholder-gray-400"
                 />
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-gray-600 transition-colors">
                   <Search size={22} />
@@ -103,15 +124,40 @@ export default function Sidebar({ isOpen, onClose }) {
             </Link>
           ))}
           
-          {/* Footer Button */}
-          <div className="mt-4 px-3 md:px-1 xl:px-2 w-full">
-            <button 
-              onClick={handleLoginRedirect}
-              className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg shadow-sm flex justify-center items-center">
+          {/* FOOTER */}
+          {!isLoggedIn ? (
+            // GUEST MODE: Hiện nút Đăng nhập
+            <div className="mt-4 px-3 md:px-1 xl:px-2 w-full">
+               <button 
+                  onClick={handleLoginRedirect}
+                  className="w-full py-2 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg shadow-sm flex justify-center items-center"
+               >
                 <span className="block md:hidden xl:block">Đăng nhập</span>
                 <span className="hidden md:block xl:hidden text-sm">Đăn...</span> 
-            </button>
-          </div>
+              </button>
+            </div>
+          ) : (
+            // USER MODE: Danh sách 3 người Follow gần nhất
+            <div className="mt-2 border-t border-gray-100 pt-4 pb-8">
+               <p className="px-4 text-sm font-semibold text-gray-500 mb-2 block md:hidden xl:block">Các tài khoản Đã follow</p>               
+               {followingAccounts.slice(0, 3).map((account) => (
+                  <Link 
+                    href={`/@${account.username}`} 
+                    key={account.id} 
+                    className="flex items-center gap-3 px-3 py-2 hover:bg-gray-100 rounded-md cursor-pointer justify-start md:justify-center xl:justify-start"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0 overflow-hidden border border-gray-200">
+                        <img src={account.avatar} alt={account.username} className="w-full h-full object-cover"/>
+                    </div>
+                    
+                    <div className="block md:hidden xl:block"> 
+                        <h4 className="font-bold text-sm text-gray-900 leading-none truncate w-[140px]">{account.name}</h4>
+                        <p className="text-xs text-gray-500 mt-1 truncate w-[140px]">{account.username}</p>
+                    </div>
+                  </Link>
+                ))}
+            </div>
+          )}
         </nav>
       </aside>
     </>
