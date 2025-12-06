@@ -1,58 +1,70 @@
 "use client";
-import React from 'react';
+import React, { useState } from 'react';
+import VideoCard from "../../components/video/VideoCard";
+
+const VIDEOS = [
+  {
+    id: 1,
+    username: "nature_vertical",
+    caption: "Video Dọc 9:16 (Cloudinary Stable) 🌊 Video này crop từ server demo nên bao chạy!",
+    music: "Ocean Sounds",
+    likes: "50K",
+    comments: "1.2K",
+    saves: "3.5K",
+    shares: "900",
+    // Link Cloudinary Demo 
+    videoUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/v1652433066/samples/cld-sample-video.mp4",
+    imageUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/v1652433066/samples/cld-sample-video.jpg", 
+    avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=1",
+  },
+  {
+    id: 2,
+    username: "sea_life",
+    caption: "Con rùa biển (Video dọc) 🐢. Test khả năng hiển thị full màn hình.",
+    music: "Under the Sea",
+    likes: "25K",
+    comments: "500",
+    saves: "1.2K",
+    shares: "300",
+    // Một video khác từ Cloudinary Demo
+    videoUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/samples/sea-turtle.mp4",
+    imageUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/samples/sea-turtle.jpg",
+    avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=2",
+  },
+  {
+    id: 3,
+    username: "big_buck_bunny",
+    caption: "Video Ngang 16:9 (Để test letterbox đen trên dưới) 🐰",
+    music: "Funny Bunny OST",
+    likes: "10K",
+    comments: "200",
+    saves: "100",
+    shares: "50",
+    // Video ngang kinh điển
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    imageUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg", 
+    avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=99",
+  },
+];
 
 export default function HomePage() {
+  const [isCommentOpen, setIsCommentOpen] = useState(false);
+  const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+
   return (
-    // Container chính: Full chiều cao, căn giữa, ẩn thanh cuộn
-    <div className="w-full h-full flex justify-center bg-black">
-      
-      {/* Khung chứa Video: Giới hạn chiều rộng giống điện thoại */}
-      <div className="w-full max-w-[450px] h-full overflow-y-scroll snap-y snap-mandatory scroll-smooth [&::-webkit-scrollbar]:hidden">
-        
-        {/* Danh sách Video */}
-        {[1, 2, 3, 4, 5].map((id) => (
-          <div 
-              key={id} 
-              // Chiều cao = 100vh trừ đi 64px (chiều cao Navbar) để vừa khít màn hình
-              className="w-full h-[calc(100vh-64px)] snap-start relative bg-gray-900 border-b border-gray-800"
-          >
-              {/* Giả lập Video Content (Giữa màn hình) */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-8xl animate-pulse">🎵</span>
-                  <h2 className="mt-4 text-2xl font-bold text-gray-500">Video Demo #{id}</h2>
-              </div>
-
-              {/* Sidebar tương tác bên phải (Tim, Comment, Share) */}
-              <div className="absolute bottom-24 right-2 flex flex-col gap-6 items-center z-20">
-                  <div className="flex flex-col items-center gap-1 cursor-pointer">
-                    <div className="bg-gray-800 p-3 rounded-full hover:bg-gray-700 transition">❤️</div>
-                    <span className="text-xs font-bold">12.5K</span>
-                  </div>
-                  <div className="flex flex-col items-center gap-1 cursor-pointer">
-                    <div className="bg-gray-800 p-3 rounded-full hover:bg-gray-700 transition">💬</div>
-                    <span className="text-xs font-bold">589</span>
-                  </div>
-                  <div className="flex flex-col items-center gap-1 cursor-pointer">
-                    <div className="bg-gray-800 p-3 rounded-full hover:bg-gray-700 transition">↪️</div>
-                    <span className="text-xs font-bold">Share</span>
-                  </div>
-              </div>
-
-              {/* Thông tin video bên dưới góc trái */}
-              <div className="absolute bottom-6 left-4 right-16 text-white z-20">
-                  <h3 className="font-bold text-lg hover:underline cursor-pointer mb-2">@nguoidep_video</h3>
-                  <p className="text-sm line-clamp-2 mb-2">
-                    Giao diện đã fix lỗi hiển thị rồi nhé! Nhìn xịn hơn chưa? 😎 #tiktokclone #frontend
-                  </p>
-                  <div className="flex items-center gap-2 text-sm font-bold opacity-80">
-                     <span>💿</span>
-                     <span className="animate-marquee whitespace-nowrap overflow-hidden">
-                        Âm nhạc gốc - Hot Trend TikTok 2025
-                     </span>
-                  </div>
-              </div>
-          </div>
-        ))}
+    <div className="w-full flex flex-col items-center">
+      {VIDEOS.map((video) => (
+        <VideoCard 
+          key={video.id} 
+          data={video}
+          isCommentOpen={isCommentOpen}
+          setIsCommentOpen={setIsCommentOpen}
+          isGlobalMuted={isGlobalMuted}
+          setIsGlobalMuted={setIsGlobalMuted}
+        />
+      ))}
+      <div className="py-8 w-full flex justify-center snap-start">
+         <div className="animate-spin w-6 h-6 border-2 border-gray-300 border-t-transparent rounded-full"></div>
       </div>
     </div>
   );
