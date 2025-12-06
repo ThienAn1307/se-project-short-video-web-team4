@@ -4,11 +4,10 @@ import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Music, Flag, Forward, Play, Volume2, VolumeX } from "lucide-react";
 import CommentSection from "./CommentSection";
 
-export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
+export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlobalMuted, setIsGlobalMuted }) {
   const router = useRouter();
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false); 
-  const [isMuted, setIsMuted] = useState(false);
 
   const isVideo = !!data.videoUrl;
 
@@ -34,14 +33,14 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
 
   const toggleMute = (e) => {
     e.stopPropagation();
-    setIsMuted(!isMuted);
+    setIsGlobalMuted(!isGlobalMuted);
   };
 
   // --- LOGIC NÂNG CAO: INTERSECTION OBSERVER ---
   // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 60%)
   // Tự động dừng khi video trượt ra ngoài
   useEffect(() => {
-    if (!isVideo) return;
+    if (!isVideo || !videoRef.current) return;
 
     const options = {
       root: null,
@@ -118,7 +117,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
                     poster={data.imageUrl}
                     className="w-full h-full object-contain"
                     loop
-                    muted={isMuted}
+                    muted={isGlobalMuted}
                     playsInline
                 />
                 
@@ -129,11 +128,12 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
                     </div>
                 )}
 
+                {/* Nút Loa */}
                 <button 
                     onClick={toggleMute}
-                    className="absolute bottom-28 right-3 z-20 p-2 bg-gray-800/60 rounded-full text-white hover:bg-gray-700/80 transition-all opacity-0 group-hover:opacity-100 duration-300"
+                    className="absolute top-8 right-4 z-50 p-2 bg-black/40 backdrop-blur-sm rounded-full text-white hover:bg-black/60 transition-all md:opacity-0 group-hover:md:opacity-100 duration-300"
                 >
-                    {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                    {isGlobalMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
                 </button>
             </>
           ) : (
@@ -210,7 +210,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen }) {
             
             {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
              <div className={`
-                w-12 h-12 bg-gray-900 rounded-full flex items-center justify-center mt-2 border-[5px] border-gray-800 overflow-hidden shadow-lg md:block hidden
+                w-12 h-12 bg-gray-900 rounded-full flex items-center justify-center mt-2 border-[5px] border-gray-800 overflow-hidden shadow-lg 
                 ${isPlaying && isVideo ? "animate-spin-slow" : ""} 
              `}>
                 <img src={data.avatarUrl} className="w-full h-full object-cover rounded-full p-1" />

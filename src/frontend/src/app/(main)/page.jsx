@@ -49,6 +49,7 @@ const VIDEOS = [
 
 export default function HomePage() {
   const [isCommentOpen, setIsCommentOpen] = useState(false);
+  const [isGlobalMuted, setIsGlobalMuted] = useState(true);
 
   return (
     <div className="w-full flex flex-col items-center">
@@ -58,6 +59,8 @@ export default function HomePage() {
           data={video}
           isCommentOpen={isCommentOpen}
           setIsCommentOpen={setIsCommentOpen}
+          isGlobalMuted={isGlobalMuted}
+          setIsGlobalMuted={setIsGlobalMuted}
         />
       ))}
       <div className="py-8 w-full flex justify-center snap-start">
