@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { X, Heart } from "lucide-react";
+import { X, Heart, Send, Smile, AtSign } from "lucide-react";
 
-export default function CommentSection({ onClose }) {
+export default function CommentSection({ onClose, isLoggedIn }) {
   const router = useRouter();
 
   // Mock Data (Giữ nguyên để hiển thị danh sách comment)
@@ -82,13 +82,36 @@ export default function CommentSection({ onClose }) {
         ))}
       </div>
 
-      {/* === FOOTER (NÚT ĐĂNG NHẬP) === */}
+      {/* === FOOTER === */}
       <div className="p-3 md:p-4 border-t border-gray-100 bg-white shrink-0 pb-6 md:pb-4">
-        <button 
-          onClick={() => router.push('/login')}
-          className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg">
-            Đăng nhập để bình luận
-        </button>
+        
+        {isLoggedIn ? (
+            // --- TRƯỜNG HỢP 1: USER ĐÃ ĐĂNG NHẬP (Hiện ô nhập) ---
+            <div className="flex items-center gap-3">
+                <div className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2.5 relative">
+                    <input 
+                        type="text" 
+                        placeholder="Thêm bình luận..." 
+                        className="flex-1 bg-transparent text-sm outline-none placeholder-gray-500 text-gray-900"
+                    />
+                    <div className="flex items-center gap-2 text-gray-500">
+                        <AtSign size={20} className="cursor-pointer hover:text-gray-800" />
+                        <Smile size={20} className="cursor-pointer hover:text-gray-800" />
+                    </div>
+                </div>
+                <button className="text-[#FE2C55] p-2 hover:bg-red-50 rounded-full transition-colors">
+                    <Send size={20} className="ml-0.5" />
+                </button>
+            </div>
+        ) : (
+            // --- TRƯỜNG HỢP 2: KHÁCH (Hiện nút đăng nhập) ---
+            <button 
+                onClick={() => router.push('/login')}
+                className="w-full py-1 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg"
+            >
+              Đăng nhập để bình luận
+            </button>
+        )}
       </div>
     </div>
   );
