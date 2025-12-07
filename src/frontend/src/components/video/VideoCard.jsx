@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Music, Flag, Forward, Play, Volume2, VolumeX, X } from "lucide-react";
+import CommentSection from "./CommentSection";
 
 export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlobalMuted, setIsGlobalMuted, isLoggedIn }) {
   const router = useRouter();

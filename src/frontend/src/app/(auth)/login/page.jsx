@@ -1,7 +1,62 @@
 // export default function Page() { return <h1>Login</h1> }
+"use client";
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function Page() {
+    const router = useRouter();
+    const [formData, setFormData] = useState({
+        username: "",
+        password: "",
+    });
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const handleChange = (e) => {
+        setFormData({ ...formData, [e.target.id]: e.target.value });
+        setError("");
+    };
+
+   const handleLogin = async (e) => {
+        e.preventDefault();
+        console.log("1. Đã bấm nút! Đang chuẩn bị gọi API..."); // <--- Kiểm tra nút bấm
+
+        setLoading(true);
+
+        try {
+            console.log("2. Đang gửi dữ liệu:", formData); // <--- Kiểm tra dữ liệu nhập
+
+            // Gọi API Login
+            const res = await fetch("http://localhost:4000/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(formData),
+            });
+
+            console.log("3. API đã phản hồi. Status:", res.status); // <--- Kiểm tra Backend trả lời
+
+            const data = await res.json();
+            console.log("4. Dữ liệu nhận được:", data);
+
+            if (res.ok) {
+                localStorage.setItem("accessToken", data.accessToken);
+                localStorage.setItem("refreshToken", data.refreshToken);
+                alert("✅ Đăng nhập thành công!");
+                router.push("/");
+            } else {
+                setError(data.message || "Đăng nhập thất bại");
+                console.log("❌ Lỗi logic:", data.message);
+            }
+        } catch (err) {
+            setError("Lỗi kết nối Server (Backend chưa bật?)");
+            console.error("☠️ Lỗi mạng/Code:", err); // <--- Lỗi chết người nằm ở đây
+        } finally {
+            setLoading(false);
+        }
+    };
+
+
     return (
         <div className="w-full max-w-xl mx-auto">
             <div className="flex min-h-screen items-center justify-center">
@@ -24,7 +79,7 @@ export default function Page() {
                         <span>Tiếp tục với Google</span>
                     </button>
 
-                    <form className="space-y-4">
+                    <form className="space-y-4" onSubmit={handleLogin}>
                         <div className="space-y-1">
                             <label htmlFor="username" className="text-sm text-gray-800">
                                 Tên đăng nhập
@@ -33,6 +88,9 @@ export default function Page() {
                                 id="username"
                                 type="text"
                                 placeholder="Tên đăng nhập"
+                                value={formData.username}
+                                onChange={handleChange}
+                                required
                                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black"
                             />
                         </div>
@@ -45,6 +103,9 @@ export default function Page() {
                                 id="password"
                                 type="password"
                                 placeholder="Mật khẩu"
+                                value={formData.password} 
+                                onChange={handleChange}
+                                required
                                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black"
                             />
                         </div>

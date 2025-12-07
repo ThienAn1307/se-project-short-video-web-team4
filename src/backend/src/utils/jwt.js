@@ -1,13 +1,30 @@
 const jwt = require("jsonwebtoken");
+// 1. Cưỡng ép đọc file .env tại đây luôn cho chắc
+require("dotenv").config(); 
 
-exports.generateAccessToken = (payload) => {
-    return jwt.sign(payload, process.env.JWT_TOKEN_SECRET, {
-        expiresIn: process.env.JWT_EXPIRE,
-    });
+const generateAccessToken = (payload) => {
+  // 2. Lấy secret từ .env, nếu không có thì dùng chuỗi cứng 'fallback...'
+  const secret = process.env.ACCESS_TOKEN_SECRET || "chuoi_ki_tu_bi_mat_cho_access_token_123456";
+  
+  // Debug nhẹ để xem nó lấy cái nào
+  console.log("--> Đang tạo Access Token với secret:", secret === process.env.ACCESS_TOKEN_SECRET ? "Lấy từ .ENV (OK)" : "Lấy cứng (Dự phòng)");
+
+  return jwt.sign(payload, secret, {
+    expiresIn: "15m", // Thời hạn 15 phút
+  });
 };
 
-exports.generateRefreshToken = (payload) => {
-    return jwt.sign(user, process.env.JWT_REFRESH_TOKEN_SECRET, {
-        expiresIn: process.env.JWT_REFRESH_EXPIRE,
-    });
+const generateRefreshToken = (payload) => {
+  // Tương tự cho Refresh Token
+  const secret = process.env.REFRESH_TOKEN_SECRET || "chuoi_ki_tu_bi_mat_cho_refresh_token_789012";
+  const expireDays = process.env.JWT_REFRESH_EXPIRE || "7";
+
+  return jwt.sign(payload, secret, {
+    expiresIn: expireDays + "d",
+  });
+};
+
+module.exports = {
+  generateAccessToken,
+  generateRefreshToken,
 };
