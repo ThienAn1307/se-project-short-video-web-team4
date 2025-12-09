@@ -1,51 +1,118 @@
 const express = require("express");
 const cors = require("cors");
-// process variables in .env
 require("dotenv").config();
 
+const http = require("http");
+const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
-// Import kết nối DB
-const { connectMySQL, sequelize } = require("./config/mysql");
+
+// db connect 
 const connectMongoDB = require("./config/mongo");
 
-// Import routes
+// routes 
 const authRoutes = require("./routes/auth.route");
 const postRoutes = require("./routes/post.route");
+const interactionRoutes = require("./routes/interaction.route"); 
+const messagingRoutes = require("./routes/messaging.route");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Middleware
-app.use(cors());
-// Để đọc JSON từ body request
+app.use(cors({ origin: process.env.PORT || "http://localhost:3000", credentials: true }));
 app.use(express.json());
 
-// API Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/posts", postRoutes);
+// mount api routes
+app.use("/", authRoutes);
+app.use("/posts", postRoutes);
+app.use("/", interactionRoutes);
+app.use("/", messagingRoutes);
 
-// Health check route
-app.get("/health", (req, res) => {
-  res.json({ message: "Server is running" });
-});
+// health
+app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
-// Khởi động Server
 const startServer = async () => {
-  // 1. Kết nối MongoDB
   await connectMongoDB();
 
-  // 2. Kết nối MySQL & Đồng bộ Model
-  // await connectMySQL();
-  // sequelize.sync({ force: false }) sẽ tự tạo bảng nếu chưa có
-  // { force: true } sẽ xóa bảng cũ tạo lại (chỉ dùng lúc dev)
-  // await sequelize.sync({ force: false });
-  // console.log("✅ MySQL Database Synced.");
-  // const User = require("./models/User"); // Import model để Sequelize biết
-
-  // 3. Chạy Express App
-  app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
+  const httpServer = http.createServer(app);
+  const io = new Server(httpServer, {
+    cors: {
+      origin: process.env.PORT || "http://localhost:3000",
+      methods: ["GET", "POST"],
+      credentials: true
+    }
   });
+
+  app.set("io", io);
+
+  // socket auth (jwt)
+  io.use((socket, next) => {
+    const token = socket.handshake.auth?.token;
+    if (!token) return next(new Error("unauthorized"));
+    try {
+      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      socket.user = { id: payload.id };
+      next();
+    } catch {
+      next(new Error("unauthorized"));
+    }
+  });
+
+  io.on("connection", (socket) => {
+    const userId = socket.user.id;
+    socket.join(`user:${userId}`);
+
+    socket.on("message:send", async (data, ack) => {
+      try {
+        const messagingService = require("./services/messaging.service");
+        const Message = require("./models/Message_mongo");
+        const Conversation = require("./models/Conversation_mongo");
+
+        const msg = await messagingService.sendMessage(data.conversationId, userId, {
+          text: data.text,
+          attachments: data.attachments || []
+        });
+
+        const populated = await Message.findById(msg._id).populate("sender", "username avatarUrl");
+
+        io.to(`conversation:${data.conversationId}`).emit("message:new", populated);
+
+        const conv = await Conversation.findById(data.conversationId).lean();
+        if (conv && conv.participants) {
+          conv.participants.forEach((pid) => {
+            if (pid.toString() !== userId) {
+              io.to(`user:${pid}`).emit("notification:new", {
+                type: "message",
+                conversationId: data.conversationId,
+                messageId: msg._id,
+                from: userId
+              });
+            }
+          });
+        }
+
+        if (ack) ack({ success: true });
+      } catch (err) {
+        if (ack) ack({ success: false, error: err.message });
+      }
+    });
+
+    socket.on("message:read", async ({ conversationId }, ack) => {
+      try {
+        const messagingService = require("./services/messaging.service");
+        await messagingService.markMessagesRead(conversationId, userId);
+
+        io.to(`conversation:${conversationId}`).emit("message:read", { conversationId, userId });
+        if (ack) ack({ success: true });
+      } catch (err) {
+        if (ack) ack({ success: false, error: err.message });
+      }
+    });
+  });
+
+  httpServer.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
 };
 
-startServer();
+startServer().catch((err) => {
+  console.error("Failed to start server:", err);
+  process.exit(1);
+});

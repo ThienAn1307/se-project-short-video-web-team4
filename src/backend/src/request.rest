@@ -1,6 +1,6 @@
 ### File này dùng để test request từ user
 ### 1. REGISTER
-POST http://localhost:5001/auth/register
+POST http://localhost:5000/register
 Content-Type: application/json
 
 {
