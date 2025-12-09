@@ -1,25 +1,38 @@
-import React from 'react';
-import Navbar from '../../components/layout/Navbar';
-import Sidebar from '../../components/layout/Sidebar';
+"use client";
+import { useState } from "react";
+import Sidebar from "../../components/layout/Sidebar";
+import MobileHeader from "../../components/layout/MobileHeader";
 
 export default function MainLayout({ children }) {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
+
   return (
-    <div className="flex flex-col h-screen w-full bg-[#121212] text-white">
-      {/* 1. Navbar dính trên cùng */}
-      <Navbar />
+    <div className="flex min-h-screen bg-white text-black font-sans overflow-hidden">
+      {/* Nút 3 sọc */}
+      <MobileHeader onMenuClick={() => setIsSidebarOpen(true)} />
+      
+      <Sidebar 
+        isOpen={isSidebarOpen} 
+        onClose={() => setIsSidebarOpen(false)} 
+        isLoggedIn={isLoggedIn} 
+      />
 
-      <div className="flex flex-1 pt-16 h-full"> {}
-        
-        {/* 2. Sidebar cố định bên trái (Ẩn trên mobile, hiện trên Desktop) */}
-        <aside className="hidden md:block w-[240px] h-full overflow-y-auto border-r border-gray-800 fixed left-0 top-16 bg-[#121212] z-40">
-          <Sidebar />
-        </aside>
-
-        {/* 3. Nội dung chính */}
-        <main className="flex-1 h-full md:ml-[240px] bg-[#121212] flex justify-center">
-          {children}
-        </main>
-      </div>
+      <main 
+        className="
+          flex-1 
+          w-full 
+          md:ml-[72px] xl:ml-[240px] 
+          h-[100vh] 
+          overflow-y-scroll 
+          snap-y snap-mandatory 
+          no-scrollbar 
+          bg-white
+          flex flex-col items-center
+        "
+      >
+        {children}
+      </main>
     </div>
   );
 }

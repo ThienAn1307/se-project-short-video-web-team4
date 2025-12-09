@@ -33,15 +33,15 @@ const AuthService = {
     const refreshTokenValue = generateRefreshToken({ id: user.user_id });
 
     // save refresh token into db
-    const expiresAt = new Date();
+    // const expiresAt = new Date();
 
-    expiresAt.setDate(expiresAt.getDate() + Number(process.env.JWT_REFRESH_EXPIRE)); // CHECK THIS LINE AGAIN !!!
+    // expiresAt.setDate(expiresAt.getDate() + Number(process.env.JWT_REFRESH_EXPIRE)); // CHECK THIS LINE AGAIN !!!
     
-    await RefreshToken.create({
-      userId: user.user_id,
-      token: refreshTokenValue,
-      expiresAt,
-    });
+    // await RefreshToken.create({
+    //   userId: user.user_id,
+    //   token: refreshTokenValue,
+    //   expiresAt,
+    // });
 
     return { 
       accessToken, 
@@ -70,7 +70,7 @@ const AuthService = {
   },
 
   async logout(token) {
-    await RefreshToken.deleteOne({ token });
+    await RefreshToken.deleteOne({ where: { token } });
   },
 };
 

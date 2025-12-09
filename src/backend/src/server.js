@@ -7,7 +7,22 @@ const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 
 // db connect 
+console.log("--------------------------------------");
+console.log("🔍 ĐANG KIỂM TRA MÃ BÍ MẬT TRONG .ENV:");
+if (process.env.ACCESS_TOKEN_SECRET) {
+    console.log("✅ KẾT QUẢ: Đã tìm thấy secret key!");
+    // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
+} else {
+    console.log("❌ KẾT QUẢ: KHÔNG TÌM THẤY KEY!");
+    console.log("👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu.");
+}
+console.log("--------------------------------------");
+
+const jwt = require('jsonwebtoken');
+// Import kết nối DB
+const { connectMySQL, sequelize } = require("./config/mysql");
 const connectMongoDB = require("./config/mongo");
+const authRoute = require("./routes/auth.route");
 
 // routes 
 const authRoutes = require("./routes/auth.route");
@@ -16,7 +31,7 @@ const interactionRoutes = require("./routes/interaction.route");
 const messagingRoutes = require("./routes/messaging.route");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 4000;
 
 app.use(cors({ origin: process.env.PORT || "http://localhost:3000", credentials: true }));
 app.use(express.json());
