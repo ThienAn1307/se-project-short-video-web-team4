@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
 import {
   UploadCloud,
   HardDrive,
@@ -35,8 +34,6 @@ const guideItems = [
 
 export default function Page() {
   const fileInputRef = useRef(null);
-  const searchParams = useSearchParams();
-  const router = useRouter();
 
   const handlePickFile = () => {
     fileInputRef.current?.click();
@@ -47,13 +44,6 @@ export default function Page() {
     window.addEventListener("open-upload-picker", openFromSidebar);
     return () => window.removeEventListener("open-upload-picker", openFromSidebar);
   }, []);
-
-  useEffect(() => {
-    if (searchParams?.get("openPicker") === "1") {
-      handlePickFile();
-      router.replace("/upload");
-    }
-  }, [searchParams, router]);
 
   return (
     <div className="w-full min-h-screen bg-white flex flex-col items-center">

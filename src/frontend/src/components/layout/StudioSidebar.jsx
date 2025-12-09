@@ -43,11 +43,6 @@ export default function UploadSidebar({ isOpen, onClose }) {
   const isUploadPage = pathname?.startsWith("/upload");
 
   const handleUploadClick = () => {
-    // if (pathname?.startsWith("/upload")) {
-    //   window.dispatchEvent(new CustomEvent("open-upload-picker"));
-    // } else {
-    //   router.push("/upload?openPicker=1");
-    // }
     router.push("/upload");
   };
 
@@ -106,7 +101,8 @@ export default function UploadSidebar({ isOpen, onClose }) {
           onClick={handleUploadClick}
           className={`flex items-center justify-center gap-2 w-full text-white font-semibold rounded-md py-3 shadow-sm transition-all text-base ${isUploadPage ? "bg-[#fda8b8]" : "bg-[#FE2C55]"}`}
         >
-          <span className="block">+ Tải lên</span>
+          <span className="hidden md:block xl:hidden text-2xl leading-none">+</span>
+          <span className="block md:hidden xl:block">+ Tải lên</span>
         </button>
 
         <nav className="mt-8 space-y-6 flex-1 overflow-y-auto no-scrollbar">
