@@ -26,7 +26,7 @@ const navSections = [
   {
     title: "Công cụ",
     items: [
-      { label: "Cảm hứng", href: "/explore", icon: Lightbulb },
+      { label: "Cảm hứng", href: "/inspiration", icon: Lightbulb },
       { label: "Âm nhạc", href: "/sounds", icon: Music2 },
     ],
   },
