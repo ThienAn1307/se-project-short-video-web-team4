@@ -1,12 +1,16 @@
-const express = require('express');
-const cors = require('cors');
-// process variables in .env 
+const express = require("express");
+const cors = require("cors");
+// process variables in .env
 require("dotenv").config();
 
-const jwt = require('jsonwebtoken');
+const jwt = require("jsonwebtoken");
 // Import kết nối DB
 const { connectMySQL, sequelize } = require("./config/mysql");
 const connectMongoDB = require("./config/mongo");
+
+// Import routes
+const authRoutes = require("./routes/auth.route");
+const postRoutes = require("./routes/post.route");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -16,10 +20,19 @@ app.use(cors());
 // Để đọc JSON từ body request
 app.use(express.json());
 
+// API Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/posts", postRoutes);
+
+// Health check route
+app.get("/health", (req, res) => {
+  res.json({ message: "Server is running" });
+});
+
 // Khởi động Server
 const startServer = async () => {
   // 1. Kết nối MongoDB
-  // await connectMongoDB();
+  await connectMongoDB();
 
   // 2. Kết nối MySQL & Đồng bộ Model
   // await connectMySQL();

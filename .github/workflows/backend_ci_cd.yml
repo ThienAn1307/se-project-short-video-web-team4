@@ -1,0 +1,38 @@
+# .github/workflows/backend_ci_cd.yml
+name: 2. Backend CI/CD (src/backend)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/backend/**' # Chỉ chạy khi thay đổi code Backend
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/backend/**'
+
+jobs:
+  build-and-test-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Backend Dependencies
+        run: npm install
+        working-directory: ./src/backend # RẤT QUAN TRỌNG: Chạy lệnh trong thư mục backend
+
+      - name: Run Backend Tests
+        run: npm run test
+        working-directory: ./src/backend
+        
+      - name: Build Backend Code (Nếu dùng TS/Babel)
+        run: npm run build
+        working-directory: ./src/backend
