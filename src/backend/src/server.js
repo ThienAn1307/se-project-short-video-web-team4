@@ -9,7 +9,7 @@ const jwt = require("jsonwebtoken");
 // db connect 
 console.log("--------------------------------------");
 console.log("🔍 ĐANG KIỂM TRA MÃ BÍ MẬT TRONG .ENV:");
-if (process.env.ACCESS_TOKEN_SECRET) {
+if (process.env.JWT_TOKEN_SECRET) {
     console.log("✅ KẾT QUẢ: Đã tìm thấy secret key!");
     // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
 } else {
@@ -64,7 +64,7 @@ const startServer = async () => {
     const token = socket.handshake.auth?.token;
     if (!token) return next(new Error("unauthorized"));
     try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      const payload = jwt.verify(token, process.env.JWT_TOKEN_SECRET);
       socket.user = { id: payload.id };
       next();
     } catch {
