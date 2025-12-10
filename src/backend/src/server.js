@@ -18,7 +18,6 @@ if (process.env.ACCESS_TOKEN_SECRET) {
 }
 console.log("--------------------------------------");
 
-const jwt = require('jsonwebtoken');
 // Import kết nối DB
 const { connectMySQL, sequelize } = require("./config/mysql");
 const connectMongoDB = require("./config/mongo");
