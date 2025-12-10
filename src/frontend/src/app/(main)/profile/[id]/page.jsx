@@ -221,15 +221,15 @@ export default function ProfilePage() {
               </button>
             </div>
             <div className="flex items-center gap-6 text-sm lg:justify-start">
-              <div className="flex flex-col items-center lg:items-start">
+              <div className="flex items-center gap-1 lg:items-start">
                 <span className="font-semibold">2</span>
                 <span className="text-gray-500">Đã follow</span>
               </div>
-              <div className="flex flex-col items-center lg:items-start">
+              <div className="flex items-center gap-1 lg:items-start">
                 <span className="font-semibold">0</span>
                 <span className="text-gray-500">Follower</span>
               </div>
-              <div className="flex flex-col items-center lg:items-start">
+              <div className="flex items-center gap-1 lg:items-start">
                 <span className="font-semibold">0</span>
                 <span className="text-gray-500">Lượt thích</span>
               </div>
