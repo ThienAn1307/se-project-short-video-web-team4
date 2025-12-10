@@ -1,6 +1,6 @@
 const bcrypt = require("bcrypt");
 const User = require("../models/User_mysql");
-const RefreshToken = require("../models/RefreshToken.model");
+const RefreshToken = require("../models/RefreshToken_mongo");
 const { generateAccessToken, generateRefreshToken } = require("../utils/jwt");
 
 // process variables in .env
