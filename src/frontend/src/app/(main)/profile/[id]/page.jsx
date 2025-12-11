@@ -195,15 +195,17 @@ export default function ProfilePage() {
   return (
     <div className="w-full flex justify-center">
       <div className="w-full max-w-6xl px-4 sm:px-8 py-10">
-        <div className="flex flex-col items-center text-center gap-4">
-          <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-lg">
-            <img
-              src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileId)}`}
-              alt="avatar"
-              className="w-full h-full object-cover"
-            />
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
+          <div className="flex justify-center lg:justify-start">
+            <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-lg">
+              <img
+                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileId)}`}
+                alt="avatar"
+                className="w-full h-full object-cover"
+              />
+            </div>
           </div>
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center text-center gap-3 lg:items-start lg:text-left lg:pt-2">
             <div className="flex items-center gap-2 text-xl font-bold">
               {profileId} <span className="text-gray-500 font-medium">Cúc cu</span>
             </div>
@@ -218,16 +220,16 @@ export default function ProfilePage() {
                 <Share2 size={18} />
               </button>
             </div>
-            <div className="flex items-center gap-6 text-sm">
-              <div className="flex flex-col items-center">
+            <div className="flex items-center gap-6 text-sm lg:justify-start">
+              <div className="flex items-center gap-1 lg:items-start">
                 <span className="font-semibold">2</span>
                 <span className="text-gray-500">Đã follow</span>
               </div>
-              <div className="flex flex-col items-center">
+              <div className="flex items-center gap-1 lg:items-start">
                 <span className="font-semibold">0</span>
                 <span className="text-gray-500">Follower</span>
               </div>
-              <div className="flex flex-col items-center">
+              <div className="flex items-center gap-1 lg:items-start">
                 <span className="font-semibold">0</span>
                 <span className="text-gray-500">Lượt thích</span>
               </div>
@@ -236,43 +238,47 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="mt-10 border-b border-gray-200 flex items-center justify-center gap-8">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-2 pb-3 px-2 text-base font-semibold transition-colors ${
-                  active ? "text-gray-900 border-b-2 border-gray-900" : "text-gray-500 hover:text-gray-800"
-                }`}
-              >
-                <Icon size={18} />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <div className="mt-10 border-b border-gray-200">
+          <div className="flex flex-col items-center gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center justify-center gap-8 lg:justify-start">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`flex items-center gap-2 pb-3 px-2 text-base font-semibold transition-colors ${
+                      active ? "text-gray-900 border-b-2 border-gray-900" : "text-gray-500 hover:text-gray-800"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
-        <div className="flex flex-wrap gap-3 justify-end mt-4">
-          {[
-            { key: "new", label: "Mới nhất" },
-            { key: "trending", label: "Thịnh hành" },
-            { key: "old", label: "Cũ nhất" },
-          ].map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setSortKey(item.key)}
-              className={`px-4 py-2 rounded-md border text-sm font-semibold transition-colors ${
-                sortKey === item.key
-                  ? "bg-gray-800 text-white border-gray-800"
-                  : "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200 hover:text-gray-900"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+            <div className="flex flex-wrap gap-3 justify-center lg:justify-end pb-3">
+              {[
+                { key: "new", label: "Mới nhất" },
+                { key: "trending", label: "Thịnh hành" },
+                { key: "old", label: "Cũ nhất" },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  onClick={() => setSortKey(item.key)}
+                  className={`px-4 py-2 rounded-md border text-sm font-semibold transition-colors ${
+                    sortKey === item.key
+                      ? "bg-gray-800 text-white border-gray-800"
+                      : "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200 hover:text-gray-900"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
