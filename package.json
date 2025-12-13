@@ -1,0 +1,30 @@
+{
+  "name": "se-project-short-video-web-team4",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "workspaces": [
+    "src/frontend",
+    "src/backend"
+  ],
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start:front": "npm run dev --workspace=src/frontend",
+    "start:back": "npm start --workspace=src/backend"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/angquoc/se-project-short-video-web-team4.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/angquoc/se-project-short-video-web-team4/issues"
+  },
+  "homepage": "https://github.com/angquoc/se-project-short-video-web-team4#readme"
+}
