@@ -32,11 +32,11 @@ const messagingRoutes = require("./routes/messaging.route");
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.use(cors({ origin: process.env.PORT || "http://localhost:3000", credentials: true }));
+app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:3000", credentials: true }));
 app.use(express.json());
 
 // mount api routes
-app.use("/", authRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
@@ -46,11 +46,13 @@ app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
+  await connectMySQL(); 
+  await sequelize.sync({ alter: true }); // Sync models to DB
 
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.PORT || "http://localhost:3000",
+      origin: process.env.CORS_ORIGIN || "http://localhost:3000",
       methods: ["GET", "POST"],
       credentials: true
     }
