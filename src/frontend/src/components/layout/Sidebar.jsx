@@ -1,11 +1,12 @@
 "use client";
 import Link from 'next/link';
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell } from "lucide-react";
 
 export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
   const router = useRouter();
+  const pathname = usePathname();
 
   // Mock Data: Danh sách người đã follow (Chỉ hiện khi đã đăng nhập)
   const followingAccounts = [
@@ -18,23 +19,23 @@ export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
   
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)
-    { name: 'Đề xuất', icon: <Home size={20} />, active: true, href: '/' },
-    { name: 'Khám phá', icon: <Compass size={20} />, active: false, href: '/explore' },
+    { name: 'Đề xuất', icon: <Home size={20} />, href: '/' },
+    { name: 'Khám phá', icon: <Compass size={20} />, href: '/explore' },
     
     // Mục Follow (User -> link thật, Guest -> login)
-    { name: 'Đã theo dõi', icon: <UserCheck size={20} />, active: false, href: isLoggedIn ? '/following' : '/login' },
+    { name: 'Đã theo dõi', icon: <UserCheck size={20} />, href: isLoggedIn ? '/following' : '/login' },
 
     // Các mục chỉ hiện khi đã đăng nhập
     ...(isLoggedIn ? [
-        { name: 'Bạn bè', icon: <Users size={20} />, active: false, href: '/friends' },
-        { name: 'Tin nhắn', icon: <Send size={20} />, active: false, href: '/messages' },
-        { name: 'Hoạt động', icon: <Bell size={20} />, active: false, href: '/notifications' }
+        { name: 'Bạn bè', icon: <Users size={20} />, href: '/friends' },
+        { name: 'Tin nhắn', icon: <Send size={20} />, href: '/messages' },
+        { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
     ] : []),
 
     // Các mục cơ bản (Luôn hiện)
-    { name: 'Tải lên', icon: <Upload size={20} />, active: false, href: isLoggedIn ? '/upload' : '/login' },
-    { name: 'Hồ sơ', icon: <User size={20} />, active: false, href: isLoggedIn ? '/profile' : '/login' },
-    { name: 'Thêm', icon: <MoreHorizontal size={20} />, active: false, href: isLoggedIn ? '/settings' : '/login' },
+    { name: 'Tải lên', icon: <Upload size={20} />, href: isLoggedIn ? '/upload' : '/login' },
+    { name: 'Hồ sơ', icon: <User size={20} />, href: isLoggedIn ? '/profile' : '/login' },
+    { name: 'Thêm', icon: <MoreHorizontal size={20} />, href: isLoggedIn ? '/settings' : '/login' },
   ];
 
   const handleLoginRedirect = () => {
@@ -105,24 +106,32 @@ export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
 
         {/* MENU ITEMS */}
         <nav className="flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 xl:px-2 flex flex-col">
-          {menuItems.map((item, index) => (
-            <Link
-              href={item.href}
-              key={index}
-              className={`
-                flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
-                /* Căn lề: Mobile thẳng hàng, Laptop giữa, PC thẳng hàng */
-                justify-start px-3 py-3 md:justify-center md:p-3 xl:justify-start xl:px-3 xl:py-3
-                ${item.active ? "text-[#FE2C55] font-bold" : "text-gray-900 font-semibold"}
-              `}
-            >
-              <div>{item.icon}</div>
-              {/* Text: Hiện Mobile + PC */}
-              <span className="text-xl leading-none pt-1 block md:hidden xl:block">
-                {item.name}
-              </span>
-            </Link>
-          ))}
+          {menuItems.map((item, index) => {
+            // Logic kiểm tra Active
+            // const isActive = pathname === item.href;
+            const isActive = item.href === '/' 
+              ? pathname === '/' 
+              : pathname.startsWith(item.href);
+
+            return (
+              <Link
+                href={item.href}
+                key={index}
+                className={`
+                  flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
+                  /* Căn lề: Mobile thẳng hàng, Laptop giữa, PC thẳng hàng */
+                  justify-start px-3 py-3 md:justify-center md:p-3 xl:justify-start xl:px-3 xl:py-3
+                  ${isActive ? "text-[#FE2C55] font-bold" : "text-gray-900 font-semibold"}
+                `}
+              >
+                <div>{item.icon}</div>
+                {/* Text: Hiện Mobile + PC */}
+                <span className="text-xl leading-none pt-1 block md:hidden xl:block">
+                  {item.name}
+                </span>
+              </Link>
+            )
+          })}
           
           {/* FOOTER */}
           {!isLoggedIn ? (
