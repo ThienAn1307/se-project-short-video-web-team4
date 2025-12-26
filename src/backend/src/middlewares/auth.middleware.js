@@ -6,7 +6,7 @@ module.exports = function authMiddleware(req, res, next) {
 
   if (!token) return res.sendStatus(401);
 
-  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+  jwt.verify(token, process.env.JWT_TOKEN_SECRET, (err, user) => {
     if (err) return res.sendStatus(403);
 
     req.user = user;

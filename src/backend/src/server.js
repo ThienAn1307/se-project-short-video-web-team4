@@ -10,11 +10,11 @@ const jwt = require("jsonwebtoken");
 console.log("--------------------------------------");
 console.log("🔍 ĐANG KIỂM TRA MÃ BÍ MẬT TRONG .ENV:");
 if (process.env.JWT_TOKEN_SECRET) {
-    console.log("✅ KẾT QUẢ: Đã tìm thấy secret key!");
-    // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
+  console.log("✅ KẾT QUẢ: Đã tìm thấy secret key!");
+  // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
 } else {
-    console.log("❌ KẾT QUẢ: KHÔNG TÌM THẤY KEY!");
-    console.log("👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu.");
+  console.log("❌ KẾT QUẢ: KHÔNG TÌM THẤY KEY!");
+  console.log("👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu.");
 }
 console.log("--------------------------------------");
 
@@ -26,8 +26,9 @@ const authRoute = require("./routes/auth.route");
 // routes 
 const authRoutes = require("./routes/auth.route");
 const postRoutes = require("./routes/post.route");
-const interactionRoutes = require("./routes/interaction.route"); 
+const interactionRoutes = require("./routes/interaction.route");
 const messagingRoutes = require("./routes/messaging.route");
+const userRoutes = require("./routes/user.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -40,6 +41,7 @@ app.use("/", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
+app.use("/api", userRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
