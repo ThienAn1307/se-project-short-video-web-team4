@@ -1,0 +1,229 @@
+### Admin API Testing
+### Base URL
+@baseUrl = http://localhost:5000
+@adminToken = YOUR_ADMIN_ACCESS_TOKEN_HERE
+@userId = 1
+@postId = 507f1f77bcf86cd799439011
+@reportId = 1
+
+### ============================================
+### 1. GET Dashboard Stats
+### ============================================
+GET {{baseUrl}}/api/admin/stats
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### ============================================
+### 2. GET All Users (Admin Management)
+### ============================================
+GET {{baseUrl}}/api/admin/users?page=1&limit=20&status=all
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Search Users
+GET {{baseUrl}}/api/admin/users?search=john&status=active
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### ============================================
+### 3. Ban User
+### ============================================
+POST {{baseUrl}}/api/admin/users/{{userId}}/ban
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "reason": "Violating community guidelines - spam content"
+}
+
+### ============================================
+### 4. Unban User
+### ============================================
+POST {{baseUrl}}/api/admin/users/{{userId}}/unban
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### ============================================
+### 5. GET All Posts (Admin Management)
+### ============================================
+GET {{baseUrl}}/api/admin/posts?page=1&limit=20&status=all
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Get Public Posts Only
+GET {{baseUrl}}/api/admin/posts?status=public&sortBy=-views_count
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Get Deleted Posts
+GET {{baseUrl}}/api/admin/posts?status=deleted
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Search Posts
+GET {{baseUrl}}/api/admin/posts?search=funny&status=all
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### ============================================
+### 6. Delete Post
+### ============================================
+DELETE {{baseUrl}}/api/admin/posts/{{postId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "reason": "Inappropriate content - violates terms of service"
+}
+
+### ============================================
+### 7. GET All Reports
+### ============================================
+GET {{baseUrl}}/api/admin/reports?page=1&limit=20&status=all&type=all
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Get Pending Reports Only
+GET {{baseUrl}}/api/admin/reports?status=pending
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Get Video Reports
+GET {{baseUrl}}/api/admin/reports?type=video&status=pending
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### Get User Reports
+GET {{baseUrl}}/api/admin/reports?type=user&status=reviewing
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+### ============================================
+### 8. Handle Report - Mark as Reviewing
+### ============================================
+PUT {{baseUrl}}/api/admin/reports/{{reportId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "reviewing"
+}
+
+### ============================================
+### 9. Handle Report - Resolve with Action (Ban User)
+### ============================================
+PUT {{baseUrl}}/api/admin/reports/{{reportId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "resolved",
+  "action": "ban_user"
+}
+
+### ============================================
+### 10. Handle Report - Resolve with Action (Delete Post)
+### ============================================
+PUT {{baseUrl}}/api/admin/reports/{{reportId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "resolved",
+  "action": "delete_post"
+}
+
+### ============================================
+### 11. Handle Report - Reject
+### ============================================
+PUT {{baseUrl}}/api/admin/reports/{{reportId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "rejected"
+}
+
+### ============================================
+### Complete Admin Workflow Example
+### ============================================
+
+### Step 1: Login as Admin
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### Step 2: Copy the accessToken and replace {{adminToken}} above
+
+### Step 3: View Dashboard Stats
+GET {{baseUrl}}/api/admin/stats
+Authorization: Bearer {{adminToken}}
+
+### Step 4: Check Pending Reports
+GET {{baseUrl}}/api/admin/reports?status=pending
+Authorization: Bearer {{adminToken}}
+
+### Step 5: Review a Report
+PUT {{baseUrl}}/api/admin/reports/1
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "reviewing"
+}
+
+### Step 6: Take Action (if needed)
+# If report is about inappropriate video:
+DELETE {{baseUrl}}/api/admin/posts/507f1f77bcf86cd799439011
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "reason": "Report #1: Inappropriate content"
+}
+
+### Step 7: Resolve the Report
+PUT {{baseUrl}}/api/admin/reports/1
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "status": "resolved",
+  "action": "delete_post"
+}
+
+### ============================================
+### Filter Examples
+### ============================================
+
+### Get all active users
+GET {{baseUrl}}/api/admin/users?status=active&page=1&limit=50
+Authorization: Bearer {{adminToken}}
+
+### Get all verified users
+GET {{baseUrl}}/api/admin/users?status=verified
+Authorization: Bearer {{adminToken}}
+
+### Get all inactive (banned) users
+GET {{baseUrl}}/api/admin/users?status=inactive
+Authorization: Bearer {{adminToken}}
+
+### Get trending posts
+GET {{baseUrl}}/api/admin/posts?sortBy=-views_count&limit=10
+Authorization: Bearer {{adminToken}}
+
+### Get recent posts
+GET {{baseUrl}}/api/admin/posts?sortBy=-createdAt&limit=20
+Authorization: Bearer {{adminToken}}
+
+### Get all resolved reports
+GET {{baseUrl}}/api/admin/reports?status=resolved
+Authorization: Bearer {{adminToken}}
+
+### Get all comment reports
+GET {{baseUrl}}/api/admin/reports?type=comment
+Authorization: Bearer {{adminToken}}
