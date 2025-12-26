@@ -30,6 +30,7 @@ const interactionRoutes = require("./routes/interaction.route");
 const messagingRoutes = require("./routes/messaging.route");
 const userRoutes = require("./routes/user.route");
 const adminRoutes = require("./routes/admin.route");
+const uploadRoutes = require("./routes/upload.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -44,12 +45,17 @@ app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
+app.use("/api", uploadRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
+
+  // Verify Cloudinary configuration
+  const { verifyCloudinaryConfig } = require("./config/cloudinary");
+  verifyCloudinaryConfig();
 
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {

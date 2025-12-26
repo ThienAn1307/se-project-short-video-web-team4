@@ -1,0 +1,180 @@
+### Upload API Testing (Cloudinary)
+### Base URL
+@baseUrl = http://localhost:5000
+@token = YOUR_ACCESS_TOKEN_HERE
+@videoPublicId = videos/sample_video_id
+@imagePublicId = thumbnails/sample_image_id
+
+### ============================================
+### 1. Upload Video
+### ============================================
+POST {{baseUrl}}/api/upload/video
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="video"; filename="sample.mp4"
+Content-Type: video/mp4
+
+< ./path/to/your/video.mp4
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+### Note: Replace ./path/to/your/video.mp4 with actual file path
+### Or use Postman/Thunder Client for easier file upload
+
+### ============================================
+### 2. Upload Thumbnail
+### ============================================
+POST {{baseUrl}}/api/upload/thumbnail
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="image"; filename="thumbnail.jpg"
+Content-Type: image/jpeg
+
+< ./path/to/your/thumbnail.jpg
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+### ============================================
+### 3. Upload Avatar
+### ============================================
+POST {{baseUrl}}/api/upload/avatar
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW
+
+------WebKitFormBoundary7MA4YWxkTrZu0gW
+Content-Disposition: form-data; name="image"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ./path/to/your/avatar.jpg
+------WebKitFormBoundary7MA4YWxkTrZu0gW--
+
+### ============================================
+### 4. Get Video Info
+### ============================================
+GET {{baseUrl}}/api/upload/video/{{videoPublicId}}/info
+Authorization: Bearer {{token}}
+
+### ============================================
+### 5. Delete Video
+### ============================================
+DELETE {{baseUrl}}/api/upload/video/{{videoPublicId}}
+Authorization: Bearer {{token}}
+
+### ============================================
+### 6. Delete Image
+### ============================================
+DELETE {{baseUrl}}/api/upload/image/{{imagePublicId}}
+Authorization: Bearer {{token}}
+
+### ============================================
+### Complete Upload Workflow
+### ============================================
+
+### Step 1: Login to get token
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "password": "password123"
+}
+
+### Step 2: Copy accessToken and replace {{token}} above
+
+### Step 3: Upload a video
+### Use Postman or Thunder Client for this
+### POST {{baseUrl}}/api/upload/video
+### Form-data: video = [select file]
+
+### Step 4: Response will include:
+### {
+###   "success": true,
+###   "message": "Video uploaded successfully",
+###   "data": {
+###     "video": {
+###       "public_id": "videos/abc123",
+###       "url": "https://res.cloudinary.com/...",
+###       "format": "mp4",
+###       "size": 1234567,
+###       "duration": 120,
+###       "width": 1920,
+###       "height": 1080
+###     },
+###     "thumbnail": {
+###       "url": "https://res.cloudinary.com/.../thumbnail.jpg",
+###       "public_id": "videos/abc123_thumbnail"
+###     }
+###   }
+### }
+
+### ============================================
+### Testing with cURL
+### ============================================
+
+### Upload Video
+# curl -X POST http://localhost:5000/api/upload/video \
+#   -H "Authorization: Bearer YOUR_TOKEN" \
+#   -F "video=@/path/to/video.mp4"
+
+### Upload Thumbnail
+# curl -X POST http://localhost:5000/api/upload/thumbnail \
+#   -H "Authorization: Bearer YOUR_TOKEN" \
+#   -F "image=@/path/to/thumbnail.jpg"
+
+### Upload Avatar
+# curl -X POST http://localhost:5000/api/upload/avatar \
+#   -H "Authorization: Bearer YOUR_TOKEN" \
+#   -F "image=@/path/to/avatar.jpg"
+
+### Get Video Info
+# curl http://localhost:5000/api/upload/video/videos%2Fabc123/info \
+#   -H "Authorization: Bearer YOUR_TOKEN"
+
+### Delete Video
+# curl -X DELETE http://localhost:5000/api/upload/video/videos%2Fabc123 \
+#   -H "Authorization: Bearer YOUR_TOKEN"
+
+### ============================================
+### File Requirements
+### ============================================
+
+### Videos:
+### - Max size: 100MB (configurable in .env)
+### - Allowed formats: mp4, webm, mov, avi
+### - Max duration: 180 seconds (3 minutes)
+### - Automatic thumbnail generation
+### - Automatic transcoding to optimal format
+
+### Images (Thumbnails/Avatars):
+### - Max size: 5MB (configurable in .env)
+### - Allowed formats: jpg, jpeg, png, webp, gif
+### - Automatic resize to 1280x720 (thumbnails)
+### - Quality optimization
+
+### ============================================
+### Error Responses
+### ============================================
+
+### File too large:
+### {
+###   "success": false,
+###   "message": "File size exceeds maximum allowed size of 100MB"
+### }
+
+### Invalid format:
+### {
+###   "success": false,
+###   "message": "Invalid video format. Allowed: mp4, webm, mov, avi"
+### }
+
+### No file provided:
+### {
+###   "success": false,
+###   "message": "No video file provided"
+### }
+
+### Unauthorized:
+### Status: 401
+### (No token or invalid token)
