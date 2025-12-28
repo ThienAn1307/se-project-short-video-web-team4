@@ -1,0 +1,33 @@
+const express = require("express");
+const router = express.Router();
+const AdminController = require("../controllers/admin.controller");
+const authMiddleware = require("../middlewares/auth.middleware");
+
+// Tất cả admin routes đều cần authentication
+// Trong production, nên thêm middleware kiểm tra role admin
+
+// GET /api/admin/stats - Thống kê dashboard
+router.get("/admin/stats", authMiddleware, AdminController.getDashboardStats);
+
+// GET /api/admin/users - Quản lý users
+router.get("/admin/users", authMiddleware, AdminController.getUsers);
+
+// POST /api/admin/users/:id/ban - Khóa user
+router.post("/admin/users/:id/ban", authMiddleware, AdminController.banUser);
+
+// POST /api/admin/users/:id/unban - Mở khóa user (bonus endpoint)
+router.post("/admin/users/:id/unban", authMiddleware, AdminController.unbanUser);
+
+// GET /api/admin/posts - Quản lý posts
+router.get("/admin/posts", authMiddleware, AdminController.getPosts);
+
+// DELETE /api/admin/posts/:id - Xóa post
+router.delete("/admin/posts/:id", authMiddleware, AdminController.deletePost);
+
+// GET /api/admin/reports - Xem báo cáo
+router.get("/admin/reports", authMiddleware, AdminController.getReports);
+
+// PUT /api/admin/reports/:id - Xử lý report
+router.put("/admin/reports/:id", authMiddleware, AdminController.handleReport);
+
+module.exports = router;

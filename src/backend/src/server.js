@@ -10,11 +10,11 @@ const jwt = require("jsonwebtoken");
 console.log("--------------------------------------");
 console.log("🔍 ĐANG KIỂM TRA MÃ BÍ MẬT TRONG .ENV:");
 if (process.env.JWT_TOKEN_SECRET) {
-    console.log("✅ KẾT QUẢ: Đã tìm thấy secret key!");
-    // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
+  console.log("✅ KẾT QUẢ: Đã tìm thấy secret key!");
+  // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
 } else {
-    console.log("❌ KẾT QUẢ: KHÔNG TÌM THẤY KEY!");
-    console.log("👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu.");
+  console.log("❌ KẾT QUẢ: KHÔNG TÌM THẤY KEY!");
+  console.log("👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu.");
 }
 console.log("--------------------------------------");
 
@@ -26,8 +26,11 @@ const authRoute = require("./routes/auth.route");
 // routes 
 const authRoutes = require("./routes/auth.route");
 const postRoutes = require("./routes/post.route");
-const interactionRoutes = require("./routes/interaction.route"); 
+const interactionRoutes = require("./routes/interaction.route");
 const messagingRoutes = require("./routes/messaging.route");
+const userRoutes = require("./routes/user.route");
+const adminRoutes = require("./routes/admin.route");
+const uploadRoutes = require("./routes/upload.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -40,6 +43,9 @@ app.use("/api/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
+app.use("/api", userRoutes);
+app.use("/api", adminRoutes);
+app.use("/api", uploadRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
@@ -48,6 +54,10 @@ const startServer = async () => {
   await connectMongoDB();
   await connectMySQL(); 
   await sequelize.sync({ alter: true }); // Sync models to DB
+
+  // Verify Cloudinary configuration
+  const { verifyCloudinaryConfig } = require("./config/cloudinary");
+  verifyCloudinaryConfig();
 
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {

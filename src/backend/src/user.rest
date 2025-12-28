@@ -1,0 +1,82 @@
+### User API Testing
+### Base URL
+@baseUrl = http://localhost:5000
+@token = YOUR_ACCESS_TOKEN_HERE
+@userId = 1
+
+### ============================================
+### 1. GET User Profile (Public)
+### ============================================
+GET {{baseUrl}}/api/users/{{userId}}
+Content-Type: application/json
+
+### ============================================
+### 2. Update User Profile (Protected)
+### ============================================
+PUT {{baseUrl}}/api/users/{{userId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "display_name": "John Doe Updated",
+  "bio": "I love creating short videos!",
+  "avatar_url": "https://example.com/avatar.jpg"
+}
+
+### ============================================
+### 3. Search Users (Public)
+### ============================================
+GET {{baseUrl}}/api/users/search?keyword=john&page=1&limit=10
+Content-Type: application/json
+
+### ============================================
+### 4. Get User Videos (Public)
+### ============================================
+GET {{baseUrl}}/api/users/{{userId}}/videos?page=1&limit=10
+Content-Type: application/json
+
+### ============================================
+### 5. Get User Followers (Public)
+### ============================================
+GET {{baseUrl}}/api/users/{{userId}}/followers?page=1&limit=20
+Content-Type: application/json
+
+### ============================================
+### 6. Get User Following (Public)
+### ============================================
+GET {{baseUrl}}/api/users/{{userId}}/following?page=1&limit=20
+Content-Type: application/json
+
+### ============================================
+### Test Flow Example
+### ============================================
+
+### Step 1: Register a new user
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+### Step 2: Login to get token
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "password": "password123"
+}
+
+### Step 3: Use the token from login response to update profile
+### Copy the accessToken from login response and replace {{token}} above
+
+### Step 4: View your profile
+GET {{baseUrl}}/api/users/1
+Content-Type: application/json
+
+### Step 5: Search for users
+GET {{baseUrl}}/api/users/search?keyword=test
+Content-Type: application/json
