@@ -31,6 +31,7 @@ const messagingRoutes = require("./routes/messaging.route");
 const userRoutes = require("./routes/user.route");
 const adminRoutes = require("./routes/admin.route");
 const uploadRoutes = require("./routes/upload.route");
+const notificationRoutes = require("./routes/notification.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -46,12 +47,14 @@ app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
+  await connectMySQL();
 
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");
@@ -66,6 +69,7 @@ const startServer = async () => {
     }
   });
 
+  // expose socket.io to services
   app.set("io", io);
 
   // socket auth (jwt)
@@ -83,6 +87,8 @@ const startServer = async () => {
 
   io.on("connection", (socket) => {
     const userId = socket.user.id;
+
+    // for notifications
     socket.join(`user:${userId}`);
 
     socket.on("message:send", async (data, ack) => {
@@ -91,19 +97,25 @@ const startServer = async () => {
         const Message = require("./models/Message_mongo");
         const Conversation = require("./models/Conversation_mongo");
 
-        const msg = await messagingService.sendMessage(data.conversationId, userId, {
-          text: data.text,
-          attachments: data.attachments || []
-        });
+        const msg = await messagingService.sendMessage(
+          data.conversationId,
+          userId,
+          {
+            text: data.text,
+            attachments: data.attachments || []
+          }
+        );
 
-        const populated = await Message.findById(msg._id).populate("sender", "username avatarUrl");
+        const populated = await Message.findById(msg._id)
+          .populate("sender", "username avatarUrl");
 
-        io.to(`conversation:${data.conversationId}`).emit("message:new", populated);
+        io.to(`conversation:${data.conversationId}`)
+          .emit("message:new", populated);
 
         const conv = await Conversation.findById(data.conversationId).lean();
         if (conv && conv.participants) {
           conv.participants.forEach((pid) => {
-            if (pid.toString() !== userId) {
+            if (pid.toString() !== userId.toString()) {
               io.to(`user:${pid}`).emit("notification:new", {
                 type: "message",
                 conversationId: data.conversationId,
@@ -125,7 +137,9 @@ const startServer = async () => {
         const messagingService = require("./services/messaging.service");
         await messagingService.markMessagesRead(conversationId, userId);
 
-        io.to(`conversation:${conversationId}`).emit("message:read", { conversationId, userId });
+        io.to(`conversation:${conversationId}`)
+          .emit("message:read", { conversationId, userId });
+
         if (ack) ack({ success: true });
       } catch (err) {
         if (ack) ack({ success: false, error: err.message });
@@ -133,7 +147,9 @@ const startServer = async () => {
     });
   });
 
-  httpServer.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+  httpServer.listen(PORT, () =>
+    console.log(`Server running on http://localhost:${PORT}`)
+  );
 };
 
 startServer().catch((err) => {
