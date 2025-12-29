@@ -12,8 +12,8 @@ router.get("/users/:id", UserController.getUserProfile);
 // PUT /api/users/:id - Cập nhật profile (Protected)
 router.put("/users/:id", authMiddleware, UserController.updateUserProfile);
 
-// GET /api/users/:id/videos - Lấy videos của user (Public)
-router.get("/users/:id/videos", UserController.getUserVideos);
+// GET /api/users/:id/videos - Lấy videos của user (Public, but optionalAuth để check quyền)
+router.get("/users/:id/videos", authMiddleware.optionalAuth, UserController.getUserVideos);
 
 // GET /api/users/:id/followers - Danh sách followers (Public)
 router.get("/users/:id/followers", UserController.getUserFollowers);

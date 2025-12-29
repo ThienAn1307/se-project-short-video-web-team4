@@ -161,6 +161,7 @@ export default function ProfilePage() {
 
   const viewMode = searchParams.get("view"); // "feed" khi mở như home feed
   const feedType = searchParams.get("type") || activeTab;
+  const refreshParam = searchParams.get("refresh"); // Trigger refresh after upload
 
   // Check if viewing own profile - compare with numeric ID
   const numericProfileId = parseInt(profileId);
@@ -213,11 +214,11 @@ export default function ProfilePage() {
         
         // Get followers count
         const followersRes = await userService.getFollowers(numericId, { limit: 1 });
-        setFollowersCount(followersRes.pagination?.total || 0);
+        setFollowersCount(followersRes.total || 0);
         
         // Get following count
         const followingRes = await userService.getFollowing(numericId, { limit: 1 });
-        setFollowingCount(followingRes.pagination?.total || 0);
+        setFollowingCount(followingRes.total || 0);
         
         // Check if current user is following this profile
         if (currentUser && currentUser.id !== numericId) {
@@ -234,7 +235,7 @@ export default function ProfilePage() {
     if (profileId) {
       fetchProfileData();
     }
-  }, [profileId, currentUser]);
+  }, [profileId, currentUser, refreshParam]); // Add refreshParam to trigger re-fetch
 
   // Fetch user videos
   useEffect(() => {
@@ -244,7 +245,8 @@ export default function ProfilePage() {
         if (isNaN(numericId)) return;
         
         const response = await userService.getUserVideos(numericId, { page: 1, limit: 50 });
-        const videos = response.data || [];
+        // response = { videos: [...], page, limit, total, pages }
+        const videos = response.videos || [];
         setUserVideos(videos);
         
         // Calculate total likes
@@ -259,7 +261,7 @@ export default function ProfilePage() {
     if (profileId) {
       fetchUserVideos();
     }
-  }, [profileId]);
+  }, [profileId, refreshParam]); // Add refreshParam to trigger re-fetch
 
   // Fetch liked videos (TODO: Add API endpoint)
   useEffect(() => {

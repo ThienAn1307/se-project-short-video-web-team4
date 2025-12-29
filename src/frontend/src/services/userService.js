@@ -60,7 +60,8 @@ export const userService = {
     const response = await axiosClient.get(
       `/users/${userId}/videos?${queryParams.toString()}`
     );
-    return response.data;
+    // Backend trả về: { success: true, data: { videos: [...], page, limit, total, pages } }
+    return response.data.data; // Trả về object { videos, page, limit, total, pages }
   },
 
   /**
@@ -78,7 +79,8 @@ export const userService = {
     const response = await axiosClient.get(
       `/users/${userId}/followers?${queryParams.toString()}`
     );
-    return response.data;
+    // Backend trả về: { success: true, data: { followers: [...], page, limit, total, pages } }
+    return response.data.data; // Trả về object { followers, page, limit, total, pages }
   },
 
   /**
@@ -96,7 +98,8 @@ export const userService = {
     const response = await axiosClient.get(
       `/users/${userId}/following?${queryParams.toString()}`
     );
-    return response.data;
+    // Backend trả về: { success: true, data: { following: [...], page, limit, total, pages } }
+    return response.data.data; // Trả về object { following, page, limit, total, pages }
   },
 
   /**

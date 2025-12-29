@@ -455,18 +455,17 @@ export default function Page() {
       
       console.log("Post created successfully:", response);
       
-      // Lấy ID của post vừa tạo
-      const postId = response.data?._id || response.data?.id;
+      // Show success message
+      alert("✅ Đăng bài thành công!");
       
-      if (postId) {
-        // Redirect tới trang chi tiết bài đăng
-        console.log("Redirecting to post:", postId);
-        router.push(`/post/${postId}`);
-      } else {
-        // Fallback: redirect về trang posts
-        console.log("No post ID found, redirecting to /posts");
-        router.push("/posts");
-      }
+      // Redirect về profile của user để xem bài đăng mới
+      // Thêm timestamp để force refresh
+      const timestamp = Date.now();
+      router.push(`/profile/${user.id}?refresh=${timestamp}`);
+      
+      // Alternative: có thể redirect tới bài đăng chi tiết
+      // const postId = response.data?._id || response.data?.id;
+      // if (postId) router.push(`/post/${postId}`);
     } catch (error) {
       console.error("Submit error:", error);
       const errorMessage = error.response?.data?.message || error.message || "Lỗi đăng bài";

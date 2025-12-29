@@ -28,28 +28,36 @@ export default function HomePage() {
 
   // Map dữ liệu từ backend
   const mapVideoData = (v) => {
+    // Debug: Log raw video data
+    console.log('=== Processing Video ===');
+    console.log('Video ID:', v._id);
+    console.log('video_url:', v.video_url);
+    console.log('thumbnail_url:', v.thumbnail_url);
+    console.log('Raw video object:', v);
+    
     // Validate video URL - ensure it's actually a video, not an image
     let videoUrl = v.video_url;
     let thumbnailUrl = v.thumbnail_url;
     
+    // If no video_url at all, skip
+    if (!videoUrl) {
+      console.error('No video_url field for video:', v._id);
+      return null;
+    }
+    
     // If video_url looks like an image URL, try to fix it
-    if (videoUrl && !isVideoUrl(videoUrl)) {
-      console.warn('Invalid video URL detected for video:', v._id, videoUrl);
+    if (!isVideoUrl(videoUrl)) {
+      console.warn('Invalid video URL detected (looks like image):', videoUrl);
       // Try to swap if thumbnail looks like video
       if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
         console.log('Swapping video and thumbnail URLs');
         [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
       } else {
-        // Cannot fix - skip this video
-        console.error('Cannot find valid video URL for video:', v._id);
-        return null; // Return null to filter out later
+        // Check if this is actually a valid video URL that our validator is rejecting
+        // Some Cloudinary URLs might not match our pattern
+        console.warn('Video URL validation failed, but will try to use it anyway:', videoUrl);
+        // Don't skip - let the browser try to load it
       }
-    }
-    
-    // Final check - if still no valid video URL, skip
-    if (!videoUrl || !isVideoUrl(videoUrl)) {
-      console.error('Skipping video with invalid URL:', v._id);
-      return null;
     }
 
     return {
@@ -77,10 +85,16 @@ export default function HomePage() {
       try {
         const data = await videoService.getFeed(1);
         
+        console.log('=== Feed API Response ===');
+        console.log('Data:', data);
+        console.log('Videos count:', data?.data?.length);
+        
         if (data && data.data) {
           const mappedVideos = data.data
             .map(mapVideoData)
             .filter(v => v !== null); // Filter out invalid videos
+          
+          console.log('Mapped videos count:', mappedVideos.length);
           setVideos(mappedVideos);
           
           // Check nếu còn trang tiếp theo
