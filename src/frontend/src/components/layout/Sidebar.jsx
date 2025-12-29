@@ -109,7 +109,7 @@ export default function Sidebar({ isOpen, onClose }) {
         {/* MENU ITEMS */}
         <nav className="flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 xl:px-2 flex flex-col">
           {menuItems.map((item, index) => {
-            // Logic kiểm tra Active - kết hợp từ main branch
+            // Logic kiểm tra Active
             const isActive = item.href === '/' 
               ? pathname === '/' 
               : pathname.startsWith(item.href);

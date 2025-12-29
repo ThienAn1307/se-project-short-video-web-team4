@@ -59,6 +59,8 @@ app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
+  await connectMySQL(); 
+  await sequelize.sync({ alter: true }); // Sync models to DB
 
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");
