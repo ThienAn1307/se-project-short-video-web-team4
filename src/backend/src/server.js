@@ -47,7 +47,7 @@ app.use(express.json());
 
 // mount api routes
 app.use("/api", authRoutes);
-app.use("/posts", postRoutes);
+app.use("/api/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
