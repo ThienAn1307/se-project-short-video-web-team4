@@ -40,22 +40,22 @@ export default function Page() {
             const res = await fetch("http://localhost:5000/api/auth/register", {
                 method: "POST",
                 headers: {
-                "Content-Type": "application/json",
+                    "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                username: formData.username,
-                password: formData.password,
+                    username: formData.username,
+                    password: formData.password,
                 }),
-        });
+            });
 
-        const data = await res.json();
+            const data = await res.json();
 
-        if (res.ok) {
-            alert("Đăng ký thành công!");
-            router.push("/login");
-        } else {
-            setError(data.message || "Đăng ký thất bại");
-        }
+            if (res.ok) {
+                alert("Đăng ký thành công!");
+                router.push("/login");
+            } else {
+                setError(data.message || "Đăng ký thất bại");
+            }
         } catch (err) {
             setError("Lỗi kết nối Server!");
         } finally {

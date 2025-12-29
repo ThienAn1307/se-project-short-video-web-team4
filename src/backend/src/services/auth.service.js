@@ -46,6 +46,12 @@ const AuthService = {
     return { 
       accessToken, 
       refreshToken: refreshTokenValue, 
+      user: {
+        id: user.user_id,
+        username: user.username,
+        display_name: user.display_name,
+        avatar_url: user.avatar_url
+      }
     };
   },
 

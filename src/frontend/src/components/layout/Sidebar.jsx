@@ -2,11 +2,13 @@
 import Link from 'next/link';
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell } from "lucide-react";
+import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 
-export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
+export default function Sidebar({ isOpen, onClose }) { 
   const router = useRouter();
   const pathname = usePathname();
+  const { isLoggedIn, user, logout } = useAuth();
 
   // Mock Data: Danh sách người đã follow (Chỉ hiện khi đã đăng nhập)
   const followingAccounts = [
@@ -108,7 +110,6 @@ export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
         <nav className="flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 xl:px-2 flex flex-col">
           {menuItems.map((item, index) => {
             // Logic kiểm tra Active
-            // const isActive = pathname === item.href;
             const isActive = item.href === '/' 
               ? pathname === '/' 
               : pathname.startsWith(item.href);
@@ -130,41 +131,56 @@ export default function Sidebar({ isOpen, onClose, isLoggedIn }) {
                   {item.name}
                 </span>
               </Link>
-            )
+            );
           })}
+
+          {/* Nút Logout - giữ từ feature/video-feed */}
+          {isLoggedIn && (
+            <button 
+              onClick={logout} 
+              className="flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors justify-start px-3 py-3 md:justify-center md:p-3 xl:justify-start xl:px-3 xl:py-3 text-gray-900 font-semibold"
+            >
+              <LogOut size={20} />
+              <span className="text-xl leading-none pt-1 block md:hidden xl:block">Đăng xuất</span>
+            </button>
+          )}
           
-          {/* FOOTER */}
+          {/* FOOTER: Hiển thị Avatar thật */}
           {!isLoggedIn ? (
-            // GUEST MODE: Hiện nút Đăng nhập
-            <div className="mt-4 px-3 md:px-1 xl:px-2 w-full">
-               <button 
-                  onClick={handleLoginRedirect}
-                  className="w-full py-2 bg-[#FE2C55] text-white font-bold rounded-md hover:bg-[#e62a4d] transition-all text-lg shadow-sm flex justify-center items-center"
-               >
+            // TRẠNG THÁI CHƯA ĐĂNG NHẬP
+            <div className="mt-4 px-3 md:px-1 xl:px-2 w-full border-t border-gray-100 pt-4">              
+              <button 
+                onClick={() => router.push('/login')}
+                className="
+                  w-full py-2 bg-[#FE2C55] text-white font-bold rounded-md 
+                  hover:bg-[#e62a4d] transition-all text-base shadow-sm 
+                  flex justify-center items-center
+                "
+              >
+                {/* Hiện chữ đầy đủ ở Mobile và PC to */}
                 <span className="block md:hidden xl:block">Đăng nhập</span>
-                <span className="hidden md:block xl:hidden text-sm">Đăn...</span> 
+                {/* Hiện chữ tắt ở màn hình Tablet/Laptop nhỏ */}
+                <span className="hidden md:block xl:hidden text-xs">Login</span> 
               </button>
             </div>
           ) : (
-            // USER MODE: Danh sách 3 người Follow gần nhất
-            <div className="mt-2 border-t border-gray-100 pt-4 pb-8">
-               <p className="px-4 text-sm font-semibold text-gray-500 mb-2 block md:hidden xl:block">Các tài khoản Đã follow</p>               
-               {followingAccounts.slice(0, 3).map((account) => (
-                  <Link 
-                    href={`/@${account.username}`} 
-                    key={account.id} 
-                    className="flex items-center gap-3 px-3 py-2 hover:bg-gray-100 rounded-md cursor-pointer justify-start md:justify-center xl:justify-start"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0 overflow-hidden border border-gray-200">
-                        <img src={account.avatar} alt={account.username} className="w-full h-full object-cover"/>
-                    </div>
-                    
-                    <div className="block md:hidden xl:block"> 
-                        <h4 className="font-bold text-sm text-gray-900 leading-none truncate w-[140px]">{account.name}</h4>
-                        <p className="text-xs text-gray-500 mt-1 truncate w-[140px]">{account.username}</p>
-                    </div>
-                  </Link>
-                ))}
+            // TRẠNG THÁI ĐÃ ĐĂNG NHẬP
+            <div className="mt-4 border-t border-gray-100 pt-4 px-2">
+               <div className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded-md cursor-pointer transition-colors" onClick={() => router.push(`/users/${user?.id}`)}>
+                  {/* Hiển thị Avatar từ user context */}
+                  <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
+                     <img 
+                         src={user?.avatar_url || "https://api.dicebear.com/7.x/avataaars/svg?seed=Default"} 
+                         alt="avatar"
+                         className="w-full h-full object-cover"
+                     />
+                  </div>
+                  
+                  <div className="hidden xl:block overflow-hidden flex-1">
+                      <p className="font-bold text-sm truncate text-gray-900">{user?.display_name || "User"}</p>
+                      <p className="text-xs text-gray-500 truncate">@{user?.username}</p>
+                  </div>
+               </div>
             </div>
           )}
         </nav>

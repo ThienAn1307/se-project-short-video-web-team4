@@ -3,29 +3,146 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, MessageCircle, Bookmark, Music, Flag, Forward, Play, Volume2, VolumeX, X } from "lucide-react";
 import CommentSection from "./CommentSection";
+import { videoService } from "../../services/videoService";
+import { useComments } from "../../context/CommentsContext";
 
-export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlobalMuted, setIsGlobalMuted, isLoggedIn }) {
+export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlobalMuted, setIsGlobalMuted, isLoggedIn, currentUser }) {
   const router = useRouter();
   const videoRef = useRef(null);
+  const playPromiseRef = useRef(null);
+  const seekTimeoutRef = useRef(null);
+  const { getComments } = useComments();
   const [isPlaying, setIsPlaying] = useState(false); 
   const [localLikes, setLocalLikes] = useState(data.likes); 
   const [isLiked, setIsLiked] = useState(data.isLiked || false); 
   const [isSaved, setIsSaved] = useState(false);
+  const [localSaves, setLocalSaves] = useState(data.saves || 0);
   const [isFollowing, setIsFollowing] = useState(data.isFollowing || false);
   const [localShares, setLocalShares] = useState(data.shares);
+  
+  // Khởi tạo localComments từ CommentsContext thay vì data.comments
+  const getTotalCommentCount = () => {
+    const comments = getComments(data.id);
+    let total = comments.length;
+    comments.forEach(comment => {
+      if (comment.replies) {
+        total += comment.replies.length;
+      }
+    });
+    return total;
+  };
+  
+  const [localComments, setLocalComments] = useState(getTotalCommentCount());
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState(null);
+  
+  // Video progress state
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
 
   const isVideo = !!data.videoUrl;
 
   const toggleComment = () => setIsCommentOpen(!isCommentOpen);
+  const handleCommentCountChange = (newCount) => {
+    setLocalComments(newCount);
+  };
 
+  // Video seekbar handlers
+  const handleTimeUpdate = () => {
+    if (videoRef.current && !isDragging) {
+      setCurrentTime(videoRef.current.currentTime);
+    }
+  };
+
+  const handleLoadedMetadata = () => {
+    if (videoRef.current) {
+      setDuration(videoRef.current.duration);
+    }
+  };
+
+  const handleSeek = (e) => {
+    const seekBar = e.currentTarget;
+    const rect = seekBar.getBoundingClientRect();
+    const pos = (e.clientX - rect.left) / rect.width;
+    const newTime = pos * duration;
+    
+    if (!videoRef.current) return;
+    
+    // Clear timeout cũ nếu đang seek
+    if (seekTimeoutRef.current) {
+      clearTimeout(seekTimeoutRef.current);
+    }
+    
+    const wasPlaying = !videoRef.current.paused;
+    
+    // Nếu đang play, pause ngay lập tức
+    if (wasPlaying) {
+      // Hủy play promise nếu có
+      if (playPromiseRef.current) {
+        playPromiseRef.current.catch(() => {});
+        playPromiseRef.current = null;
+      }
+      videoRef.current.pause();
+    }
+    
+    // Cập nhật time
+    videoRef.current.currentTime = newTime;
+    setCurrentTime(newTime);
+    
+    // Chỉ play lại nếu video đang chạy trước khi seek
+    if (wasPlaying) {
+      seekTimeoutRef.current = setTimeout(() => {
+        if (videoRef.current && !videoRef.current.paused === false) {
+          playPromiseRef.current = videoRef.current.play();
+          if (playPromiseRef.current) {
+            playPromiseRef.current
+              .then(() => {
+                playPromiseRef.current = null;
+                setIsPlaying(true);
+              })
+              .catch(err => {
+                console.log("Play after seek error:", err);
+                playPromiseRef.current = null;
+                setIsPlaying(false);
+              });
+          }
+        }
+      }, 200);
+    }
+  };
+
+  const handleSeekStart = () => {
+    setIsDragging(true);
+  };
+
+  const handleSeekEnd = () => {
+    setIsDragging(false);
+  };
+
+  const formatTime = (seconds) => {
+    if (isNaN(seconds)) return "0:00";
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+  // Cleanup timeout khi unmount
+  useEffect(() => {
+    return () => {
+      if (seekTimeoutRef.current) {
+        clearTimeout(seekTimeoutRef.current);
+      }
+    };
+  }, []);
   // --- LOGIC XỬ LÝ TƯƠNG TÁC (USER MODE) ---
-  const handleLike = (e) => {
+  const handleLike = async (e) => {
     e.stopPropagation();
-    if (!isLoggedIn) return router.push('/login'); // Chưa đăng nhập -> Login
+    if (!isLoggedIn) return router.push('/login');
 
-    // Đã đăng nhập -> Xử lý Like
+    // Optimistic Update (Cập nhật giao diện trước cho mượt)
+    const previousLiked = isLiked;
+    const previousCount = localLikes;
+
     if (isLiked) {
       setLocalLikes(prev => prev - 1);
       setIsLiked(false);
@@ -33,7 +150,46 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
       setLocalLikes(prev => prev + 1);
       setIsLiked(true);
     }
-    // Ở đây sau này sẽ gọi API: await api.likeVideo(data.id)
+
+    // Gọi API ngầm
+    try {
+      if (previousLiked) {
+         await videoService.unlikeVideo(data.id);
+      } else {
+         await videoService.likeVideo(data.id);
+      }
+    } catch (error) {
+      // Nếu lỗi thì revert lại giao diện cũ
+      console.error("Lỗi like:", error);
+      setIsLiked(previousLiked);
+      setLocalLikes(previousCount);
+    }
+  };
+
+  // --- HÀM XỬ LÝ FOLLOW (ĐƠN GIẢN) ---
+  const handleFollow = async (e) => {
+    e.stopPropagation();
+    if (!isLoggedIn) return router.push('/login');
+    
+    // Optimistic Update
+    const previousFollow = isFollowing;
+    setIsFollowing(!isFollowing);
+
+    try {
+        // Lưu ý: data.user_id hoặc data.userId tùy vào cách bạn map ở page.jsx
+        // Ở bước trước ta map là `username: user_${v.user_id}` nên ta cần lấy ID gốc.
+        // Tốt nhất ở page.jsx hãy map thêm trường `userId: v.user_id`
+        const targetUserId = data.userId || data.id; // Cần check lại data truyền vào
+        
+        if (previousFollow) {
+            await videoService.unfollowUser(targetUserId);
+        } else {
+            await videoService.followUser(targetUserId);
+        }
+    } catch (error) {
+        console.error("Lỗi follow:", error);
+        setIsFollowing(previousFollow);
+    }
   };
 
   // --- HÀM XỬ LÝ SHARE (ĐƠN GIẢN) ---
@@ -45,23 +201,25 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
     // Tăng số lượng share (Giả lập)
     setLocalShares(prev => prev + 1);
 
-    // Copy link video vào clipboard 
-    navigator.clipboard.writeText(data.videoUrl || window.location.href);
+    // Tạo link web giống TikTok: domain/@username/video/id
+    const webLink = `${window.location.origin}/${data.username}/video/${data.id}`;
+    navigator.clipboard.writeText(webLink);
     
-    // 4. Thông báo nhỏ
+    // Thông báo nhỏ
     alert("Đã sao chép liên kết."); 
   };
 
   const handleSave = (e) => {
     e.stopPropagation();
     if (!isLoggedIn) return router.push('/login');
-    setIsSaved(!isSaved);
-  };
-
-  const handleFollow = (e) => {
-    e.stopPropagation();
-    if (!isLoggedIn) return router.push('/login');
-    setIsFollowing(!isFollowing); // Toggle follow
+    
+    // Toggle saved state và cập nhật số lượng
+    const newSavedState = !isSaved;
+    setIsSaved(newSavedState);
+    setLocalSaves(prev => newSavedState ? prev + 1 : prev - 1);
+    
+    // TODO: Gọi API save/unsave video
+    console.log(newSavedState ? "Đã lưu video" : "Đã bỏ lưu video");
   };
 
   const handleReport = (e) => {
@@ -115,12 +273,19 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
         const videoElement = videoRef.current;
-        if (entry.isIntersecting && !isReportOpen) { // Nếu đang mở report thì không auto play đè
+        if (entry.isIntersecting && !isReportOpen) {
           if (videoElement) {
             videoElement.currentTime = 0;
             const playPromise = videoElement.play();
             if (playPromise !== undefined) {
-              playPromise.then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+              playPromise.then(() => {
+                  setIsPlaying(true);
+                  // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY
+                  // Dùng setTimeout để tránh spam (ví dụ xem > 2s mới tính view)
+                  setTimeout(() => {
+                      videoService.incrementView(data.id);
+                  }, 2000);
+              }).catch(() => setIsPlaying(false));
             }
           }
         } else {
@@ -145,7 +310,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   ];
 
   return (
-    <div className="w-full h-full snap-start flex justify-center items-center bg-white relative border-b border-gray-100">
+    <div className="w-full h-full flex justify-center items-center bg-white relative border-b border-gray-100">
       
       <div className={`
           flex h-full w-full transition-all duration-300 ease-in-out items-center py-4 relative
@@ -177,6 +342,12 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                     loop
                     muted={isGlobalMuted}
                     playsInline
+                    onTimeUpdate={handleTimeUpdate}
+                    onLoadedMetadata={handleLoadedMetadata}
+                    onError={(e) => {
+                      console.error("Video load error:", data.videoUrl);
+                      console.error("Error details:", e.target.error);
+                    }}
                 />
                 
                 {/* Icon Play (Chỉ hiện khi Pause) */}
@@ -193,6 +364,29 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                 >
                     {isGlobalMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
                 </button>
+
+                {/* Seekbar (Thanh tiến trình video) */}
+                {duration > 0 && (
+                  <div className="absolute bottom-0 left-0 right-0 p-4 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-2 text-white text-xs">
+                      <span className="font-mono">{formatTime(currentTime)}</span>
+                      <div 
+                        className="flex-1 h-1 bg-white/30 rounded-full cursor-pointer relative group/seek"
+                        onClick={handleSeek}
+                        onMouseDown={handleSeekStart}
+                        onMouseUp={handleSeekEnd}
+                      >
+                        <div 
+                          className="h-full bg-[#FE2C55] rounded-full relative"
+                          style={{ width: `${(currentTime / duration) * 100}%` }}
+                        >
+                          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg opacity-0 group-hover/seek:opacity-100 transition-opacity"></div>
+                        </div>
+                      </div>
+                      <span className="font-mono">{formatTime(duration)}</span>
+                    </div>
+                  </div>
+                )}
             </>
           ) : (
             <img
@@ -203,10 +397,10 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
           )}
 
           {/* Overlay Info */}
-          <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white z-20 pointer-events-none">
-              <div className="pointer-events-auto">
+          <div className="absolute bottom-0 left-0 w-full pb-14 px-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white z-20 pointer-events-none">
+              <div className="pointer-events-auto mb-2">
                   <h3 className="font-bold text-lg hover:underline cursor-pointer mb-1 shadow-black drop-shadow-md">@{data.username}</h3>
-                  <p className="text-sm line-clamp-2 mb-3 drop-shadow-md">{data.caption}</p>
+                  <p className="text-sm line-clamp-2 mb-2 drop-shadow-md">{data.caption}</p>
                   <div className="flex items-center gap-2 text-xs font-bold opacity-90">
                       <Music size={14} />
                       <span className="truncate max-w-[200px]">{data.music}</span>
@@ -223,15 +417,30 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
         `}>
              {/* Avatar + Follow Button */}
              <div className="relative cursor-pointer group mb-2 transition-transform hover:scale-110">
-                <div onClick={() => router.push(`/@${data.username}`)} className="w-12 h-12 rounded-full border border-white md:border-gray-200 overflow-hidden">
+                <div onClick={() => router.push(`/${data.username}`)} className="w-12 h-12 rounded-full border-2 border-white md:border-gray-200 overflow-hidden">
                     <img src={data.avatarUrl} className="w-full h-full object-cover" />
                 </div>
-                {/* Chỉ hiện dấu + nếu chưa Follow */}
-                {!isFollowing && (
-                    <div onClick={handleFollow} className="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-[#FE2C55] rounded-full p-0.5 w-5 h-5 flex items-center justify-center text-white text-xs shadow-sm cursor-pointer transition-transform hover:scale-110">
-                        +
-                    </div>
-                )}
+                {/* Nút Follow/Following */}
+                <div 
+                  onClick={handleFollow} 
+                  className={`
+                    absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full p-1 w-6 h-6 
+                    flex items-center justify-center text-white text-xs font-bold shadow-lg 
+                    cursor-pointer transition-all duration-200 hover:scale-110
+                    ${isFollowing 
+                      ? 'bg-white border-2 border-[#FE2C55]' 
+                      : 'bg-[#FE2C55]'
+                    }
+                  `}
+                >
+                  {isFollowing ? (
+                    <svg className="w-3 h-3 text-[#FE2C55]" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                    </svg>
+                  ) : (
+                    <span className="text-sm leading-none">+</span>
+                  )}
+                </div>
             </div>
 
             {/* Like Button */}
@@ -245,7 +454,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
             
             {/* Comment Button */}
             <div onClick={toggleComment}>
-                <ActionButton icon={<MessageCircle size={28} className={isCommentOpen ? "md:fill-black" : ""} />} count={data.comments} />
+                <ActionButton icon={<MessageCircle size={28} className={isCommentOpen ? "md:fill-black" : ""} />} count={localComments} />
             </div>
 
             {/* Save Button */}
@@ -253,7 +462,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                 <ActionButton 
                     // Nếu đã Save -> Bookmark vàng/đỏ tùy ý
                     icon={<Bookmark size={28} className={isSaved ? "fill-[#eab308] text-[#eab308]" : ""} />} 
-                    count={data.saves} 
+                    count={localSaves} 
                 />
             </div>
 
@@ -283,7 +492,13 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
         {isCommentOpen && (
            <div className="md:h-[calc(100vh-24px)] md:w-[350px] md:ml-4 md:bg-white md:transition-all">
               <div className="md:hidden fixed inset-0 bg-black/50 z-50" onClick={() => setIsCommentOpen(false)}></div>
-              <CommentSection onClose={() => setIsCommentOpen(false)} isLoggedIn={isLoggedIn} />
+              <CommentSection 
+                onClose={() => setIsCommentOpen(false)} 
+                isLoggedIn={isLoggedIn} 
+                videoId={data.id}
+                currentUser={currentUser}
+                onCommentCountChange={handleCommentCountChange}
+              />
            </div>
         )}
       </div>

@@ -1,0 +1,24 @@
+const express = require("express");
+const router = express.Router();
+const UserController = require("../controllers/user.controller");
+const authMiddleware = require("../middlewares/auth.middleware");
+
+// GET /api/users/search - Tìm kiếm user (Public)
+router.get("/users/search", UserController.searchUsers);
+
+// GET /api/users/:id - Xem profile user (Public)
+router.get("/users/:id", UserController.getUserProfile);
+
+// PUT /api/users/:id - Cập nhật profile (Protected)
+router.put("/users/:id", authMiddleware, UserController.updateUserProfile);
+
+// GET /api/users/:id/videos - Lấy videos của user (Public)
+router.get("/users/:id/videos", UserController.getUserVideos);
+
+// GET /api/users/:id/followers - Danh sách followers (Public)
+router.get("/users/:id/followers", UserController.getUserFollowers);
+
+// GET /api/users/:id/following - Danh sách following (Public)
+router.get("/users/:id/following", UserController.getUserFollowing);
+
+module.exports = router;

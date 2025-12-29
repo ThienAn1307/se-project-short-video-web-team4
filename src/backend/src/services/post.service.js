@@ -79,6 +79,8 @@ const PostService = {
     } else {
       sortObj[sortBy] = 1;
     }
+    // Thêm _id để đảm bảo sort order ổn định khi có documents cùng giá trị
+    sortObj._id = -1;
 
     const posts = await Video.find(filter)
       .sort(sortObj)
