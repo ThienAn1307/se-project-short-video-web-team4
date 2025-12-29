@@ -21,23 +21,23 @@ export default function Sidebar({ isOpen, onClose }) {
   
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)
-    { name: 'Đề xuất', icon: <Home size={20} />, active: true, href: '/' },
-    { name: 'Khám phá', icon: <Compass size={20} />, active: false, href: '/explore' },
+    { name: 'Đề xuất', icon: <Home size={20} />, href: '/' },
+    { name: 'Khám phá', icon: <Compass size={20} />, href: '/explore' },
     
     // Mục Follow (User -> link thật, Guest -> login)
-    { name: 'Đã theo dõi', icon: <UserCheck size={20} />, active: false, href: isLoggedIn ? '/following' : '/login' },
+    { name: 'Đã theo dõi', icon: <UserCheck size={20} />, href: isLoggedIn ? '/following' : '/login' },
 
     // Các mục chỉ hiện khi đã đăng nhập
     ...(isLoggedIn ? [
-        { name: 'Bạn bè', icon: <Users size={20} />, active: false, href: '/friends' },
-        { name: 'Tin nhắn', icon: <Send size={20} />, active: false, href: '/messages' },
-        { name: 'Hoạt động', icon: <Bell size={20} />, active: false, href: '/notifications' }
+        { name: 'Bạn bè', icon: <Users size={20} />, href: '/friends' },
+        { name: 'Tin nhắn', icon: <Send size={20} />, href: '/messages' },
+        { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
     ] : []),
 
     // Các mục cơ bản (Luôn hiện)
-    { name: 'Tải lên', icon: <Upload size={20} />, active: false, href: isLoggedIn ? '/upload' : '/login' },
-    { name: 'Hồ sơ', icon: <User size={20} />, active: false, href: isLoggedIn ? '/profile' : '/login' },
-    { name: 'Thêm', icon: <MoreHorizontal size={20} />, active: false, href: isLoggedIn ? '/settings' : '/login' },
+    { name: 'Tải lên', icon: <Upload size={20} />, href: isLoggedIn ? '/upload' : '/login' },
+    { name: 'Hồ sơ', icon: <User size={20} />, href: isLoggedIn ? '/profile' : '/login' },
+    { name: 'Thêm', icon: <MoreHorizontal size={20} />, href: isLoggedIn ? '/settings' : '/login' },
   ];
 
   const handleLoginRedirect = () => {

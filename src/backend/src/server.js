@@ -53,11 +53,6 @@ app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
-app.use("/", interactionRoutes);
-app.use("/", messagingRoutes);
-app.use("/api", userRoutes);
-app.use("/api", adminRoutes);
-app.use("/api", uploadRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
