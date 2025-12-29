@@ -2,10 +2,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAuth } from "../../../context/AuthContext";
 
 export default function Page() {
-    const router = useRouter();
+    const { login } = useAuth();
     const [formData, setFormData] = useState({
         username: "",
         password: "",
@@ -20,13 +20,9 @@ export default function Page() {
 
     const handleLogin = async (e) => {
         e.preventDefault();
-        console.log("1. Đã bấm nút! Đang chuẩn bị gọi API..."); // <--- Kiểm tra nút bấm
-
         setLoading(true);
 
         try {
-            console.log("2. Đang gửi dữ liệu:", formData); // <--- Kiểm tra dữ liệu nhập
-
             // Gọi API Login
             const res = await fetch("http://localhost:5000/api/auth/login", {
                 method: "POST",
@@ -34,23 +30,27 @@ export default function Page() {
                 body: JSON.stringify(formData),
             });
 
-            console.log("3. API đã phản hồi. Status:", res.status); // <--- Kiểm tra Backend trả lời
-
             const data = await res.json();
-            console.log("4. Dữ liệu nhận được:", data);
 
             if (res.ok) {
-                localStorage.setItem("accessToken", data.accessToken);
-                localStorage.setItem("refreshToken", data.refreshToken);
-                alert("✅ Đăng nhập thành công!");
-                router.push("/");
+                // 3. GỌI HÀM LOGIN CỦA CONTEXT
+                // Hàm này sẽ tự động:
+                // - Lưu vào localStorage
+                // - Cập nhật state 'user' để Sidebar đổi giao diện ngay lập tức
+                // - Chuyển hướng về trang chủ ("/")
+                
+                // Lưu ý: data.user phải tồn tại (do bạn đã sửa backend ở bước trước)
+                login(data.accessToken, data.refreshToken, data.user); 
+                
+                // Không cần alert hay router.push ở đây nữa nếu hàm login đã làm.
+                // Nhưng nếu muốn chắc chắn có thông báo:
+                // alert("✅ Đăng nhập thành công!"); 
             } else {
                 setError(data.message || "Đăng nhập thất bại");
-                console.log("❌ Lỗi logic:", data.message);
             }
         } catch (err) {
             setError("Lỗi kết nối Server (Backend chưa bật?)");
-            console.error("☠️ Lỗi mạng/Code:", err); // <--- Lỗi chết người nằm ở đây
+            console.error("☠️ Lỗi mạng/Code:", err);
         } finally {
             setLoading(false);
         }

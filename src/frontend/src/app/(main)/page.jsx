@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from 'react';
 import VideoCard from "../../components/video/VideoCard";
+import { useAuth } from "../../context/AuthContext";
 
 // Mock Data Video
 const VIDEOS = [
@@ -54,7 +55,7 @@ const VIDEOS = [
 export default function HomePage() {
   const [isCommentOpen, setIsCommentOpen] = useState(false);
   const [isGlobalMuted, setIsGlobalMuted] = useState(true); // Mặc định tắt tiếng
-  const [isLoggedIn, setIsLoggedIn] = useState(true); // User Mode (Đổi thành false để test Guest)
+  const { isLoggedIn } = useAuth();
 
   return (
     <div className="w-full flex flex-col items-center">

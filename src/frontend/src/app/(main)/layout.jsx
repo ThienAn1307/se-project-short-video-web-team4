@@ -1,23 +1,25 @@
 "use client";
 import { useState } from "react";
-import Sidebar from "../../components/layout/Sidebar";
-import MobileHeader from "../../components/layout/MobileHeader";
+import Sidebar from "../../components/layout/Sidebar";       
+import MobileHeader from "../../components/layout/MobileHeader"; 
 
 export default function MainLayout({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
 
+  // Ở đây chỉ dùng thẻ div bao ngoài, KHÔNG DÙNG html hay body
   return (
     <div className="flex min-h-screen bg-white text-black font-sans overflow-hidden">
-      {/* Nút 3 sọc */}
+      
+      {/* Header Mobile */}
       <MobileHeader onMenuClick={() => setIsSidebarOpen(true)} />
       
+      {/* Sidebar */}
       <Sidebar 
         isOpen={isSidebarOpen} 
         onClose={() => setIsSidebarOpen(false)} 
-        isLoggedIn={isLoggedIn} 
       />
 
+      {/* Main Content */}
       <main 
         className="
           flex-1 
