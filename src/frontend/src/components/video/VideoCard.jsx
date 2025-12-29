@@ -40,8 +40,27 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [videoLoadError, setVideoLoadError] = useState(false);
 
-  const isVideo = !!data.videoUrl;
+  // Validate if videoUrl is actually a video (not an image)
+  const isValidVideoUrl = (url) => {
+    if (!url) return false;
+    const videoExtensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv'];
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+    const lowerUrl = url.toLowerCase();
+    
+    // Check if it's clearly an image
+    if (imageExtensions.some(ext => lowerUrl.includes(ext))) {
+      return false;
+    }
+    
+    // Check if it's a video
+    return videoExtensions.some(ext => lowerUrl.includes(ext)) || 
+           lowerUrl.includes('/video/') || 
+           (lowerUrl.includes('cloudinary.com') && !lowerUrl.includes('/image/'));
+  };
+
+  const isVideo = !!data.videoUrl && isValidVideoUrl(data.videoUrl);
 
   const toggleComment = () => setIsCommentOpen(!isCommentOpen);
   const handleCommentCountChange = (newCount) => {
@@ -346,12 +365,24 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                     onLoadedMetadata={handleLoadedMetadata}
                     onError={(e) => {
                       console.error("Video load error:", data.videoUrl);
+                      console.error("Video ID:", data.id);
                       console.error("Error details:", e.target.error);
+                      setVideoLoadError(true);
                     }}
                 />
                 
-                {/* Icon Play (Chỉ hiện khi Pause) */}
-                {!isPlaying && (
+                {/* Video Load Error Message */}
+                {videoLoadError && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-20">
+                    <div className="text-center text-white px-4">
+                      <p className="text-lg font-semibold mb-2">Không thể tải video</p>
+                      <p className="text-sm text-gray-300">Video này có thể đã bị xóa hoặc không khả dụng</p>
+                    </div>
+                  </div>
+                )}
+                
+                {/* Icon Play (Chỉ hiện khi Pause và không có lỗi) */}
+                {!isPlaying && !videoLoadError && (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/20 z-10">
                         <Play size={60} className="text-white/90 fill-white drop-shadow-lg" />
                     </div>
@@ -399,7 +430,15 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
           {/* Overlay Info */}
           <div className="absolute bottom-0 left-0 w-full pb-14 px-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white z-20 pointer-events-none">
               <div className="pointer-events-auto mb-2">
-                  <h3 className="font-bold text-lg hover:underline cursor-pointer mb-1 shadow-black drop-shadow-md">@{data.username}</h3>
+                  <h3 
+                    className="font-bold text-lg hover:underline cursor-pointer mb-1 shadow-black drop-shadow-md"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      router.push(`/profile/${data.userId}`);
+                    }}
+                  >
+                    @{data.username}
+                  </h3>
                   <p className="text-sm line-clamp-2 mb-2 drop-shadow-md">{data.caption}</p>
                   <div className="flex items-center gap-2 text-xs font-bold opacity-90">
                       <Music size={14} />
@@ -417,7 +456,10 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
         `}>
              {/* Avatar + Follow Button */}
              <div className="relative cursor-pointer group mb-2 transition-transform hover:scale-110">
-                <div onClick={() => router.push(`/${data.username}`)} className="w-12 h-12 rounded-full border-2 border-white md:border-gray-200 overflow-hidden">
+                <div onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/profile/${data.userId}`);
+                }} className="w-12 h-12 rounded-full border-2 border-white md:border-gray-200 overflow-hidden cursor-pointer">
                     <img src={data.avatarUrl} className="w-full h-full object-cover" />
                 </div>
                 {/* Nút Follow/Following */}

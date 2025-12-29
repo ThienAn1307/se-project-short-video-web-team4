@@ -1,6 +1,6 @@
 // src/frontend/src/services/userService.js
 
-import axiosClient from "@/utils/axiosClient";
+import axiosClient from "../utils/axiosClient";
 
 export const userService = {
   /**

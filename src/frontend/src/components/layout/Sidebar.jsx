@@ -36,7 +36,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
     // Các mục cơ bản (Luôn hiện)
     { name: 'Tải lên', icon: <Upload size={20} />, href: isLoggedIn ? '/upload' : '/login' },
-    { name: 'Hồ sơ', icon: <User size={20} />, href: isLoggedIn ? '/profile' : '/login' },
+    { name: 'Hồ sơ', icon: <User size={20} />, href: isLoggedIn ? `/profile/${user?.id}` : '/login' },
     { name: 'Thêm', icon: <MoreHorizontal size={20} />, href: isLoggedIn ? '/settings' : '/login' },
   ];
 
