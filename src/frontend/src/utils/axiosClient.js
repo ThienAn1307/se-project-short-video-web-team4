@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-// Backend chạy port 4000
-const baseURL = 'http://localhost:4000/api'; 
+// Backend chạy port 5000
+const baseURL = 'http://localhost:5000/api';
 
 const axiosClient = axios.create({
   baseURL,

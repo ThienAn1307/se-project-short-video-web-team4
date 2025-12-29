@@ -1,10 +1,10 @@
 const mongoose = require("mongoose");
 require("dotenv").config();
 
-const Video = require("../../models/Video_mongo");
-const Comment = require("../../models/Comment_mongo");
-const Like = require("../../models/Like_mongo");
-const Hashtag = require("../../models/Hashtag_mongo");
+const Video = require("../models/Video_mongo");
+const Comment = require("../models/Comment_mongo");
+const Like = require("../models/Like_mongo");
+const Hashtag = require("../models/Hashtag_mongo");
 
 async function seedMongoDB() {
   try {
@@ -142,16 +142,16 @@ async function seedMongoDB() {
 
     // Seed Likes
     const likes = await Like.insertMany([
-      { video_id: videos[0]._id, user_id: 3 },
-      { video_id: videos[0]._id, user_id: 4 },
-      { video_id: videos[0]._id, user_id: 5 },
-      { video_id: videos[1]._id, user_id: 2 },
-      { video_id: videos[1]._id, user_id: 4 },
-      { video_id: videos[2]._id, user_id: 2 },
-      { video_id: videos[2]._id, user_id: 3 },
-      { video_id: videos[3]._id, user_id: 2 },
-      { video_id: videos[3]._id, user_id: 3 },
-      { video_id: videos[4]._id, user_id: 3 },
+      { user_id: 3, target_id: videos[0]._id.toString(), target_type: "video" },
+      { user_id: 4, target_id: videos[0]._id.toString(), target_type: "video" },
+      { user_id: 5, target_id: videos[0]._id.toString(), target_type: "video" },
+      { user_id: 2, target_id: videos[1]._id.toString(), target_type: "video" },
+      { user_id: 4, target_id: videos[1]._id.toString(), target_type: "video" },
+      { user_id: 2, target_id: videos[2]._id.toString(), target_type: "video" },
+      { user_id: 3, target_id: videos[2]._id.toString(), target_type: "video" },
+      { user_id: 2, target_id: videos[3]._id.toString(), target_type: "video" },
+      { user_id: 3, target_id: videos[3]._id.toString(), target_type: "video" },
+      { user_id: 3, target_id: videos[4]._id.toString(), target_type: "video" },
     ]);
     console.log(`✅ Seeded ${likes.length} likes`);
 

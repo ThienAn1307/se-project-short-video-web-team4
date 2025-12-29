@@ -6,7 +6,7 @@ const http = require("http");
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 
-// db connect 
+// db connect
 console.log("--------------------------------------");
 console.log("🔍 ĐANG KIỂM TRA MÃ BÍ MẬT TRONG .ENV:");
 if (process.env.JWT_TOKEN_SECRET) {
@@ -14,7 +14,9 @@ if (process.env.JWT_TOKEN_SECRET) {
   // console.log("Key là:", process.env.ACCESS_TOKEN_SECRET); // Bỏ comment dòng này nếu muốn xem key
 } else {
   console.log("❌ KẾT QUẢ: KHÔNG TÌM THẤY KEY!");
-  console.log("👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu.");
+  console.log(
+    "👉 Nguyên nhân: File .env chưa được đọc, sai tên file, hoặc chưa lưu."
+  );
 }
 console.log("--------------------------------------");
 
@@ -23,7 +25,7 @@ const { connectMySQL, sequelize } = require("./config/mysql");
 const connectMongoDB = require("./config/mongo");
 const authRoute = require("./routes/auth.route");
 
-// routes 
+// routes
 const authRoutes = require("./routes/auth.route");
 const postRoutes = require("./routes/post.route");
 const interactionRoutes = require("./routes/interaction.route");
@@ -31,32 +33,32 @@ const messagingRoutes = require("./routes/messaging.route");
 const userRoutes = require("./routes/user.route");
 const adminRoutes = require("./routes/admin.route");
 const uploadRoutes = require("./routes/upload.route");
-const notificationRoutes = require("./routes/notification.route");
-const reportRoutes = require("./routes/report.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-app.use(cors({ origin: process.env.PORT || "http://localhost:3000", credentials: true }));
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:3000",
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // mount api routes
-app.use("/", authRoutes);
+app.use("/api", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
-app.use("/api/notifications", notificationRoutes);
-app.use("/api/reports", reportRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
-  await connectMySQL();
 
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");
@@ -65,13 +67,12 @@ const startServer = async () => {
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.PORT || "http://localhost:3000",
+      origin: process.env.CORS_ORIGIN || "http://localhost:3000",
       methods: ["GET", "POST"],
-      credentials: true
-    }
+      credentials: true,
+    },
   });
 
-  // expose socket.io to services
   app.set("io", io);
 
   // socket auth (jwt)
@@ -89,8 +90,6 @@ const startServer = async () => {
 
   io.on("connection", (socket) => {
     const userId = socket.user.id;
-
-    // for notifications
     socket.join(`user:${userId}`);
 
     socket.on("message:send", async (data, ack) => {
@@ -104,25 +103,29 @@ const startServer = async () => {
           userId,
           {
             text: data.text,
-            attachments: data.attachments || []
+            attachments: data.attachments || [],
           }
         );
 
-        const populated = await Message.findById(msg._id)
-          .populate("sender", "username avatarUrl");
+        const populated = await Message.findById(msg._id).populate(
+          "sender",
+          "username avatarUrl"
+        );
 
-        io.to(`conversation:${data.conversationId}`)
-          .emit("message:new", populated);
+        io.to(`conversation:${data.conversationId}`).emit(
+          "message:new",
+          populated
+        );
 
         const conv = await Conversation.findById(data.conversationId).lean();
         if (conv && conv.participants) {
           conv.participants.forEach((pid) => {
-            if (pid.toString() !== userId.toString()) {
+            if (pid.toString() !== userId) {
               io.to(`user:${pid}`).emit("notification:new", {
                 type: "message",
                 conversationId: data.conversationId,
                 messageId: msg._id,
-                from: userId
+                from: userId,
               });
             }
           });
@@ -139,9 +142,10 @@ const startServer = async () => {
         const messagingService = require("./services/messaging.service");
         await messagingService.markMessagesRead(conversationId, userId);
 
-        io.to(`conversation:${conversationId}`)
-          .emit("message:read", { conversationId, userId });
-
+        io.to(`conversation:${conversationId}`).emit("message:read", {
+          conversationId,
+          userId,
+        });
         if (ack) ack({ success: true });
       } catch (err) {
         if (ack) ack({ success: false, error: err.message });
