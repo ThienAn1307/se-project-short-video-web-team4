@@ -1,78 +1,183 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import VideoCard from "../../components/video/VideoCard";
 import { useAuth } from "../../context/AuthContext";
-
-// Mock Data Video
-const VIDEOS = [
-  {
-    id: 1,
-    username: "nature_vertical",
-    caption: "Video Dọc 9:16 (Cloudinary Stable) 🌊",
-    music: "Ocean Sounds",
-    likes: 50000,
-    comments: 1200,
-    saves: 3500,
-    shares: 900,
-    videoUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/v1652433066/samples/cld-sample-video.mp4",
-    imageUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/v1652433066/samples/cld-sample-video.jpg", 
-    avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=1",
-    isLiked: true, 
-    isFollowing: false, 
-  },
-  {
-    id: 2,
-    username: "sea_life",
-    caption: "Con rùa biển (Video dọc) 🐢. Test khả năng hiển thị full màn hình.",
-    music: "Under the Sea",
-    likes: 25000,
-    comments: 500,
-    saves: 1200,
-    shares: 300,
-    videoUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/samples/sea-turtle.mp4",
-    imageUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/samples/sea-turtle.jpg",
-    avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=2",
-    isLiked: false,
-    isFollowing: true,
-  },
-  {
-    id: 3,
-    username: "big_buck_bunny",
-    caption: "Video Ngang 16:9 (Để test letterbox đen trên dưới) 🐰",
-    music: "Funny Bunny OST",
-    likes: 10000,
-    comments: 200,
-    saves: 100,
-    shares: 50,
-    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    imageUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg", 
-    avatarUrl: "https://api.dicebear.com/7.x/avataaars/svg?seed=99",
-    isLiked: false,
-    isFollowing: false,
-  },
-];
+import { videoService } from "../../services/videoService";
 
 export default function HomePage() {
+  const [videos, setVideos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   const [isCommentOpen, setIsCommentOpen] = useState(false);
-  const [isGlobalMuted, setIsGlobalMuted] = useState(true); // Mặc định tắt tiếng
-  const { isLoggedIn } = useAuth();
+  const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+  const { isLoggedIn, user } = useAuth();
+  const lastVideoRef = useRef(null); // Ref cho video cuối cùng
+
+  // Map dữ liệu từ backend
+  const mapVideoData = (v) => ({
+    id: v._id,
+    userId: v.user_id,
+    username: `user_${v.user_id}`,
+    avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
+    caption: v.title || v.description,
+    videoUrl: v.video_url,
+    imageUrl: v.thumbnail_url || "https://via.placeholder.com/400x600?text=No+Thumbnail",
+    music: v.music ? `${v.music.title} - ${v.music.artist}` : "Original Sound",
+    likes: v.likes_count || 0,
+    comments: v.comments_count || 0,
+    shares: v.shares_count || 0,
+    saves: 0,
+    isLiked: false,
+    isFollowing: false,
+  });
+
+  // Load videos ban đầu
+  useEffect(() => {
+    const fetchVideos = async () => {
+      setLoading(true);
+      try {
+        const data = await videoService.getFeed(1);
+        
+        if (data && data.data) {
+          const mappedVideos = data.data.map(mapVideoData);
+          setVideos(mappedVideos);
+          
+          // Check nếu còn trang tiếp theo
+          if (data.pagination) {
+            console.log('Initial load pagination:', data.pagination);
+            setHasMore(data.pagination.page < data.pagination.pages);
+          } else {
+            setHasMore(mappedVideos.length >= 5); // Fallback nếu không có pagination
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching initial videos:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchVideos();
+  }, []);
+
+  // Load more videos khi scroll đến cuối
+  const loadMoreVideos = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    
+    setLoadingMore(true);
+    console.log('Loading more videos, current page:', page);
+    try {
+      const nextPage = page + 1;
+      console.log('Fetching page:', nextPage);
+      const data = await videoService.getFeed(nextPage);
+      
+      if (data && data.data && data.data.length > 0) {
+        const mappedVideos = data.data.map(mapVideoData);
+        console.log('Loaded', mappedVideos.length, 'more videos');
+        
+        // Filter out duplicates - chỉ thêm videos chưa có
+        setVideos(prev => {
+          const existingIds = new Set(prev.map(v => v.id));
+          const newVideos = mappedVideos.filter(v => !existingIds.has(v.id));
+          console.log('New unique videos:', newVideos.length);
+          return [...prev, ...newVideos];
+        });
+        
+        setPage(nextPage);
+        
+        // Check nếu còn trang tiếp theo
+        if (data.pagination) {
+          console.log('Load more pagination:', data.pagination);
+          const stillHasMore = data.pagination.page < data.pagination.pages;
+          console.log('Has more pages?', stillHasMore);
+          setHasMore(stillHasMore);
+        } else {
+          setHasMore(data.data.length >= 5);
+        }
+      } else {
+        console.log('No more data');
+        setHasMore(false);
+      }
+    } catch (error) {
+      console.error("Error loading more videos:", error);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [page, loadingMore, hasMore]);
+
+  // Intersection Observer để detect khi đến video cuối cùng
+  useEffect(() => {
+    if (!hasMore || loadingMore || !lastVideoRef.current) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Khi video cuối cùng visible > 50%, load more
+        if (entries[0].isIntersecting) {
+          console.log('Last video is visible, loading more...');
+          loadMoreVideos();
+        }
+      },
+      { 
+        threshold: 0.5, // Trigger khi 50% video cuối visible
+        rootMargin: '100px' // Bắt đầu load trước 100px
+      }
+    );
+
+    observer.observe(lastVideoRef.current);
+
+    return () => {
+      if (lastVideoRef.current) {
+        observer.unobserve(lastVideoRef.current);
+      }
+    };
+  }, [videos.length, hasMore, loadingMore, loadMoreVideos]);
 
   return (
     <div className="w-full flex flex-col items-center">
-      {VIDEOS.map((video) => (
-        <VideoCard 
-          key={video.id} 
-          data={video}
-          isCommentOpen={isCommentOpen}
-          setIsCommentOpen={setIsCommentOpen}
-          isGlobalMuted={isGlobalMuted}
-          setIsGlobalMuted={setIsGlobalMuted}
-          isLoggedIn={isLoggedIn} 
-        />
+      {loading && (
+         <div className="mt-20 text-gray-500">Đang tải video...</div>
+      )}
+
+      {!loading && videos.length === 0 && (
+         <div className="mt-20 text-gray-500">Chưa có video nào trên hệ thống.</div>
+      )}
+
+      {videos.map((video, index) => (
+        <div 
+          key={video.id}
+          ref={index === videos.length - 1 ? lastVideoRef : null}
+          className="w-full h-full snap-start"
+        >
+          <VideoCard 
+            data={video}
+            isCommentOpen={isCommentOpen}
+            setIsCommentOpen={setIsCommentOpen}
+            isGlobalMuted={isGlobalMuted}
+            setIsGlobalMuted={setIsGlobalMuted}
+            isLoggedIn={isLoggedIn}
+            currentUser={user ? {
+              username: user.username || user.email?.split('@')[0] || 'User',
+              avatarUrl: user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`
+            } : null}
+          />
+        </div>
       ))}
-      <div className="py-8 w-full flex justify-center snap-start">
-         <div className="animate-spin w-6 h-6 border-2 border-gray-300 border-t-transparent rounded-full"></div>
-      </div>
+      
+      {/* Loading indicator ở cuối */}
+      {loadingMore && (
+        <div className="w-full h-24 flex justify-center items-center snap-start">
+          <div className="animate-spin w-6 h-6 border-2 border-gray-300 border-t-[#FE2C55] rounded-full"></div>
+        </div>
+      )}
+      
+      {/* End message */}
+      {!loading && !loadingMore && !hasMore && videos.length > 0 && (
+        <div className="w-full h-24 flex justify-center items-center snap-start">
+          <p className="text-gray-400 text-sm">Đã hết video</p>
+        </div>
+      )}
     </div>
   );
 }

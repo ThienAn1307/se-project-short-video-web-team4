@@ -47,7 +47,7 @@ app.use(express.json());
 
 // mount api routes
 app.use("/api", authRoutes);
-app.use("/posts", postRoutes);
+app.use("/api/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
@@ -59,6 +59,8 @@ app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
+  await connectMySQL(); 
+  await sequelize.sync({ alter: true }); // Sync models to DB
 
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");

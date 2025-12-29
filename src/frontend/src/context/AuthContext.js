@@ -39,7 +39,7 @@ export function AuthProvider({ children }) {
     
     setToken(null);
     setUser(null);
-    router.push("/login");
+    router.push("/"); // Về feed thay vì login
   };
 
   return (
