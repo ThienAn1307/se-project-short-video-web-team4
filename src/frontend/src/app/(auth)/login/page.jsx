@@ -18,7 +18,7 @@ export default function Page() {
         setError("");
     };
 
-   const handleLogin = async (e) => {
+    const handleLogin = async (e) => {
         e.preventDefault();
         console.log("1. Đã bấm nút! Đang chuẩn bị gọi API..."); // <--- Kiểm tra nút bấm
 
@@ -28,7 +28,7 @@ export default function Page() {
             console.log("2. Đang gửi dữ liệu:", formData); // <--- Kiểm tra dữ liệu nhập
 
             // Gọi API Login
-            const res = await fetch("http://localhost:4000/api/auth/login", {
+            const res = await fetch("http://localhost:5000/api/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(formData),
@@ -60,7 +60,7 @@ export default function Page() {
     return (
         <div className="w-full max-w-xl mx-auto">
             <div className="flex min-h-screen items-center justify-center">
-                <div className="w-full border border-gray-300 rounded-2xl px-8 py-10 shadow-sm"> 
+                <div className="w-full border border-gray-300 rounded-2xl px-8 py-10 shadow-sm">
                     <div className="text-center mb-8">
                         <h1 className="text-2xl font-extrabold text-black">
                             Đăng nhập vào TopTop
@@ -103,7 +103,7 @@ export default function Page() {
                                 id="password"
                                 type="password"
                                 placeholder="Mật khẩu"
-                                value={formData.password} 
+                                value={formData.password}
                                 onChange={handleChange}
                                 required
                                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black"
@@ -115,7 +115,7 @@ export default function Page() {
                                 <input type="checkbox" className="sr-only peer" />
 
                                 <div
-                                className="
+                                    className="
                                     relative w-10 h-5 bg-gray-300 rounded-full
                                     transition-colors duration-200
                                         peer-checked:bg-red-400
