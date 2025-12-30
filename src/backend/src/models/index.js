@@ -16,7 +16,7 @@ const Hashtag = require("./Hashtag_mongo");
 const Playlist = require("./Playlist_mongo");
 const SearchHistory = require("./SearchHistory_mongo");
 const WatchHistory = require("./WatchHistory_mongo");
-const RefreshToken = require("./RefreshToken.model");
+const RefreshToken = require("./RefreshToken_mongo");
 
 // Định nghĩa quan hệ MySQL (Sequelize Associations)
 const setupAssociations = () => {

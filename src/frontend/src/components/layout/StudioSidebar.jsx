@@ -113,11 +113,17 @@ export default function UploadSidebar({ isOpen, onClose }) {
               </p>
               {section.items.map((item) => {
                 const Icon = item.icon;
+
+                // Kiểm tra Active
+                const isActive = pathname === item.href;
                 return (
                   <Link
                     key={item.label}
                     href={item.href}
-                    className="flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors px-3 py-3 md:justify-center xl:justify-start text-gray-900 font-semibold"
+                    className={`
+                      flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors px-3 py-3 md:justify-center xl:justify-start
+                      ${isActive ? "text-[#FE2C55] font-bold" : "text-gray-900 font-semibold"}
+                    `}
                   >
                     <Icon size={20} />
                     <span className="text-lg leading-none pt-1 block md:hidden xl:block">

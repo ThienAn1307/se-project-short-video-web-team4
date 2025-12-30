@@ -2,10 +2,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAuth } from "../../../context/AuthContext";
 
 export default function Page() {
-    const router = useRouter();
+    const { login } = useAuth();
     const [formData, setFormData] = useState({
         username: "",
         password: "",
@@ -18,39 +18,39 @@ export default function Page() {
         setError("");
     };
 
-   const handleLogin = async (e) => {
+    const handleLogin = async (e) => {
         e.preventDefault();
-        console.log("1. Đã bấm nút! Đang chuẩn bị gọi API..."); // <--- Kiểm tra nút bấm
-
         setLoading(true);
 
         try {
-            console.log("2. Đang gửi dữ liệu:", formData); // <--- Kiểm tra dữ liệu nhập
-
             // Gọi API Login
-            const res = await fetch("http://localhost:4000/api/auth/login", {
+            const res = await fetch("http://localhost:5000/api/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(formData),
             });
 
-            console.log("3. API đã phản hồi. Status:", res.status); // <--- Kiểm tra Backend trả lời
-
             const data = await res.json();
-            console.log("4. Dữ liệu nhận được:", data);
 
             if (res.ok) {
-                localStorage.setItem("accessToken", data.accessToken);
-                localStorage.setItem("refreshToken", data.refreshToken);
-                alert("✅ Đăng nhập thành công!");
-                router.push("/");
+                // 3. GỌI HÀM LOGIN CỦA CONTEXT
+                // Hàm này sẽ tự động:
+                // - Lưu vào localStorage
+                // - Cập nhật state 'user' để Sidebar đổi giao diện ngay lập tức
+                // - Chuyển hướng về trang chủ ("/")
+                
+                // Lưu ý: data.user phải tồn tại (do bạn đã sửa backend ở bước trước)
+                login(data.accessToken, data.refreshToken, data.user); 
+                
+                // Không cần alert hay router.push ở đây nữa nếu hàm login đã làm.
+                // Nhưng nếu muốn chắc chắn có thông báo:
+                // alert("✅ Đăng nhập thành công!"); 
             } else {
                 setError(data.message || "Đăng nhập thất bại");
-                console.log("❌ Lỗi logic:", data.message);
             }
         } catch (err) {
             setError("Lỗi kết nối Server (Backend chưa bật?)");
-            console.error("☠️ Lỗi mạng/Code:", err); // <--- Lỗi chết người nằm ở đây
+            console.error("☠️ Lỗi mạng/Code:", err);
         } finally {
             setLoading(false);
         }
@@ -60,7 +60,7 @@ export default function Page() {
     return (
         <div className="w-full max-w-xl mx-auto">
             <div className="flex min-h-screen items-center justify-center">
-                <div className="w-full border border-gray-300 rounded-2xl px-8 py-10 shadow-sm"> 
+                <div className="w-full border border-gray-300 rounded-2xl px-8 py-10 shadow-sm">
                     <div className="text-center mb-8">
                         <h1 className="text-2xl font-extrabold text-black">
                             Đăng nhập vào TopTop
@@ -103,7 +103,7 @@ export default function Page() {
                                 id="password"
                                 type="password"
                                 placeholder="Mật khẩu"
-                                value={formData.password} 
+                                value={formData.password}
                                 onChange={handleChange}
                                 required
                                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-black focus:ring-1 focus:ring-black"
@@ -115,7 +115,7 @@ export default function Page() {
                                 <input type="checkbox" className="sr-only peer" />
 
                                 <div
-                                className="
+                                    className="
                                     relative w-10 h-5 bg-gray-300 rounded-full
                                     transition-colors duration-200
                                         peer-checked:bg-red-400
