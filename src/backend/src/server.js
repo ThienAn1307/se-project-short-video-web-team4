@@ -33,6 +33,10 @@ const messagingRoutes = require("./routes/messaging.route");
 const userRoutes = require("./routes/user.route");
 const adminRoutes = require("./routes/admin.route");
 const uploadRoutes = require("./routes/upload.route");
+const notificationRoutes = require("./routes/notification.route");
+const playlistRoutes = require("./routes/playlist.route");
+const searchRoutes = require("./routes/search.route");
+const discoverRoutes = require("./routes/discover.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -47,21 +51,24 @@ app.use(express.json());
 
 // mount api routes
 app.use("/api", authRoutes);
-app.use("/api/posts", postRoutes);
+app.use("/posts", postRoutes);
 app.use("/", interactionRoutes);
 app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/playlists", playlistRoutes);
+app.use("/api/search", searchRoutes);
+app.use("/api/discover", discoverRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
-  await connectMySQL(); 
-  // await sequelize.sync({ alter: true }); // Tắt auto sync để tránh lỗi indexes
-  // Sử dụng migrations thay thế: npm run migrate
+  await connectMySQL();
+  await sequelize.sync({ alter: true }); // Sync models to DB
 
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");
@@ -76,6 +83,7 @@ const startServer = async () => {
     },
   });
 
+  // expose socket.io to services
   app.set("io", io);
 
   // socket auth (jwt)
@@ -93,6 +101,8 @@ const startServer = async () => {
 
   io.on("connection", (socket) => {
     const userId = socket.user.id;
+
+    // for notifications
     socket.join(`user:${userId}`);
 
     socket.on("message:send", async (data, ack) => {
@@ -123,7 +133,7 @@ const startServer = async () => {
         const conv = await Conversation.findById(data.conversationId).lean();
         if (conv && conv.participants) {
           conv.participants.forEach((pid) => {
-            if (pid.toString() !== userId) {
+            if (pid.toString() !== userId.toString()) {
               io.to(`user:${pid}`).emit("notification:new", {
                 type: "message",
                 conversationId: data.conversationId,

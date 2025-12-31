@@ -1,0 +1,72 @@
+### Search and Discover API Testing
+### Base URL
+@baseUrl = http://localhost:5000
+@contentType = application/json
+
+### ============================================
+### 1. INIT - Login
+### ============================================
+
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser_fav_v2",
+  "password": "password123"
+}
+
+@token = {{login.response.body.accessToken}}
+
+### ============================================
+### 2. SEARCH - Unified Search
+### ============================================
+
+# Search all (videos, users, hashtags) - No auth
+GET {{baseUrl}}/api/search?q=test&type=all&page=1&limit=10
+
+###
+
+# Search videos only - With auth (saves history)
+GET {{baseUrl}}/api/search?q=tutorial&type=video&page=1&limit=10
+Authorization: Bearer {{token}}
+
+###
+
+# Search users only
+GET {{baseUrl}}/api/search?q=john&type=user&page=1&limit=10
+
+###
+
+# Search hashtags only
+GET {{baseUrl}}/api/search?q=dance&type=hashtag&page=1&limit=10
+
+###
+
+# Search with empty query - Should fail (400)
+GET {{baseUrl}}/api/search?q=&type=all
+
+### ============================================
+### 3. DISCOVER - Trending Videos
+### ============================================
+
+# Get trending videos (all categories)
+GET {{baseUrl}}/api/discover/trending?limit=20
+
+###
+
+# Get trending videos by category
+GET {{baseUrl}}/api/discover/trending?limit=10&category_id=1
+
+### ============================================
+### 4. DISCOVER - For You (Personalized)
+### ============================================
+
+# Get For You recommendations - Requires auth
+GET {{baseUrl}}/api/discover/for-you?limit=20
+Authorization: Bearer {{token}}
+
+###
+
+# Get For You without auth - Should fail (401)
+GET {{baseUrl}}/api/discover/for-you?limit=20

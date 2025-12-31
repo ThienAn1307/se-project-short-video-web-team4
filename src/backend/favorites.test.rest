@@ -1,0 +1,142 @@
+### Favorites/Playlist API Testing
+### Base URL
+@baseUrl = http://localhost:5000
+@contentType = application/json
+
+### ============================================
+### 1. INIT - Register & Login
+### ============================================
+
+# @name register
+# Try to register test user (ignore error if exists)
+POST {{baseUrl}}/api/auth/register
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser_fav_v2",
+  "email": "testuser_fav_v2@example.com",
+  "password": "password123"
+}
+
+###
+
+# @name login
+# Login to get token
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser_fav_v2",
+  "password": "password123"
+}
+
+@token = {{login.response.body.accessToken}}
+
+### ============================================
+### 2. PREPARE - Create a Video (Post)
+### ============================================
+
+# @name createVideo
+# Create a video to add to playlist later
+POST {{baseUrl}}/api/posts
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "category_id": 1,
+  "title": "Video for Playlist",
+  "description": "A nice video",
+  "video_url": "https://example.com/video.mp4",
+  "thumbnail_url": "https://example.com/thumb.jpg",
+  "duration": 60,
+  "is_public": true,
+  "hashtags": ["test"]
+}
+
+# Capture video ID from response. Adjust path based on actual response (e.g. response.body.data._id or response.body._id)
+@videoId = {{createVideo.response.body.data._id}} 
+# If structure is different, please check response and adjust, likely 'data._id' or '_id'
+
+### ============================================
+### 3. PLAYLISTS - Create
+### ============================================
+
+# @name createPublicPlaylist
+# Create Public Playlist
+POST {{baseUrl}}/api/playlists
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "name": "My Favorites",
+  "description": "My public collection",
+  "is_public": true,
+  "thumbnail_url": "https://example.com/playlist-thumb.jpg"
+}
+
+@publicPlaylistId = {{createPublicPlaylist.response.body.data._id}}
+
+###
+
+# @name createPrivatePlaylist
+# Create Private Playlist
+POST {{baseUrl}}/api/playlists
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "name": "Secret Valid Playlist",
+  "is_public": false
+}
+
+@privatePlaylistId = {{createPrivatePlaylist.response.body.data._id}}
+
+### ============================================
+### 4. PLAYLISTS - Add Video
+### ============================================
+
+# Add video to Public Playlist
+POST {{baseUrl}}/api/playlists/{{publicPlaylistId}}/videos
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "videoId": "{{videoId}}"
+}
+
+### ============================================
+### 5. PLAYLISTS - Read
+### ============================================
+
+# Get Public Playlist (No Token) - Should Success
+GET {{baseUrl}}/api/playlists/{{publicPlaylistId}}
+
+###
+
+# Get Private Playlist (Owner Token) - Should Success
+GET {{baseUrl}}/api/playlists/{{privatePlaylistId}}
+Authorization: Bearer {{token}}
+
+###
+
+# Get Private Playlist (No Token) - Should Fail (403/401)
+GET {{baseUrl}}/api/playlists/{{privatePlaylistId}}
+
+### ============================================
+### 6. PLAYLISTS - Update & Delete
+### ============================================
+
+# Update Playlist
+PUT {{baseUrl}}/api/playlists/{{publicPlaylistId}}
+Content-Type: {{contentType}}
+Authorization: Bearer {{token}}
+
+{
+  "name": "Updated Favorites Name"
+}
+
+###
+
+# Delete Playlist
+DELETE {{baseUrl}}/api/playlists/{{publicPlaylistId}}
+Authorization: Bearer {{token}}

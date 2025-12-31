@@ -22,19 +22,29 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const login = (accessToken, refreshToken, userData) => {
-    localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("refreshToken", refreshToken);
-    localStorage.setItem("user", JSON.stringify(userData));
+  const login = async ({ username, password }) => {
+    const res = await fetch("http://localhost:5000/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+
+    const data = await res.json();
+    console.log(data);
+    if (!res.ok) {
+      throw new Error(data.message || "Đăng nhập thất bại");
+    }
+
+    localStorage.setItem("accessToken", data.accessToken);
+    localStorage.setItem("user", JSON.stringify(data.user));
     
-    setToken(accessToken);
-    setUser(userData);
+    setToken(data.accessToken);
+    setUser(data.user);
     router.push("/");
   };
 
   const logout = () => {
     localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
     localStorage.removeItem("user");
     
     setToken(null);
