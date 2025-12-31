@@ -7,15 +7,55 @@ const { generateAccessToken, generateRefreshToken } = require("../utils/jwt");
 require("dotenv").config();
 
 const AuthService = {
-  async register({ username, email, password }) {
-    const exists = await User.findOne({ where: { username } });
-    if (exists) throw new Error("Username already exists!");
+  async register({ username, password }) {
 
+    // validate input
+    if (!username || username.trim() === "") {
+      const err = new Error("Không được để trống username");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (username.trim().length > 50) {
+      const err = new Error("Username không được vượt quá 50 ký tự");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!password || password.length < 6) {
+      const err = new Error("Mật khẩu phải có ít nhất 6 ký tự");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!/[A-Za-z]/.test(password)) {
+      const err = new Error("Mật khẩu phải chứa ít nhất một chữ cái");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!/[0-9]/.test(password)) {
+      const err = new Error("Mật khẩu phải chứa ít nhất một chữ số");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!/[^A-Za-z0-9]/.test(password)) {
+      const err = new Error("Mật khẩu phải chứa ít nhất một ký tự đặc biệt");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanUsername = username.trim();
+    const exists = await User.findOne({ where: { username: cleanUsername } });
+    if (exists) {
+      const err = new Error("Username already exists");
+      err.statusCode = 409;
+      throw err;
+    }
+
+    // hash password
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await User.create({
-      username,
-      email, 
+      username: cleanUsername,
       password_hash: passwordHash,
     });
 

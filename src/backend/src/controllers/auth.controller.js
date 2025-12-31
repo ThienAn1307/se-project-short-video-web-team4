@@ -4,14 +4,13 @@ const AuthController = {
   async register(req, res) {
     console.log("req.body =", req.body);
     try {
-      const user = await AuthService.register(req.body);
-      return res.status(201).json({
-        message: "Register success",
-        user
-      });
+      const result = await AuthService.register(req.body);
+      return res.status(201).json(result);
     } catch (err) {
       console.error("REGISTER ERROR:", err);
-      res.status(400).json({ message: err.message });
+      return res.status(err.status || 500).json({ 
+        message: err.message || "Internal Server Error"
+      });
     }
   },
 
