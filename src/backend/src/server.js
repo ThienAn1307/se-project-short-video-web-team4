@@ -33,6 +33,7 @@ const messagingRoutes = require("./routes/messaging.route");
 const userRoutes = require("./routes/user.route");
 const adminRoutes = require("./routes/admin.route");
 const uploadRoutes = require("./routes/upload.route");
+const notificationRoutes = require("./routes/notification.route");
 const playlistRoutes = require("./routes/playlist.route");
 const searchRoutes = require("./routes/search.route");
 const discoverRoutes = require("./routes/discover.route");
@@ -56,6 +57,7 @@ app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
+app.use("/api/notifications", notificationRoutes);
 app.use("/api/playlists", playlistRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/discover", discoverRoutes);
@@ -81,6 +83,7 @@ const startServer = async () => {
     },
   });
 
+  // expose socket.io to services
   app.set("io", io);
 
   // socket auth (jwt)
@@ -98,6 +101,8 @@ const startServer = async () => {
 
   io.on("connection", (socket) => {
     const userId = socket.user.id;
+
+    // for notifications
     socket.join(`user:${userId}`);
 
     socket.on("message:send", async (data, ack) => {
@@ -128,7 +133,7 @@ const startServer = async () => {
         const conv = await Conversation.findById(data.conversationId).lean();
         if (conv && conv.participants) {
           conv.participants.forEach((pid) => {
-            if (pid.toString() !== userId) {
+            if (pid.toString() !== userId.toString()) {
               io.to(`user:${pid}`).emit("notification:new", {
                 type: "message",
                 conversationId: data.conversationId,
