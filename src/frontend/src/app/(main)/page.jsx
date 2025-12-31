@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import VideoCard from "../../components/video/VideoCard";
 import { useAuth } from "../../context/AuthContext";
 import { videoService } from "../../services/videoService";
+import { userService } from "../../services/userService";
 
 export default function HomePage() {
   const [videos, setVideos] = useState([]);
@@ -12,7 +13,57 @@ export default function HomePage() {
   const [hasMore, setHasMore] = useState(true);
   const [isCommentOpen, setIsCommentOpen] = useState(false);
   const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+  const userCacheRef = useRef({}); // Cache thông tin user (dùng ref để tránh re-render)
   const { isLoggedIn, user } = useAuth();
+
+  // Helper function to fetch user info with cache
+  const fetchUserInfo = async (userId) => {
+    // Kiểm tra userId hợp lệ
+    if (!userId) {
+      console.warn('No userId provided');
+      return {
+        username: 'unknown',
+        avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=unknown`,
+        display_name: 'Unknown User'
+      };
+    }
+    
+    // Kiểm tra cache
+    if (userCacheRef.current[userId]) {
+      console.log(`User ${userId} found in cache`);
+      return userCacheRef.current[userId];
+    }
+    
+    try {
+      const response = await userService.getUserProfile(userId);
+      
+      // userService.getUserProfile trả về response.data từ axios
+      // Backend trả về { success: true, data: user }
+      const userData = response?.data || response;
+      
+      // Lưu vào cache
+      userCacheRef.current[userId] = userData;
+      return userData;
+    } catch (error) {
+      // Chỉ log warning thay vì error vì đây là trường hợp expected (user không tồn tại)
+      const status = error?.response?.status;
+      if (status === 404 || status === 500) {
+        console.warn(`User ${userId} not found in database, using fallback avatar`);
+      } else {
+        console.error(`Unexpected error fetching user ${userId}:`, error?.message);
+      }
+      
+      // Trả về fallback data - không throw error
+      const fallbackData = {
+        username: `user_${userId}`,
+        avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${userId}`,
+        display_name: `User ${userId}`
+      };
+      // Lưu fallback vào cache để không gọi lại API cho user không tồn tại
+      userCacheRef.current[userId] = fallbackData;
+      return fallbackData;
+    }
+  };
   const lastVideoRef = useRef(null); // Ref cho video cuối cùng
 
   // Helper function to check if URL is a video
@@ -26,15 +77,8 @@ export default function HomePage() {
            (lowerUrl.includes('cloudinary.com') && !lowerUrl.includes('/image/'));
   };
 
-  // Map dữ liệu từ backend
-  const mapVideoData = (v) => {
-    // Debug: Log raw video data
-    console.log('=== Processing Video ===');
-    console.log('Video ID:', v._id);
-    console.log('video_url:', v.video_url);
-    console.log('thumbnail_url:', v.thumbnail_url);
-    console.log('Raw video object:', v);
-    
+  // Map dữ liệu từ backend (async để fetch user info)
+  const mapVideoData = async (v) => {
     // Validate video URL - ensure it's actually a video, not an image
     let videoUrl = v.video_url;
     let thumbnailUrl = v.thumbnail_url;
@@ -60,11 +104,15 @@ export default function HomePage() {
       }
     }
 
+    // Fetch thông tin user thực
+    const userInfo = await fetchUserInfo(v.user_id);
+
     return {
       id: v._id,
       userId: v.user_id,
-      username: `user_${v.user_id}`,
-      avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
+      username: userInfo.username || `user_${v.user_id}`,
+      avatarUrl: userInfo.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
+      displayName: userInfo.display_name || userInfo.username || `User ${v.user_id}`,
       caption: v.title || v.description,
       videoUrl: videoUrl || '',
       imageUrl: thumbnailUrl || "https://via.placeholder.com/400x600?text=No+Thumbnail",
@@ -85,21 +133,16 @@ export default function HomePage() {
       try {
         const data = await videoService.getFeed(1);
         
-        console.log('=== Feed API Response ===');
-        console.log('Data:', data);
-        console.log('Videos count:', data?.data?.length);
-        
         if (data && data.data) {
-          const mappedVideos = data.data
-            .map(mapVideoData)
-            .filter(v => v !== null); // Filter out invalid videos
+          // Map video data với async (để fetch user info)
+          const mappedPromises = data.data.map(v => mapVideoData(v));
+          const mappedResults = await Promise.all(mappedPromises);
+          const mappedVideos = mappedResults.filter(v => v !== null); // Filter out invalid videos
           
-          console.log('Mapped videos count:', mappedVideos.length);
           setVideos(mappedVideos);
           
           // Check nếu còn trang tiếp theo
           if (data.pagination) {
-            console.log('Initial load pagination:', data.pagination);
             setHasMore(data.pagination.page < data.pagination.pages);
           } else {
             setHasMore(mappedVideos.length >= 5); // Fallback nếu không có pagination
@@ -120,23 +163,20 @@ export default function HomePage() {
     if (loadingMore || !hasMore) return;
     
     setLoadingMore(true);
-    console.log('Loading more videos, current page:', page);
     try {
       const nextPage = page + 1;
-      console.log('Fetching page:', nextPage);
       const data = await videoService.getFeed(nextPage);
       
       if (data && data.data && data.data.length > 0) {
-        const mappedVideos = data.data
-          .map(mapVideoData)
-          .filter(v => v !== null); // Filter out invalid videos
-        console.log('Loaded', mappedVideos.length, 'more videos');
+        // Map video data với async (để fetch user info)
+        const mappedPromises = data.data.map(v => mapVideoData(v));
+        const mappedResults = await Promise.all(mappedPromises);
+        const mappedVideos = mappedResults.filter(v => v !== null); // Filter out invalid videos
         
         // Filter out duplicates - chỉ thêm videos chưa có
         setVideos(prev => {
           const existingIds = new Set(prev.map(v => v.id));
           const newVideos = mappedVideos.filter(v => !existingIds.has(v.id));
-          console.log('New unique videos:', newVideos.length);
           return [...prev, ...newVideos];
         });
         
@@ -144,15 +184,12 @@ export default function HomePage() {
         
         // Check nếu còn trang tiếp theo
         if (data.pagination) {
-          console.log('Load more pagination:', data.pagination);
           const stillHasMore = data.pagination.page < data.pagination.pages;
-          console.log('Has more pages?', stillHasMore);
           setHasMore(stillHasMore);
         } else {
           setHasMore(data.data.length >= 5);
         }
       } else {
-        console.log('No more data');
         setHasMore(false);
       }
     } catch (error) {
@@ -213,6 +250,7 @@ export default function HomePage() {
             setIsGlobalMuted={setIsGlobalMuted}
             isLoggedIn={isLoggedIn}
             currentUser={user ? {
+              id: user.id,
               username: user.username || user.email?.split('@')[0] || 'User',
               avatarUrl: user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`
             } : null}

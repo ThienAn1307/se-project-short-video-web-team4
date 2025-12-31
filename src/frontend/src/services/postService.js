@@ -2,15 +2,35 @@
 
 import axiosClient from "../utils/axiosClient";
 
+const POSTS_URL = "http://localhost:5000/posts";
+
+const getAuthHeaders = () => {
+  const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  return {
+    "Content-Type": "application/json",
+    ...(token && { Authorization: `Bearer ${token}` }),
+  };
+};
+
 export const postService = {
   /**
    * Tạo bài đăng mới
    * @param {Object} postData - Dữ liệu bài đăng { category_id, title, description, video_url, thumbnail_url, duration, is_public, hashtags }
    */
   createPost: async (postData) => {
-    const response = await axiosClient.post("/posts", postData);
+    const response = await fetch(POSTS_URL, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(postData),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Request failed with status ${response.status}`);
+    }
+
     // Backend trả về: { message: "Post created successfully", data: newPost }
-    return response;
+    return response.json();
   },
 
   /**

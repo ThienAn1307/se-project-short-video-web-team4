@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useAuth } from "../../../context/AuthContext";
 import { 
   Search, 
   Eye, 
@@ -72,6 +73,7 @@ export default function PostsPage() {
   const [activeTab, setActiveTab] = useState("all"); // all, published, draft
   const [searchQuery, setSearchQuery] = useState("");
   const [posts, setPosts] = useState([]);
+  const { user } = useAuth();
 
   // Giả lập gọi API
   useEffect(() => {
@@ -103,11 +105,11 @@ export default function PostsPage() {
       
       {/* Header Profile */}
       <header className="sticky top-0 bg-white z-20 px-8 py-3 flex justify-end items-center border-b border-gray-200">
-         <a href="/profile" className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
+         <a href={user?.id ? `/profile/${user.id}` : "/login"} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
             <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center border border-gray-300 overflow-hidden">
                 <img
-                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=uploadUser"
-                    alt="Hồ sơ"
+                    src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`}
+                    alt={user?.display_name || "Hồ sơ"}
                     className="w-full h-full object-cover"
                 />
             </div>

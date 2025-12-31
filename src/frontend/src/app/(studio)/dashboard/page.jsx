@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { useAuth } from "../../../context/AuthContext";
 import { 
   MoreHorizontal,
   ChevronDown,
@@ -87,6 +88,7 @@ const PostItem = ({ post }) => (
 // --- Main Page ---
 export default function HomePage() {
   const [activeMetric, setActiveMetric] = useState('views');
+  const { user } = useAuth();
 
   return (
     <div className="w-full min-h-screen font-sans pb-20 bg-[#F8F8F8]">
@@ -94,11 +96,11 @@ export default function HomePage() {
 
       {/* Header */}
       <header className="sticky top-0 bg-white z-20 px-8 py-3 flex justify-end items-center border-b border-gray-200">
-         <a href="/profile" className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
+         <a href={user?.id ? `/profile/${user.id}` : "/login"} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
             <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center border border-gray-300 overflow-hidden">
                 <img
-                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=uploadUser"
-                    alt="Hồ sơ"
+                    src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`}
+                    alt={user?.display_name || "Hồ sơ"}
                     className="w-full h-full object-cover"
                 />
             </div>
@@ -111,10 +113,10 @@ export default function HomePage() {
         {/* 1. User Info Header */}
         <div className="flex items-center gap-4">
            <div className="w-16 h-16 rounded-full bg-gray-200 overflow-hidden border border-gray-300">
-              <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=uploadUser" className="w-full h-full object-cover" />
+              <img src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`} className="w-full h-full object-cover" />
            </div>
            <div>
-             <h1 className="text-xl font-bold text-gray-900">concudautrencanhcay</h1>
+             <h1 className="text-xl font-bold text-gray-900">{user?.username || "User"}</h1>
              <p className="text-sm text-gray-500 mt-1">
                Likes <strong>0</strong> • Followers <strong>147</strong> • Following <strong>95</strong>
              </p>

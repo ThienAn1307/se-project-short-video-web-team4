@@ -342,10 +342,9 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
         {/* --- KHUNG VIDEO --- */}
         <div 
             className={`
-                relative h-full bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-100 transition-all duration-300 min-w-0 cursor-pointer group
+                relative bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-100 transition-all duration-300 cursor-pointer group
                 
-                h-[calc(100vh-24px)] w-auto aspect-[9/16]
-                md:w-auto w-full 
+                h-[calc(100vh-24px)] aspect-[9/16]
 
                 ${isCommentOpen ? "md:max-h-[calc(100vh-40px)]" : "max-h-[calc(100vh-40px)]"}
             `}
@@ -420,11 +419,14 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                 )}
             </>
           ) : (
-            <img
-                src={data.imageUrl}
-                alt="Content"
-                className="w-full h-full object-contain opacity-100" 
-            />
+            <div className="w-full h-full flex items-center justify-center bg-black overflow-hidden">
+              <img
+                  src={data.imageUrl}
+                  alt="Content"
+                  className="object-contain opacity-100" 
+                  style={{ maxWidth: 'none', maxHeight: 'none' }}
+              />
+            </div>
           )}
 
           {/* Overlay Info */}
@@ -434,7 +436,9 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                     className="font-bold text-lg hover:underline cursor-pointer mb-1 shadow-black drop-shadow-md"
                     onClick={(e) => {
                       e.stopPropagation();
-                      router.push(`/profile/${data.userId}`);
+                      if (data.userId) {
+                        router.push(`/profile/${data.userId}`);
+                      }
                     }}
                   >
                     @{data.username}
@@ -458,31 +462,35 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
              <div className="relative cursor-pointer group mb-2 transition-transform hover:scale-110">
                 <div onClick={(e) => {
                   e.stopPropagation();
-                  router.push(`/profile/${data.userId}`);
+                  if (data.userId) {
+                    router.push(`/profile/${data.userId}`);
+                  }
                 }} className="w-12 h-12 rounded-full border-2 border-white md:border-gray-200 overflow-hidden cursor-pointer">
                     <img src={data.avatarUrl} className="w-full h-full object-cover" />
                 </div>
-                {/* Nút Follow/Following */}
-                <div 
-                  onClick={handleFollow} 
-                  className={`
-                    absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full p-1 w-6 h-6 
-                    flex items-center justify-center text-white text-xs font-bold shadow-lg 
-                    cursor-pointer transition-all duration-200 hover:scale-110
-                    ${isFollowing 
-                      ? 'bg-white border-2 border-[#FE2C55]' 
-                      : 'bg-[#FE2C55]'
-                    }
-                  `}
-                >
-                  {isFollowing ? (
-                    <svg className="w-3 h-3 text-[#FE2C55]" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                    </svg>
-                  ) : (
-                    <span className="text-sm leading-none">+</span>
-                  )}
-                </div>
+                {/* Nút Follow/Following - Chỉ hiện nếu không phải video của user hiện tại */}
+                {currentUser && data.userId && String(currentUser.id) !== String(data.userId) && (
+                  <div 
+                    onClick={handleFollow} 
+                    className={`
+                      absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full p-1 w-6 h-6 
+                      flex items-center justify-center text-white text-xs font-bold shadow-lg 
+                      cursor-pointer transition-all duration-200 hover:scale-110
+                      ${isFollowing 
+                        ? 'bg-white border-2 border-[#FE2C55]' 
+                        : 'bg-[#FE2C55]'
+                      }
+                    `}
+                  >
+                    {isFollowing ? (
+                      <svg className="w-3 h-3 text-[#FE2C55]" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </svg>
+                    ) : (
+                      <span className="text-sm leading-none">+</span>
+                    )}
+                  </div>
+                )}
             </div>
 
             {/* Like Button */}

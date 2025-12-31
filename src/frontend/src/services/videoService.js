@@ -1,4 +1,5 @@
 const API_URL = "http://localhost:5000/api";
+const POSTS_URL = "http://localhost:5000/posts";
 
 const getAuthHeaders = () => {
     const token = localStorage.getItem("accessToken");
@@ -12,7 +13,7 @@ export const videoService = {
   // Lấy danh sách video (Feed)
   async getFeed(page = 1) {
     try {
-      const res = await fetch(`${API_URL}/posts?page=${page}&limit=5&sortBy=-createdAt`, {
+      const res = await fetch(`${POSTS_URL}?page=${page}&limit=5&sortBy=-createdAt`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -36,36 +37,36 @@ export const videoService = {
   },
 
   async likeVideo(postId) {
-    // POST /api/posts/:postId/like
-    return fetch(`${API_URL}/posts/${postId}/like`, {
+    // POST /posts/:postId/like
+    return fetch(`${POSTS_URL}/${postId}/like`, {
         method: "POST",
         headers: getAuthHeaders()
     });
   },
 
   async unlikeVideo(postId) {
-    // DELETE /api/posts/:postId/like
-    return fetch(`${API_URL}/posts/${postId}/like`, {
+    // DELETE /posts/:postId/like
+    return fetch(`${POSTS_URL}/${postId}/like`, {
         method: "DELETE",
         headers: getAuthHeaders()
     });
   },
 
   async followUser(userId) {
-     return fetch(`${API_URL}/users/${userId}/follow`, {
+     return fetch(`http://localhost:5000/users/${userId}/follow`, {
         method: "POST",
         headers: getAuthHeaders()
     });
   },
 
   async unfollowUser(userId) {
-     return fetch(`${API_URL}/users/${userId}/follow`, {
+     return fetch(`http://localhost:5000/users/${userId}/follow`, {
         method: "DELETE",
         headers: getAuthHeaders()
     });
   },
   
   async incrementView(postId) {
-      return fetch(`${API_URL}/posts/${postId}/views`, { method: "POST" });
+      return fetch(`${POSTS_URL}/${postId}/views`, { method: "POST" });
   }
 };

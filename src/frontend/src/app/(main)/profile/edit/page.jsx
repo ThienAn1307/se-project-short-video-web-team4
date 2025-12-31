@@ -8,7 +8,7 @@ import { uploadService } from "../../../../services/uploadService";
 
 export default function EditProfilePage() {
   const router = useRouter();
-  const { user, login } = useAuth();
+  const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formData, setFormData] = useState({
@@ -118,12 +118,7 @@ export default function EditProfilePage() {
       const response = await userService.updateProfile(user.id, updateData);
       
       // Update local storage with new user data
-      const updatedUser = { ...user, ...updateData };
-      login(
-        localStorage.getItem("accessToken"),
-        localStorage.getItem("refreshToken"),
-        updatedUser
-      );
+      updateUser(updateData);
 
       setSuccess("Cập nhật profile thành công!");
       
