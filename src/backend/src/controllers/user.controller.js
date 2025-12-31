@@ -79,10 +79,15 @@ const UserController = {
         try {
             const { id } = req.params;
             const { page = 1, limit = 10 } = req.query;
+            
+            // Check if viewing own profile (from auth middleware)
+            const viewerId = req.user?.id; // undefined if not authenticated
+            const isOwnProfile = viewerId && parseInt(viewerId) === parseInt(id);
 
             const result = await UserService.getUserVideos(id, {
                 page: parseInt(page),
-                limit: parseInt(limit)
+                limit: parseInt(limit),
+                includePrivate: isOwnProfile // Pass flag to service
             });
 
             res.json({

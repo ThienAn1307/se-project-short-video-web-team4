@@ -15,23 +15,68 @@ export default function HomePage() {
   const { isLoggedIn, user } = useAuth();
   const lastVideoRef = useRef(null); // Ref cho video cuối cùng
 
+  // Helper function to check if URL is a video
+  const isVideoUrl = (url) => {
+    if (!url) return false;
+    const videoExtensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv'];
+    const lowerUrl = url.toLowerCase();
+    // Check if URL contains video-related paths or extensions
+    return videoExtensions.some(ext => lowerUrl.includes(ext)) || 
+           lowerUrl.includes('/video/') || 
+           (lowerUrl.includes('cloudinary.com') && !lowerUrl.includes('/image/'));
+  };
+
   // Map dữ liệu từ backend
-  const mapVideoData = (v) => ({
-    id: v._id,
-    userId: v.user_id,
-    username: `user_${v.user_id}`,
-    avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
-    caption: v.title || v.description,
-    videoUrl: v.video_url,
-    imageUrl: v.thumbnail_url || "https://via.placeholder.com/400x600?text=No+Thumbnail",
-    music: v.music ? `${v.music.title} - ${v.music.artist}` : "Original Sound",
-    likes: v.likes_count || 0,
-    comments: v.comments_count || 0,
-    shares: v.shares_count || 0,
-    saves: 0,
-    isLiked: false,
-    isFollowing: false,
-  });
+  const mapVideoData = (v) => {
+    // Debug: Log raw video data
+    console.log('=== Processing Video ===');
+    console.log('Video ID:', v._id);
+    console.log('video_url:', v.video_url);
+    console.log('thumbnail_url:', v.thumbnail_url);
+    console.log('Raw video object:', v);
+    
+    // Validate video URL - ensure it's actually a video, not an image
+    let videoUrl = v.video_url;
+    let thumbnailUrl = v.thumbnail_url;
+    
+    // If no video_url at all, skip
+    if (!videoUrl) {
+      console.error('No video_url field for video:', v._id);
+      return null;
+    }
+    
+    // If video_url looks like an image URL, try to fix it
+    if (!isVideoUrl(videoUrl)) {
+      console.warn('Invalid video URL detected (looks like image):', videoUrl);
+      // Try to swap if thumbnail looks like video
+      if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
+        console.log('Swapping video and thumbnail URLs');
+        [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
+      } else {
+        // Check if this is actually a valid video URL that our validator is rejecting
+        // Some Cloudinary URLs might not match our pattern
+        console.warn('Video URL validation failed, but will try to use it anyway:', videoUrl);
+        // Don't skip - let the browser try to load it
+      }
+    }
+
+    return {
+      id: v._id,
+      userId: v.user_id,
+      username: `user_${v.user_id}`,
+      avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
+      caption: v.title || v.description,
+      videoUrl: videoUrl || '',
+      imageUrl: thumbnailUrl || "https://via.placeholder.com/400x600?text=No+Thumbnail",
+      music: v.music ? `${v.music.title} - ${v.music.artist}` : "Original Sound",
+      likes: v.likes_count || 0,
+      comments: v.comments_count || 0,
+      shares: v.shares_count || 0,
+      saves: 0,
+      isLiked: false,
+      isFollowing: false,
+    };
+  };
 
   // Load videos ban đầu
   useEffect(() => {
@@ -40,8 +85,16 @@ export default function HomePage() {
       try {
         const data = await videoService.getFeed(1);
         
+        console.log('=== Feed API Response ===');
+        console.log('Data:', data);
+        console.log('Videos count:', data?.data?.length);
+        
         if (data && data.data) {
-          const mappedVideos = data.data.map(mapVideoData);
+          const mappedVideos = data.data
+            .map(mapVideoData)
+            .filter(v => v !== null); // Filter out invalid videos
+          
+          console.log('Mapped videos count:', mappedVideos.length);
           setVideos(mappedVideos);
           
           // Check nếu còn trang tiếp theo
@@ -74,7 +127,9 @@ export default function HomePage() {
       const data = await videoService.getFeed(nextPage);
       
       if (data && data.data && data.data.length > 0) {
-        const mappedVideos = data.data.map(mapVideoData);
+        const mappedVideos = data.data
+          .map(mapVideoData)
+          .filter(v => v !== null); // Filter out invalid videos
         console.log('Loaded', mappedVideos.length, 'more videos');
         
         // Filter out duplicates - chỉ thêm videos chưa có
