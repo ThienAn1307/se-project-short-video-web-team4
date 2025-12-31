@@ -15,23 +15,31 @@ export const authService = {
 
   /**
    * Đăng nhập
-   * @param {Object} credentials - Bao gồm { email, password }
+   * @param {Object} credentials - Bao gồm { username, password }
    */
   login: async (credentials) => {
-    // Gọi vào: http://localhost:5000/api/auth/login
-    const response = await axiosClient.post('/auth/login', credentials);
+    try {
+      // Gọi vào: http://localhost:5000/api/auth/login
+      const response = await axiosClient.post('/auth/login', credentials);
 
-    // Kiểm tra và lưu Token + User Info vào LocalStorage
-    if (response.data.accessToken) {
-      localStorage.setItem('accessToken', response.data.accessToken);
+      const { accessToken, user } = response.data;
 
-      // Nếu Backend trả kèm thông tin user thì lưu luôn để hiển thị (Avatar, Name)
-      if (response.data.user) {
-        localStorage.setItem('user', JSON.stringify(response.data.user));
+      // Kiểm tra và lưu Token + User Info vào LocalStorage
+      if (accessToken) {
+        localStorage.setItem('accessToken', accessToken);
+        // Nếu Backend trả kèm thông tin user thì lưu luôn để hiển thị (Avatar, Name)
+        if (user) {
+          localStorage.setItem('user', JSON.stringify(user));
+        }
       }
-    }
 
-    return response.data;
+      return response.data;
+    } catch (error) {
+      if (error.response) {
+        throw new Error(error.response.data.message || 'Lỗi đăng nhập');
+      }
+      throw new Error('Lỗi kết nối đến server');
+    }
   },
 
   /**

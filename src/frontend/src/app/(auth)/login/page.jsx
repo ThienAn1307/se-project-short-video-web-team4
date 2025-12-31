@@ -18,39 +18,14 @@ export default function Page() {
         setError("");
     };
 
-    const handleLogin = async (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
 
         try {
-            // Gọi API Login
-            const res = await fetch("http://localhost:5000/api/auth/login", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(formData),
-            });
-
-            const data = await res.json();
-
-            if (res.ok) {
-                // 3. GỌI HÀM LOGIN CỦA CONTEXT
-                // Hàm này sẽ tự động:
-                // - Lưu vào localStorage
-                // - Cập nhật state 'user' để Sidebar đổi giao diện ngay lập tức
-                // - Chuyển hướng về trang chủ ("/")
-                
-                // Lưu ý: data.user phải tồn tại (do bạn đã sửa backend ở bước trước)
-                login(data.accessToken, data.refreshToken, data.user); 
-                
-                // Không cần alert hay router.push ở đây nữa nếu hàm login đã làm.
-                // Nhưng nếu muốn chắc chắn có thông báo:
-                // alert("✅ Đăng nhập thành công!"); 
-            } else {
-                setError(data.message || "Đăng nhập thất bại");
-            }
+            await login(formData);
         } catch (err) {
-            setError("Lỗi kết nối Server (Backend chưa bật?)");
-            console.error("☠️ Lỗi mạng/Code:", err);
+            setError(err.message);
         } finally {
             setLoading(false);
         }
@@ -79,7 +54,12 @@ export default function Page() {
                         <span>Tiếp tục với Google</span>
                     </button>
 
-                    <form className="space-y-4" onSubmit={handleLogin}>
+                    {error && (
+                        <div className="mb-4 text-center text-red-600 font-semibold">
+                            {error}
+                        </div>
+                    )}
+                    <form className="space-y-4" onSubmit={handleSubmit}>
                         <div className="space-y-1">
                             <label htmlFor="username" className="text-sm text-gray-800">
                                 Tên đăng nhập
@@ -138,9 +118,10 @@ export default function Page() {
 
                         <button
                             type="submit"
+                            disabled={loading}
                             className="w-full text-center text-red-500 font-bold mt-2 hover:underline"
                         >
-                            Đăng nhập
+                             {loading ? "Đang đăng nhập..." : "Đăng nhập"}
                         </button>
                     </form>
 

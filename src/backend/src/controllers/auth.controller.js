@@ -17,9 +17,11 @@ const AuthController = {
   async login(req, res) {
     try {
       const result = await AuthService.login(req.body);
-      res.json(result);
+      return res.status(200).json(result);
     } catch (err) {
-      res.status(401).json({ message: err.message });
+      return res.status(err.statusCode || 401).json({
+        message: err.message || "Login failed",
+      });
     }
   },
 

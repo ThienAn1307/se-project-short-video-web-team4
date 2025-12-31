@@ -63,11 +63,26 @@ const AuthService = {
   },
 
   async login({ username, password }) {
+    // validate input
+    if (!username || !password) {
+      const err = new Error("Username and password are required");
+      err.statusCode = 400;
+      throw err;
+    }
+
     const user = await User.findOne({ where: { username } });
-    if (!user) throw new Error("User not found!");
+    if (!user) {
+      const err = new Error("Invalid username or password");
+      err.statusCode = 401;
+      throw err;
+    }
 
     const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) throw new Error("Incorrect password!");
+    if (!ok) {
+      const err = new Error("Invalid username or password");
+      err.statusCode = 401;
+      throw err;
+    }
 
     const accessToken = generateAccessToken({ id: user.user_id });
     const refreshTokenValue = generateRefreshToken({ id: user.user_id });
