@@ -1,0 +1,317 @@
+const Video = require("../models/Video_mongo");
+const User = require("../models/User_mysql");
+const SearchHistory = require("../models/SearchHistory_mongo");
+const { Op } = require("sequelize");
+
+const SearchService = {
+    // search across videos, users, and hashtags
+    async unifiedSearch(query, userId = null, options = {}) {
+        const {
+            type = "all", // all, video, user, hashtag
+            page = 1,
+            limit = 10,
+        } = options;
+
+        const results = {
+            videos: [],
+            users: [],
+            hashtags: [],
+            total: 0,
+        };
+
+        // search videos
+        if (type === "all" || type === "video") {
+            const videoResults = await this.searchVideos(query, { page, limit });
+            results.videos = videoResults.videos;
+            results.total += videoResults.total;
+        }
+
+        // search users
+        if (type === "all" || type === "user") {
+            const userResults = await this.searchUsers(query, { page, limit });
+            results.users = userResults.users;
+            results.total += userResults.total;
+        }
+
+        // search hashtags
+        if (type === "all" || type === "hashtag") {
+            const hashtagResults = await this.searchHashtags(query, { page, limit });
+            results.hashtags = hashtagResults.hashtags;
+            results.total += hashtagResults.total;
+        }
+
+        // save search history if user is logged in
+        if (userId) {
+            await this.saveSearchHistory(userId, query, results.total, type);
+        }
+
+        return results;
+    },
+
+    // search videos with ranking
+    async searchVideos(query, options = {}) {
+        const { page = 1, limit = 10 } = options;
+        const skip = (page - 1) * limit;
+
+        const filter = {
+            is_deleted: false,
+            is_public: true,
+            $or: [
+                { title: { $regex: query, $options: "i" } },
+                { description: { $regex: query, $options: "i" } },
+                { hashtags: { $in: [new RegExp(query, "i")] } },
+            ],
+        };
+
+        // get videos with ranking
+        const videos = await Video.find(filter)
+            .sort(this.calculateRankingSort())
+            .skip(skip)
+            .limit(limit);
+
+        const total = await Video.countDocuments(filter);
+
+        return {
+            videos,
+            total,
+            page,
+            limit,
+            pages: Math.ceil(total / limit),
+        };
+    },
+
+    // search users
+    async searchUsers(query, options = {}) {
+        const { page = 1, limit = 10 } = options;
+        const offset = (page - 1) * limit;
+
+        const { count, rows } = await User.findAndCountAll({
+            where: {
+                [Op.or]: [
+                    { username: { [Op.like]: `%${query}%` } },
+                    { display_name: { [Op.like]: `%${query}%` } },
+                ],
+                is_active: true,
+            },
+            attributes: { exclude: ["password_hash"] },
+            limit,
+            offset,
+            order: [["follower_count", "DESC"]],
+        });
+
+        return {
+            users: rows,
+            total: count,
+            page,
+            limit,
+            pages: Math.ceil(count / limit),
+        };
+    },
+
+    // search hashtags
+    async searchHashtags(query, options = {}) {
+        const { page = 1, limit = 10 } = options;
+
+        // aggregate hashtags from videos
+        const hashtags = await Video.aggregate([
+            {
+                $match: {
+                    is_deleted: false,
+                    is_public: true,
+                    hashtags: { $regex: query, $options: "i" },
+                },
+            },
+            { $unwind: "$hashtags" },
+            {
+                $match: {
+                    hashtags: { $regex: query, $options: "i" },
+                },
+            },
+            {
+                $group: {
+                    _id: "$hashtags",
+                    count: { $sum: 1 },
+                    total_views: { $sum: "$views_count" },
+                },
+            },
+            { $sort: { count: -1, total_views: -1 } },
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+        ]);
+
+        const total = await Video.aggregate([
+            {
+                $match: {
+                    is_deleted: false,
+                    is_public: true,
+                    hashtags: { $regex: query, $options: "i" },
+                },
+            },
+            { $unwind: "$hashtags" },
+            {
+                $match: {
+                    hashtags: { $regex: query, $options: "i" },
+                },
+            },
+            {
+                $group: {
+                    _id: "$hashtags",
+                },
+            },
+            { $count: "total" },
+        ]);
+
+        const totalCount = total.length > 0 ? total[0].total : 0;
+
+        return {
+            hashtags: hashtags.map((h) => ({
+                tag: h._id,
+                count: h.count,
+                total_views: h.total_views,
+            })),
+            total: totalCount,
+            page,
+            limit,
+            pages: Math.ceil(totalCount / limit),
+        };
+    },
+
+    // get trending videos with ranking algorithm
+    async getTrendingVideos(options = {}) {
+        const { limit = 20, category_id = null } = options;
+
+        const filter = {
+            is_deleted: false,
+            is_public: true,
+        };
+
+        if (category_id) {
+            filter.category_id = category_id;
+        }
+
+        // calculate trending score based on:
+        // recent views (last 7 days weighted higher)
+        // engagement rate (likes + comments + shares)
+        // recency (newer content gets boost)
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+        const videos = await Video.aggregate([
+            { $match: filter },
+            {
+                $addFields: {
+                    // recency score (newer = higher)
+                    recency_score: {
+                        $divide: [
+                            {
+                                $subtract: [
+                                    "$createdAt",
+                                    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+                                ],
+                            },
+                            30 * 24 * 60 * 60 * 1000,
+                        ],
+                    },
+                    // engagement score (likes + comments + shares)
+                    engagement_score: {
+                        $add: [
+                            { $multiply: ["$likes_count", 3] },
+                            { $multiply: ["$comments_count", 2] },
+                            "$shares_count",
+                        ],
+                    },
+                    // trending score (views + engagement)
+                    trending_score: {
+                        $add: [
+                            { $multiply: ["$views_count", 0.4] },
+                            {
+                                $multiply: [
+                                    {
+                                        $add: [
+                                            { $multiply: ["$likes_count", 3] },
+                                            { $multiply: ["$comments_count", 2] },
+                                            "$shares_count",
+                                        ],
+                                    },
+                                    0.4,
+                                ],
+                            },
+                            {
+                                $multiply: [
+                                    {
+                                        $divide: [
+                                            {
+                                                $subtract: [
+                                                    "$createdAt",
+                                                    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+                                                ],
+                                            },
+                                            30 * 24 * 60 * 60 * 1000,
+                                        ],
+                                    },
+                                    0.2,
+                                ],
+                            },
+                        ],
+                    },
+                },
+            },
+            { $sort: { trending_score: -1 } },
+            { $limit: limit },
+        ]);
+
+        return videos;
+    },
+
+    // get personalized "For You" recommendations
+    async getForYouVideos(userId, options = {}) {
+        const { limit = 20 } = options;
+
+        // mix of trending and recent videos
+        // adjust it with user's watch history, likes, follows later
+        const filter = {
+            is_deleted: false,
+            is_public: true,
+        };
+
+        // for you = trending + recent
+        const trending = await Video.find(filter)
+            .sort({ views_count: -1, likes_count: -1 })
+            .limit(Math.floor(limit / 2));
+
+        const recent = await Video.find(filter)
+            .sort({ createdAt: -1 })
+            .limit(Math.ceil(limit / 2));
+
+        // Combine and shuffle
+        const combined = [...trending, ...recent];
+        const shuffled = combined.sort(() => Math.random() - 0.5);
+
+        return shuffled.slice(0, limit);
+    },
+
+    // save search history
+    async saveSearchHistory(userId, query, resultsCount, searchType = "all") {
+        const searchHistory = new SearchHistory({
+            user_id: userId,
+            search_query: query.trim(),
+            search_type: searchType,
+            results_count: resultsCount,
+        });
+
+        await searchHistory.save();
+        return searchHistory;
+    },
+
+    // calculate ranking sort object
+    calculateRankingSort() {
+        // sort by relevance (views, engagement) and recency
+        return {
+            views_count: -1,
+            likes_count: -1,
+            createdAt: -1,
+        };
+    },
+};
+
+module.exports = SearchService;
