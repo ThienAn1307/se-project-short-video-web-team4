@@ -33,6 +33,8 @@ const messagingRoutes = require("./routes/messaging.route");
 const userRoutes = require("./routes/user.route");
 const adminRoutes = require("./routes/admin.route");
 const uploadRoutes = require("./routes/upload.route");
+const searchRoutes = require("./routes/search.route");
+const discoverRoutes = require("./routes/discover.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -53,13 +55,15 @@ app.use("/", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
+app.use("/api/search", searchRoutes);
+app.use("/api/discover", discoverRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
 
 const startServer = async () => {
   await connectMongoDB();
-  await connectMySQL(); 
+  await connectMySQL();
   await sequelize.sync({ alter: true }); // Sync models to DB
 
   // Verify Cloudinary configuration
