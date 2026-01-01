@@ -5,8 +5,8 @@ const PostController = require("../controllers/post.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 
 // Public routes (không cần auth)
-// Lấy tất cả bài đăng
-router.get("/", PostController.getAllPosts);
+// Lấy tất cả bài đăng - sử dụng optionalAuth để enrich data nếu user đã login
+router.get("/", authMiddleware.optionalAuth, PostController.getAllPosts);
 
 // Lấy chi tiết một bài đăng
 router.get("/:postId", PostController.getPostById);

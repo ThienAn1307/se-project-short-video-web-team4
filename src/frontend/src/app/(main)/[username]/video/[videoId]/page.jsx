@@ -21,17 +21,22 @@ export default function VideoDetailPage() {
         setLoading(true);
         // Fetch toàn bộ feed
         const data = await videoService.getFeed(1);
-        
+
         if (data && data.data) {
-          const mappedVideos = data.data.map(v => ({
+          const mappedVideos = data.data.map((v) => ({
             id: v._id,
             userId: v.user_id,
             username: `user_${v.user_id}`,
             avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
-            caption: v.title || v.description,
+            title: v.title || "",
+            caption: v.description || "",
             videoUrl: v.video_url,
-            imageUrl: v.thumbnail_url || "https://via.placeholder.com/400x600?text=No+Thumbnail",
-            music: v.music ? `${v.music.title} - ${v.music.artist}` : "Original Sound",
+            imageUrl:
+              v.thumbnail_url ||
+              "https://via.placeholder.com/400x600?text=No+Thumbnail",
+            music: v.music
+              ? `${v.music.title} - ${v.music.artist}`
+              : "Original Sound",
             likes: v.likes_count || 0,
             comments: v.comments_count || 0,
             shares: v.shares_count || 0,
@@ -39,20 +44,22 @@ export default function VideoDetailPage() {
             isLiked: false,
             isFollowing: false,
           }));
-          
+
           // Tìm vị trí của video hiện tại
-          const videoIndex = mappedVideos.findIndex(v => v.id === params.videoId);
-          
+          const videoIndex = mappedVideos.findIndex(
+            (v) => v.id === params.videoId
+          );
+
           if (videoIndex !== -1) {
             setVideos(mappedVideos);
             setInitialVideoIndex(videoIndex);
             setOpenCommentVideoId(params.videoId); // Mở comment cho video được share
-            
+
             // Scroll đến video đúng sau khi render
             setTimeout(() => {
               const element = document.getElementById(`video-${videoIndex}`);
               if (element) {
-                element.scrollIntoView({ behavior: 'auto', block: 'start' });
+                element.scrollIntoView({ behavior: "auto", block: "start" });
               }
             }, 100);
           } else {
@@ -102,17 +109,24 @@ export default function VideoDetailPage() {
             isGlobalMuted={isGlobalMuted}
             setIsGlobalMuted={setIsGlobalMuted}
             isLoggedIn={isLoggedIn}
-            currentUser={user ? {
-              username: user.username || user.email?.split('@')[0] || 'User',
-              avatarUrl: user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`
-            } : null}
+            currentUser={
+              user
+                ? {
+                    username:
+                      user.username || user.email?.split("@")[0] || "User",
+                    avatarUrl:
+                      user.avatar_url ||
+                      `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`,
+                  }
+                : null
+            }
           />
         </div>
       ))}
-      
+
       {/* Loading Spinner ở cuối trang */}
       <div className="py-8 w-full flex justify-center snap-start">
-         <div className="animate-spin w-6 h-6 border-2 border-gray-300 border-t-transparent rounded-full"></div>
+        <div className="animate-spin w-6 h-6 border-2 border-gray-300 border-t-transparent rounded-full"></div>
       </div>
     </div>
   );

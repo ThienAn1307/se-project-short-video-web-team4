@@ -24,7 +24,8 @@ const PostController = {
   async getPostById(req, res) {
     try {
       const { postId } = req.params;
-      const post = await PostService.getPostById(postId);
+      const viewerId = req.user?.id; // Optional - for privacy checking
+      const post = await PostService.getPostById(postId, viewerId);
       if (!post) {
         return res.status(404).json({ message: "Post not found" });
       }
@@ -47,11 +48,13 @@ const PostController = {
         sortBy = "-createdAt",
         category_id,
       } = req.query;
+      const userId = req.user?.id; // Optional - nếu user đã login
       const posts = await PostService.getAllPosts({
         page: parseInt(page),
         limit: parseInt(limit),
         sortBy,
         category_id: category_id ? parseInt(category_id) : null,
+        userId, // Truyền userId để enrich data
       });
       return res.status(200).json({
         message: "Posts retrieved successfully",
@@ -74,9 +77,11 @@ const PostController = {
     try {
       const { userId } = req.params;
       const { page = 1, limit = 10 } = req.query;
+      const viewerId = req.user?.id; // Optional - for privacy filtering
       const posts = await PostService.getUserPosts(parseInt(userId), {
         page: parseInt(page),
         limit: parseInt(limit),
+        viewerId,
       });
       return res.status(200).json({
         message: "User posts retrieved successfully",

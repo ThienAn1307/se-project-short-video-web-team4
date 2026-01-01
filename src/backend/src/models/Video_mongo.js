@@ -49,9 +49,15 @@ const videoSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    is_public: {
-      type: Boolean,
-      default: true,
+    privacy: {
+      type: String,
+      enum: ["public", "followers", "private"],
+      default: "public",
+    },
+    edit_count: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     is_deleted: {
       type: Boolean,

@@ -65,6 +65,25 @@ export const userService = {
   },
 
   /**
+   * Lấy danh sách videos mà user đã like
+   * @param {number} userId - ID của user
+   * @param {Object} params - { page, limit }
+   */
+  getUserLikedVideos: async (userId, params = {}) => {
+    const { page = 1, limit = 20 } = params;
+    const queryParams = new URLSearchParams({
+      page: page.toString(),
+      limit: limit.toString(),
+    });
+
+    const response = await axiosClient.get(
+      `/users/${userId}/liked-videos?${queryParams.toString()}`
+    );
+    // Backend trả về: { success: true, data: { videos: [...], page, limit, total, pages } }
+    return response.data.data; // Trả về object { videos, page, limit, total, pages }
+  },
+
+  /**
    * Lấy danh sách followers của user
    * @param {number} userId - ID của user
    * @param {Object} params - { page, limit }

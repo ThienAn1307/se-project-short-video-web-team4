@@ -23,6 +23,7 @@ console.log("--------------------------------------");
 // Import kết nối DB
 const { connectMySQL, sequelize } = require("./config/mysql");
 const connectMongoDB = require("./config/mongo");
+const { setupAssociations } = require("./models/index");
 const authRoute = require("./routes/auth.route");
 
 // routes
@@ -37,6 +38,7 @@ const notificationRoutes = require("./routes/notification.route");
 const playlistRoutes = require("./routes/playlist.route");
 const searchRoutes = require("./routes/search.route");
 const discoverRoutes = require("./routes/discover.route");
+const videoProcessingRoutes = require("./routes/video.processing.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -61,6 +63,7 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/playlists", playlistRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/discover", discoverRoutes);
+app.use("/api/videos", videoProcessingRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
@@ -68,6 +71,10 @@ app.get("/health", (req, res) => res.json({ message: "server is running" }));
 const startServer = async () => {
   await connectMongoDB();
   await connectMySQL();
+
+  // Setup model associations before syncing
+  setupAssociations();
+
   await sequelize.sync({ alter: true }); // Sync models to DB
 
   // Verify Cloudinary configuration
