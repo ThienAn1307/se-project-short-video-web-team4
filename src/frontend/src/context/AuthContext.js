@@ -52,8 +52,15 @@ export function AuthProvider({ children }) {
     router.push("/"); // Về feed thay vì login
   };
 
+  // Cập nhật thông tin user trong state và localStorage (không cần đăng nhập lại)
+  const updateUser = (updatedUserData) => {
+    const newUser = { ...user, ...updatedUserData };
+    localStorage.setItem("user", JSON.stringify(newUser));
+    setUser(newUser);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoggedIn: !!user, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, updateUser, isLoggedIn: !!user, loading }}>
       {children}
     </AuthContext.Provider>
   );

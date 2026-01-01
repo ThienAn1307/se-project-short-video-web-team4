@@ -9,8 +9,8 @@ export default function ProfileRedirect() {
 
   useEffect(() => {
     if (!loading) {
-      if (user && user.username) {
-        router.push(`/profile/${user.username}`);
+      if (user && user.id) {
+        router.push(`/profile/${user.id}`);
       } else {
         // Nếu chưa đăng nhập, redirect về trang chủ hoặc login
         router.push("/");
