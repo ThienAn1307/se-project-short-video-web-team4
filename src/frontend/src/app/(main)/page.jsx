@@ -173,6 +173,9 @@ export default function HomePage() {
         }
       } catch (error) {
         console.error("Error fetching initial videos:", error);
+        // Set empty array để không crash UI
+        setVideos([]);
+        setHasMore(false);
       } finally {
         setLoading(false);
       }

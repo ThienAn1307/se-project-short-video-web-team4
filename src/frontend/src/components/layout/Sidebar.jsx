@@ -26,6 +26,7 @@ export default function Sidebar({ isOpen, onClose }) {
           setFollowingAccounts(data.following || []);
         } catch (error) {
           console.error("Error fetching following:", error);
+          // Không hiển thị lỗi cho user, chỉ log
           setFollowingAccounts([]);
         } finally {
           setLoadingFollowing(false);
@@ -35,7 +36,9 @@ export default function Sidebar({ isOpen, onClose }) {
       }
     };
 
-    fetchFollowing();
+    // Delay to avoid immediate error on mount
+    const timer = setTimeout(fetchFollowing, 500);
+    return () => clearTimeout(timer);
   }, [isLoggedIn, user?.id]);
   
   const menuItems = [

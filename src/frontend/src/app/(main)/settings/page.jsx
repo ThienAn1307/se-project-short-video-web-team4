@@ -1,1 +1,727 @@
-export default function Page() { return <h1>Settings</h1> }
+"use client";
+import { useState, useEffect } from "react";
+import { settingsService } from "../../../services/settingsService";
+import { authService } from "../../../services/authService";
+import { useRouter } from "next/navigation";
+
+export default function Page() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState("account");
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState({ type: "", text: "" });
+
+  // State cho Password
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordErrors, setPasswordErrors] = useState({});
+  
+  // State cho show/hide password
+  const [showPassword, setShowPassword] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+  });
+
+  // State cho Privacy
+  const [isPrivateAccount, setIsPrivateAccount] = useState(false);
+
+  // State cho Notifications
+  const [notifications, setNotifications] = useState({
+    likes: true,
+    comments: true,
+    newFollowers: true,
+    mentionsAndTags: true,
+  });
+
+  // State cho Blocked Users
+  const [blockedUsers, setBlockedUsers] = useState([]);
+
+  // State cho Delete Account Modal
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+
+  // Load initial data
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      // TODO: Uncomment khi Backend có sẵn endpoints
+      // const privacySettings = await settingsService.getPrivacySettings();
+      // setIsPrivateAccount(privacySettings.data.isPrivate);
+
+      // const notificationSettings = await settingsService.getNotificationSettings();
+      // setNotifications(notificationSettings.data);
+
+      // const blockedUsersData = await settingsService.getBlockedUsers();
+      // setBlockedUsers(blockedUsersData.data);
+
+      // Mock data cho demo
+      setIsPrivateAccount(false);
+      setNotifications({
+        likes: true,
+        comments: true,
+        newFollowers: true,
+        mentionsAndTags: false,
+      });
+      setBlockedUsers([
+        {
+          id: 1,
+          username: "user123",
+          fullName: "User One Two Three",
+          avatar: "https://via.placeholder.com/40",
+        },
+        {
+          id: 2,
+          username: "blockeduser",
+          fullName: "Blocked User",
+          avatar: "https://via.placeholder.com/40",
+        },
+      ]);
+    } catch (error) {
+      console.error("Error loading settings:", error);
+      // Set default values nếu có lỗi
+      setIsPrivateAccount(false);
+      setNotifications({
+        likes: true,
+        comments: true,
+        newFollowers: true,
+        mentionsAndTags: false,
+      });
+      setBlockedUsers([]);
+    }
+  };
+
+  // Validate Password
+  const validatePassword = () => {
+    const errors = {};
+
+    if (!passwordData.currentPassword) {
+      errors.currentPassword = "Vui lòng nhập mật khẩu hiện tại";
+    }
+
+    if (!passwordData.newPassword) {
+      errors.newPassword = "Vui lòng nhập mật khẩu mới";
+    } else if (passwordData.newPassword.length < 6) {
+      errors.newPassword = "Mật khẩu phải có ít nhất 6 ký tự";
+    } else if (passwordData.newPassword === passwordData.currentPassword) {
+      errors.newPassword = "Mật khẩu mới phải khác mật khẩu cũ";
+    }
+
+    if (!passwordData.confirmPassword) {
+      errors.confirmPassword = "Vui lòng xác nhận mật khẩu mới";
+    } else if (passwordData.newPassword !== passwordData.confirmPassword) {
+      errors.confirmPassword = "Mật khẩu xác nhận không khớp";
+    }
+
+    setPasswordErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Handle Password Change
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    
+    if (!validatePassword()) {
+      return;
+    }
+
+    setLoading(true);
+    setMessage({ type: "", text: "" });
+
+    try {
+      // TODO: Uncomment khi Backend có endpoint PUT /api/users/password
+      // await settingsService.updatePassword({
+      //   currentPassword: passwordData.currentPassword,
+      //   newPassword: passwordData.newPassword,
+      // });
+
+      // Mock success
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      setMessage({
+        type: "success",
+        text: "Đổi mật khẩu thành công!",
+      });
+      setPasswordData({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setPasswordErrors({});
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: error.response?.data?.message || "Có lỗi xảy ra khi đổi mật khẩu",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Privacy Toggle
+  const handlePrivacyToggle = async () => {
+    const newValue = !isPrivateAccount;
+    setIsPrivateAccount(newValue);
+    
+    try {
+      // TODO: Uncomment khi Backend có endpoint PUT /api/users/settings/privacy
+      // await settingsService.updatePrivacySettings({ isPrivate: newValue });
+
+      // Mock success
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      
+      setMessage({
+        type: "success",
+        text: `Tài khoản ${newValue ? "riêng tư" : "công khai"} đã được cập nhật`,
+      });
+    } catch (error) {
+      setIsPrivateAccount(!newValue);
+      setMessage({
+        type: "error",
+        text: "Có lỗi xảy ra khi cập nhật cài đặt riêng tư",
+      });
+    }
+  };
+
+  // Handle Notification Change
+  const handleNotificationChange = async (key) => {
+    const newNotifications = { ...notifications, [key]: !notifications[key] };
+    setNotifications(newNotifications);
+
+    try {
+      // TODO: Uncomment khi Backend có endpoint PUT /api/users/settings/notifications
+      // await settingsService.updateNotificationSettings(newNotifications);
+
+      // Mock success
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    } catch (error) {
+      setNotifications(notifications);
+      setMessage({
+        type: "error",
+        text: "Có lỗi xảy ra khi cập nhật cài đặt thông báo",
+      });
+    }
+  };
+
+  // Handle Unblock User
+  const handleUnblockUser = async (userId) => {
+    try {
+      // TODO: Uncomment khi Backend có endpoint DELETE /api/users/blocked/:userId
+      // await settingsService.unblockUser(userId);
+
+      // Mock success
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      setBlockedUsers(blockedUsers.filter((user) => user.id !== userId));
+      setMessage({
+        type: "success",
+        text: "Đã bỏ chặn người dùng thành công",
+      });
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: "Có lỗi xảy ra khi bỏ chặn người dùng",
+      });
+    }
+  };
+
+  // Handle Delete Account
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText !== "XOA TAI KHOAN") {
+      setMessage({
+        type: "error",
+        text: "Vui lòng nhập chính xác 'XOA TAI KHOAN' để xác nhận",
+      });
+      return;
+    }
+
+    setLoading(true);
+    
+    try {
+      // TODO: Uncomment khi Backend có endpoint DELETE /api/users/account
+      // await settingsService.deleteAccount();
+
+      // Mock success
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      // Logout và chuyển về trang đăng nhập
+      await authService.logout();
+      router.push("/login");
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: "Có lỗi xảy ra khi xóa tài khoản",
+      });
+      setLoading(false);
+    }
+  };
+
+  const tabs = [
+    { id: "account", label: "Cài đặt tài khoản" },
+    { id: "privacy", label: "Quyền riêng tư" },
+    { id: "notifications", label: "Thông báo" },
+    { id: "blocked", label: "Danh sách chặn" },
+    { id: "danger", label: "Vùng nguy hiểm" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-5xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Cài đặt</h1>
+          <p className="text-gray-600 mt-2">
+            Quản lý cài đặt tài khoản và tùy chọn của bạn
+          </p>
+        </div>
+
+        {/* Message Alert */}
+        {message.text && (
+          <div
+            className={`mb-6 p-4 rounded-lg ${
+              message.type === "success"
+                ? "bg-green-50 text-green-800 border border-green-200"
+                : "bg-red-50 text-red-800 border border-red-200"
+            }`}
+          >
+            <div className="flex items-center">
+              <span className="font-medium">{message.text}</span>
+              <button
+                onClick={() => setMessage({ type: "", text: "" })}
+                className="ml-auto text-gray-500 hover:text-gray-700"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="bg-white rounded-lg shadow-sm">
+          {/* Tabs */}
+          <div className="border-b border-gray-200">
+            <nav className="flex space-x-8 px-6" aria-label="Tabs">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`py-4 px-1 border-b-2 font-medium text-sm transition ${
+                    activeTab === tab.id
+                      ? "border-black text-black"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {/* Tab Content */}
+          <div className="p-6">
+            {/* Account Settings Tab */}
+            {activeTab === "account" && (
+              <div className="max-w-2xl">
+                <h2 className="text-xl font-semibold mb-6">Đổi mật khẩu</h2>
+                <form onSubmit={handlePasswordChange} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="currentPassword"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Mật khẩu hiện tại
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="currentPassword"
+                        type={showPassword.current ? "text" : "password"}
+                        value={passwordData.currentPassword}
+                        onChange={(e) => {
+                          setPasswordData({
+                            ...passwordData,
+                            currentPassword: e.target.value,
+                          });
+                          setPasswordErrors({ ...passwordErrors, currentPassword: "" });
+                        }}
+                        className={`w-full px-4 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent ${
+                          passwordErrors.currentPassword
+                            ? "border-red-500"
+                            : "border-gray-300"
+                        }`}
+                        placeholder="Nhập mật khẩu hiện tại"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword({ ...showPassword, current: !showPassword.current })}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                      >
+                        {showPassword.current ? (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                    {passwordErrors.currentPassword && (
+                      <p className="mt-1 text-sm text-red-600">
+                        {passwordErrors.currentPassword}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="newPassword"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Mật khẩu mới
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="newPassword"
+                        type={showPassword.new ? "text" : "password"}
+                        value={passwordData.newPassword}
+                        onChange={(e) => {
+                          setPasswordData({
+                            ...passwordData,
+                            newPassword: e.target.value,
+                          });
+                          setPasswordErrors({ ...passwordErrors, newPassword: "" });
+                        }}
+                        className={`w-full px-4 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent ${
+                          passwordErrors.newPassword
+                            ? "border-red-500"
+                            : "border-gray-300"
+                        }`}
+                        placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword({ ...showPassword, new: !showPassword.new })}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                      >
+                        {showPassword.new ? (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                    {passwordErrors.newPassword && (
+                      <p className="mt-1 text-sm text-red-600">
+                        {passwordErrors.newPassword}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="confirmPassword"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
+                      Xác nhận mật khẩu mới
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="confirmPassword"
+                        type={showPassword.confirm ? "text" : "password"}
+                        value={passwordData.confirmPassword}
+                        onChange={(e) => {
+                          setPasswordData({
+                            ...passwordData,
+                            confirmPassword: e.target.value,
+                          });
+                          setPasswordErrors({
+                            ...passwordErrors,
+                            confirmPassword: "",
+                          });
+                        }}
+                        className={`w-full px-4 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent ${
+                          passwordErrors.confirmPassword
+                            ? "border-red-500"
+                            : "border-gray-300"
+                        }`}
+                        placeholder="Nhập lại mật khẩu mới"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword({ ...showPassword, confirm: !showPassword.confirm })}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                      >
+                        {showPassword.confirm ? (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                    {passwordErrors.confirmPassword && (
+                      <p className="mt-1 text-sm text-red-600">
+                        {passwordErrors.confirmPassword}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-4">
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition font-medium"
+                    >
+                      {loading ? "Đang xử lý..." : "Đổi mật khẩu"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* Privacy Tab */}
+            {activeTab === "privacy" && (
+              <div className="max-w-2xl">
+                <h2 className="text-xl font-semibold mb-6">
+                  Cài đặt quyền riêng tư
+                </h2>
+                <div className="border border-gray-200 rounded-lg p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-medium text-gray-900 mb-2">
+                        Tài khoản riêng tư
+                      </h3>
+                      <p className="text-sm text-gray-600">
+                        Với tài khoản riêng tư, chỉ những người dùng được bạn phê
+                        duyệt mới có thể follow bạn và xem các video của bạn.
+                      </p>
+                    </div>
+                    <button
+                      onClick={handlePrivacyToggle}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 ml-4 ${
+                        isPrivateAccount ? "bg-black" : "bg-gray-200"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          isPrivateAccount ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Notifications Tab */}
+            {activeTab === "notifications" && (
+              <div className="max-w-2xl">
+                <h2 className="text-xl font-semibold mb-6">
+                  Tùy chọn thông báo
+                </h2>
+                <div className="space-y-4">
+                  {[
+                    {
+                      key: "likes",
+                      label: "Thích",
+                      description: "Nhận thông báo khi có người thích video của bạn",
+                    },
+                    {
+                      key: "comments",
+                      label: "Bình luận",
+                      description:
+                        "Nhận thông báo khi có người bình luận video của bạn",
+                    },
+                    {
+                      key: "newFollowers",
+                      label: "Follower mới",
+                      description: "Nhận thông báo khi có người follow bạn",
+                    },
+                    {
+                      key: "mentionsAndTags",
+                      label: "Nhắc đến & Gắn thẻ",
+                      description:
+                        "Nhận thông báo khi có người nhắc đến hoặc gắn thẻ bạn",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.key}
+                      className="border border-gray-200 rounded-lg p-4"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-start">
+                          <input
+                            type="checkbox"
+                            id={item.key}
+                            checked={notifications[item.key]}
+                            onChange={() => handleNotificationChange(item.key)}
+                            className="mt-1 h-4 w-4 rounded border-gray-300 text-black focus:ring-black cursor-pointer"
+                          />
+                          <div className="ml-3">
+                            <label
+                              htmlFor={item.key}
+                              className="font-medium text-gray-900 cursor-pointer"
+                            >
+                              {item.label}
+                            </label>
+                            <p className="text-sm text-gray-600">
+                              {item.description}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Blocked Users Tab */}
+            {activeTab === "blocked" && (
+              <div className="max-w-2xl">
+                <h2 className="text-xl font-semibold mb-6">
+                  Danh sách người dùng bị chặn
+                </h2>
+                {blockedUsers.length === 0 ? (
+                  <div className="text-center py-12 border border-gray-200 rounded-lg">
+                    <svg
+                      className="mx-auto h-12 w-12 text-gray-400"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
+                      />
+                    </svg>
+                    <p className="mt-4 text-gray-600">
+                      Bạn chưa chặn ai
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {blockedUsers.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center justify-between border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition"
+                      >
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src={user.avatar}
+                            alt={user.username}
+                            className="w-10 h-10 rounded-full"
+                          />
+                          <div>
+                            <p className="font-medium text-gray-900">
+                              {user.username}
+                            </p>
+                            <p className="text-sm text-gray-500">
+                              {user.fullName}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleUnblockUser(user.id)}
+                          className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition"
+                        >
+                          Bỏ chặn
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Danger Zone Tab */}
+            {activeTab === "danger" && (
+              <div className="max-w-2xl">
+                <h2 className="text-xl font-semibold mb-6 text-red-600">
+                  Vùng nguy hiểm
+                </h2>
+                <div className="border-2 border-red-300 rounded-lg p-6 bg-red-50">
+                  <h3 className="font-medium text-red-900 mb-2">
+                    Xóa tài khoản
+                  </h3>
+                  <p className="text-sm text-red-700 mb-4">
+                    Sau khi xóa tài khoản, tất cả dữ liệu của bạn sẽ bị xóa vĩnh
+                    viễn và không thể khôi phục. Hãy chắc chắn về quyết định này.
+                  </p>
+                  <button
+                    onClick={() => setShowDeleteModal(true)}
+                    className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium"
+                  >
+                    Xóa tài khoản
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Delete Account Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <h3 className="text-xl font-semibold text-red-600 mb-4">
+              Xác nhận xóa tài khoản
+            </h3>
+            <p className="text-gray-700 mb-4">
+              Hành động này không thể hoàn tác. Tất cả video, bình luận, và dữ
+              liệu của bạn sẽ bị xóa vĩnh viễn.
+            </p>
+            <p className="text-sm text-gray-600 mb-4">
+              Để xác nhận, vui lòng nhập:{" "}
+              <span className="font-bold">XOA TAI KHOAN</span>
+            </p>
+            <input
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg mb-4 focus:ring-2 focus:ring-red-500 focus:border-transparent"
+              placeholder="Nhập XOA TAI KHOAN"
+            />
+            <div className="flex space-x-3">
+              <button
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setDeleteConfirmText("");
+                }}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition"
+                disabled={loading}
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={loading || deleteConfirmText !== "XOA TAI KHOAN"}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
+              >
+                {loading ? "Đang xóa..." : "Xác nhận xóa"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
