@@ -47,6 +47,8 @@ export default function ProfilePage() {
   const [followingCount, setFollowingCount] = useState(0);
   const [totalLikes, setTotalLikes] = useState(0);
   const [showCopyNotification, setShowCopyNotification] = useState(false);
+  const [openCommentVideoId, setOpenCommentVideoId] = useState(null);
+  const [isGlobalMuted, setIsGlobalMuted] = useState(true);
   
   const DEFAULT_PROFILE_ID = "concudautrencanhcay";
   const profileId = Array.isArray(params?.id)
@@ -383,11 +385,25 @@ export default function ProfilePage() {
                 >
                   <VideoCard
                     data={transformedVideo}
-                    isCommentOpen={false}
-                    setIsCommentOpen={() => {}}
-                    isGlobalMuted={true}
-                    setIsGlobalMuted={() => {}}
+                    isCommentOpen={openCommentVideoId === transformedVideo.id}
+                    setIsCommentOpen={(isOpen) => {
+                      setOpenCommentVideoId(isOpen ? transformedVideo.id : null);
+                    }}
+                    isGlobalMuted={isGlobalMuted}
+                    setIsGlobalMuted={setIsGlobalMuted}
                     isLoggedIn={!!currentUser}
+                    currentUser={
+                      currentUser
+                        ? {
+                            id: currentUser.id,
+                            username:
+                              currentUser.username || currentUser.email?.split("@")[0] || "User",
+                            avatarUrl:
+                              currentUser.avatar_url ||
+                              `https://api.dicebear.com/7.x/avataaars/svg?seed=${currentUser.id}`,
+                          }
+                        : null
+                    }
                   />
                 </div>
               );
