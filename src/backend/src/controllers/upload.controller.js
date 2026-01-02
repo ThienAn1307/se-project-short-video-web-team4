@@ -187,9 +187,15 @@ const UploadController = {
     // Set upload type for storage params
     req.uploadType = "avatar";
 
+    console.log("=== AVATAR UPLOAD REQUEST ===");
+    console.log("User ID:", req.user?.id);
+    console.log("Upload type:", req.uploadType);
+    console.log("Headers:", req.headers);
+
     imageUpload(req, res, async (err) => {
       try {
         if (err instanceof multer.MulterError) {
+          console.error("Multer error:", err);
           if (err.code === "LIMIT_FILE_SIZE") {
             const maxSizeMB =
               CloudinaryService.config.maxImageSize / (1024 * 1024);
@@ -210,14 +216,23 @@ const UploadController = {
         }
 
         if (!req.file) {
+          console.error("No file in request");
           return res.status(400).json({
             success: false,
             message: "No image file provided",
           });
         }
 
+        console.log("File received:", {
+          filename: req.file.filename,
+          size: req.file.size,
+          mimetype: req.file.mimetype,
+          path: req.file.path
+        });
+
         const validation = CloudinaryService.validateImage(req.file);
         if (!validation.valid) {
+          console.error("Validation failed:", validation.errors);
           return res.status(400).json({
             success: false,
             message: "Validation failed",
@@ -234,6 +249,8 @@ const UploadController = {
           height: req.file.height || null,
         };
 
+        console.log("Upload successful! Image data:", imageData);
+
         res.json({
           success: true,
           message: "Avatar uploaded successfully",
@@ -241,6 +258,7 @@ const UploadController = {
         });
       } catch (error) {
         console.error("AVATAR UPLOAD ERROR:", error);
+        console.error("Error stack:", error.stack);
         res.status(500).json({
           success: false,
           message: error.message,

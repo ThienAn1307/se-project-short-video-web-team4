@@ -5,12 +5,11 @@ import axios from "axios";
 // Base URL cho upload API - dùng chung với API chính
 const uploadBaseURL = "http://localhost:5000/api";
 
-// Tạo axios instance riêng cho upload với multipart/form-data
+// Tạo axios instance riêng cho upload
+// NOTE: Không set Content-Type ở đây vì khi upload file với FormData,
+// browser sẽ tự động set Content-Type kèm boundary cho multipart/form-data
 const uploadClient = axios.create({
   baseURL: uploadBaseURL,
-  headers: {
-    "Content-Type": "multipart/form-data",
-  },
 });
 
 // Thêm interceptor để tự động gắn token

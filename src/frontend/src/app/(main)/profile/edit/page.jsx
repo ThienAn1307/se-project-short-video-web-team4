@@ -3,12 +3,14 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2, ArrowLeft } from "lucide-react";
 import { useAuth } from "../../../../context/AuthContext";
+import { useComments } from "../../../../context/CommentsContext";
 import { userService } from "../../../../services/userService";
 import { uploadService } from "../../../../services/uploadService";
 
 export default function EditProfilePage() {
   const router = useRouter();
   const { user, updateUser } = useAuth();
+  const { updateUserAvatar } = useComments();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formData, setFormData] = useState({
@@ -86,15 +88,35 @@ export default function EditProfilePage() {
       reader.readAsDataURL(file);
 
       // Upload to server
+      console.log("Starting avatar upload...", {
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type
+      });
+      
       const response = await uploadService.uploadAvatar(file);
+      
+      console.log("Upload response:", response);
 
-      setFormData((prev) => ({
-        ...prev,
-        avatar_url: response.data.url,
-      }));
+      if (response && response.data && response.data.url) {
+        setFormData((prev) => ({
+          ...prev,
+          avatar_url: response.data.url,
+        }));
+        console.log("Avatar URL updated:", response.data.url);
+      } else {
+        throw new Error("Invalid response format");
+      }
     } catch (error) {
       console.error("Error uploading avatar:", error);
-      setError("Không thể tải lên ảnh đại diện");
+      console.error("Error details:", {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status
+      });
+      
+      const errorMessage = error.response?.data?.message || error.message || "Không thể tải lên ảnh đại diện";
+      setError(errorMessage);
       setPreviewAvatar(formData.avatar_url);
     } finally {
       setUploading(false);
@@ -131,6 +153,11 @@ export default function EditProfilePage() {
 
       // Update local storage with new user data
       updateUser(updateData);
+
+      // Đồng bộ avatar trong tất cả comments nếu avatar được cập nhật
+      if (updateData.avatar_url) {
+        updateUserAvatar(user.username, updateData.avatar_url);
+      }
 
       setSuccess("Cập nhật profile thành công!");
 
