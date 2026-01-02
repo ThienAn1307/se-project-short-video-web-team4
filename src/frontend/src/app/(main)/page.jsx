@@ -87,32 +87,40 @@ export default function HomePage() {
 
   // Map dữ liệu từ backend (async để fetch user info)
   const mapVideoData = async (v) => {
+    // Check if this is Photo Mode (has images array)
+    const isPhotoMode = v.images && Array.isArray(v.images) && v.images.length > 0;
+    
     // Validate video URL - ensure it's actually a video, not an image
     let videoUrl = v.video_url;
     let thumbnailUrl = v.thumbnail_url;
 
-    // If no video_url at all, skip
-    if (!videoUrl) {
-      console.error("No video_url field for video:", v._id);
-      return null;
-    }
-
-    // If video_url looks like an image URL, try to fix it
-    if (!isVideoUrl(videoUrl)) {
-      console.warn("Invalid video URL detected (looks like image):", videoUrl);
-      // Try to swap if thumbnail looks like video
-      if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
-        console.log("Swapping video and thumbnail URLs");
-        [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
-      } else {
-        // Check if this is actually a valid video URL that our validator is rejecting
-        // Some Cloudinary URLs might not match our pattern
-        console.warn(
-          "Video URL validation failed, but will try to use it anyway:",
-          videoUrl
-        );
-        // Don't skip - let the browser try to load it
+    // Photo Mode: Skip video URL validation if we have images
+    if (!isPhotoMode) {
+      // Video Mode: Need valid video URL
+      if (!videoUrl) {
+        console.error("No video_url field for video:", v._id);
+        return null;
       }
+
+      // If video_url looks like an image URL, try to fix it
+      if (!isVideoUrl(videoUrl)) {
+        console.warn("Invalid video URL detected (looks like image):", videoUrl);
+        // Try to swap if thumbnail looks like video
+        if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
+          console.log("Swapping video and thumbnail URLs");
+          [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
+        } else {
+          // Check if this is actually a valid video URL that our validator is rejecting
+          // Some Cloudinary URLs might not match our pattern
+          console.warn(
+            "Video URL validation failed, but will try to use it anyway:",
+            videoUrl
+          );
+          // Don't skip - let the browser try to load it
+        }
+      }
+    } else {
+      console.log("Photo Mode detected for:", v._id, "images count:", v.images.length);
     }
 
     // Fetch thông tin user thực
@@ -134,9 +142,9 @@ export default function HomePage() {
         userInfo.display_name || userInfo.username || `User ${v.user_id}`,
       title: v.title || "",
       caption: v.description || "",
-      videoUrl: videoUrl || "",
-      imageUrl:
-        thumbnailUrl || "https://via.placeholder.com/400x600?text=No+Thumbnail",
+      videoUrl: videoUrl || "", // Empty for Photo Mode
+      imageUrl: thumbnailUrl || (isPhotoMode && v.images[0]?.url) || "https://via.placeholder.com/400x600?text=No+Thumbnail",
+      images: v.images || [], // Thêm mảng ảnh cho Photo Mode
       music: v.music
         ? `${v.music.title} - ${v.music.artist}`
         : "Original Sound",

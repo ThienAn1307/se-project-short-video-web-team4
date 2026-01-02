@@ -37,6 +37,7 @@ const PostService = {
       description: postData.description ? postData.description.trim() : "",
       video_url: postData.video_url,
       thumbnail_url: postData.thumbnail_url || null,
+      images: postData.images || [],
       duration: postData.duration,
       privacy: postData.privacy || "public",
       hashtags: postData.hashtags || [],

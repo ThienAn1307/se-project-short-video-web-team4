@@ -16,6 +16,7 @@ import {
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
 import { useComments } from "../../context/CommentsContext";
+import ImageCarousel from "../ImageCarousel";
 
 export default function VideoCard({
   data,
@@ -455,7 +456,11 @@ export default function VideoCard({
                 </div>
               )}
             </>
-          ) : (
+          ) : data.images && data.images.length > 0 ? (
+            // Photo Mode - Multiple images with carousel
+            <ImageCarousel images={data.images} alt={data.title || "Photo"} />
+          ) : data.imageUrl ? (
+            // Single image fallback
             <div className="w-full h-full flex items-center justify-center bg-black overflow-hidden">
               <img
                 src={data.imageUrl}
@@ -464,7 +469,7 @@ export default function VideoCard({
                 style={{ maxWidth: "none", maxHeight: "none" }}
               />
             </div>
-          )}
+          ) : null}
 
           {/* Overlay Info */}
           <div className="absolute bottom-0 left-0 w-full pb-14 px-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white z-20 pointer-events-none">

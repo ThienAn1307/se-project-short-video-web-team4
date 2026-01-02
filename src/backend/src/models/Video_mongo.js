@@ -28,6 +28,17 @@ const videoSchema = new mongoose.Schema(
     thumbnail_url: {
       type: String,
     },
+    images: [
+      {
+        url: {
+          type: String,
+          required: true,
+        },
+        public_id: String,
+        width: Number,
+        height: Number,
+      },
+    ],
     duration: {
       type: Number, // seconds
       required: true,

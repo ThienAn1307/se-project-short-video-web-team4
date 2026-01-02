@@ -1,5 +1,5 @@
 const API_URL = "http://localhost:5000/api";
-const POSTS_URL = "http://localhost:5000/posts";
+const POSTS_URL = "http://localhost:5000/api/posts";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("accessToken");

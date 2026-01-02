@@ -34,6 +34,7 @@ export default function VideoDetailPage() {
             imageUrl:
               v.thumbnail_url ||
               "https://via.placeholder.com/400x600?text=No+Thumbnail",
+            images: v.images || [], // Thêm mảng ảnh cho Photo Mode
             music: v.music
               ? `${v.music.title} - ${v.music.artist}`
               : "Original Sound",

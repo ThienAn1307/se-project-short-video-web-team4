@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "../../../context/AuthContext";
+import { postService } from "../../../services/postService";
 import { 
   Search, 
   Eye, 
@@ -13,80 +15,82 @@ import {
   PenSquare,
   ExternalLink,
   Trash2,
-  Filter
+  Filter,
+  Loader2,
+  AlertCircle
 } from "lucide-react";
-
-// --- MOCK DATA (Mô phỏng dữ liệu từ Backend trả về) ---
-const MOCK_POSTS = [
-  {
-    id: 1,
-    title: "Review ứng dụng Top Top cực xịn",
-    thumbnail: "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=500&q=80",
-    createdAt: "2024-03-07T10:34:00Z",
-    duration: "00:18",
-    privacy: "public", // public, private, friends
-    stats: { views: 15800, likes: 1200, comments: 340 },
-    status: "published", // published, draft
-  },
-  {
-    id: 2,
-    title: "Vlog đi Đà Lạt săn mây",
-    thumbnail: "https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?w=500&q=80",
-    createdAt: "2024-02-28T08:15:00Z",
-    duration: "01:20",
-    privacy: "friends",
-    stats: { views: 500, likes: 45, comments: 12 },
-    status: "published",
-  },
-  {
-    id: 3,
-    title: "Hướng dẫn code ReactJS cơ bản",
-    thumbnail: "https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=500&q=80",
-    createdAt: "2024-03-10T09:00:00Z",
-    duration: "00:45",
-    privacy: "private",
-    stats: { views: 0, likes: 0, comments: 0 },
-    status: "draft",
-  },
-  {
-    id: 4,
-    title: "Mèo máy Doraemon remix",
-    thumbnail: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=500&q=80",
-    createdAt: "2024-01-20T15:30:00Z",
-    duration: "00:15",
-    privacy: "public",
-    stats: { views: 120000, likes: 5600, comments: 890 },
-    status: "published",
-  },
-];
 
 // Helper hiển thị icon quyền riêng tư
 const PrivacyIcon = ({ type }) => {
   switch (type) {
     case "public": return <div className="flex items-center gap-1 text-gray-600"><Globe size={14} /> <span>Mọi người</span></div>;
-    case "friends": return <div className="flex items-center gap-1 text-gray-600"><Users size={14} /> <span>Bạn bè</span></div>;
-    default: return <div className="flex items-center gap-1 text-gray-600"><Lock size={14} /> <span>Chỉ mình tôi</span></div>;
+    case "followers": return <div className="flex items-center gap-1 text-gray-600"><Users size={14} /> <span>Người theo dõi</span></div>;
+    case "private": return <div className="flex items-center gap-1 text-gray-600"><Lock size={14} /> <span>Riêng tư</span></div>;
+    default: return <div className="flex items-center gap-1 text-gray-600"><Globe size={14} /> <span>Mọi người</span></div>;
   }
 };
 
+// Helper format duration từ seconds sang mm:ss
+const formatDuration = (seconds) => {
+  if (!seconds || seconds === 0) return "00:00";
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+};
+
 export default function PostsPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("all"); // all, published, draft
   const [searchQuery, setSearchQuery] = useState("");
   const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const { user } = useAuth();
 
-  // Giả lập gọi API
+  // Fetch bài đăng từ API
   useEffect(() => {
-    // TODO: Thay thế bằng call API thực tế
-    // const fetchPosts = async () => {
-    //   const res = await fetch('/api/posts/user/me');
-    //   const data = await res.json();
-    //   setPosts(data);
-    // }
-    // fetchPosts();
-    
-    setPosts(MOCK_POSTS); // Load mock data
-  }, []);
+    const fetchPosts = async () => {
+      if (!user?.id) return;
+      
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Gọi API lấy bài đăng của user
+        const response = await postService.getUserPosts(user.id, {
+          page: 1,
+          limit: 100, // Lấy nhiều để hiển thị tất cả
+        });
+        
+        console.log("Posts fetched:", response);
+        
+        // Transform data để match với UI
+        const transformedPosts = response.data.posts.map(post => ({
+          id: post._id,
+          title: post.title,
+          thumbnail: post.thumbnail_url || post.video_url,
+          createdAt: post.createdAt,
+          duration: formatDuration(post.duration),
+          privacy: post.privacy || "public",
+          stats: {
+            views: post.views_count || 0,
+            likes: post.likes_count || 0,
+            comments: post.comments_count || 0,
+          },
+          status: post.is_deleted ? "draft" : "published", // Tạm thời dùng is_deleted để phân biệt
+        }));
+        
+        setPosts(transformedPosts);
+      } catch (err) {
+        console.error("Error fetching posts:", err);
+        setError(err.response?.data?.message || err.message || "Lỗi tải bài đăng");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPosts();
+  }, [user]);
 
   // Logic lọc bài viết (Client-side filtering)
   const filteredPosts = posts.filter((post) => {
@@ -164,7 +168,27 @@ export default function PostsPage() {
 
           {/* 3. DATA TABLE */}
           <div className="flex-1 overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            {loading ? (
+              // Loading State
+              <div className="flex flex-col items-center justify-center py-20">
+                <Loader2 className="animate-spin text-[#FE2C55] mb-4" size={40} />
+                <p className="text-gray-500">Đang tải bài đăng...</p>
+              </div>
+            ) : error ? (
+              // Error State
+              <div className="flex flex-col items-center justify-center py-20">
+                <AlertCircle className="text-red-500 mb-4" size={40} />
+                <p className="text-gray-700 font-medium mb-2">Lỗi tải bài đăng</p>
+                <p className="text-gray-500 text-sm mb-4">{error}</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="px-4 py-2 bg-[#FE2C55] text-white rounded-lg hover:bg-[#FE2C55]/90 transition-colors"
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-gray-100 text-xs text-gray-400 uppercase tracking-wider">
                   <th className="px-6 py-4 font-medium w-[40%]">Bài đăng</th>
@@ -227,10 +251,29 @@ export default function PostsPage() {
                       {/* Cột 6: Actions */}
                       <td className="px-6 py-3 text-right">
                         <div className="flex justify-end gap-2 text-gray-500">
-                          <button className="p-2 hover:bg-white hover:text-[#FE2C55] hover:shadow-sm rounded-full transition-all" title="Chỉnh sửa">
-                            <PenSquare size={18} />
-                          </button>
-                          <button className="p-2 hover:bg-white hover:text-blue-500 hover:shadow-sm rounded-full transition-all" title="Xem bài viết">
+                          {/* Nút Edit - chỉ hiển thị cho bài đã published */}
+                          {post.status === "published" ? (
+                            <button 
+                              onClick={() => router.push(`/post/${post.id}/edit`)}
+                              className="p-2 hover:bg-white hover:text-[#FE2C55] hover:shadow-sm rounded-full transition-all" 
+                              title="Chỉnh sửa"
+                            >
+                              <PenSquare size={18} />
+                            </button>
+                          ) : (
+                            <button 
+                              className="p-2 text-gray-300 cursor-not-allowed rounded-full" 
+                              title="Chỉ có thể chỉnh sửa bài đã đăng"
+                              disabled
+                            >
+                              <PenSquare size={18} />
+                            </button>
+                          )}
+                          <button 
+                            onClick={() => router.push(`/post/${post.id}`)}
+                            className="p-2 hover:bg-white hover:text-blue-500 hover:shadow-sm rounded-full transition-all" 
+                            title="Xem bài viết"
+                          >
                             <ExternalLink size={18} />
                           </button>
                           <button className="p-2 hover:bg-white hover:text-gray-900 hover:shadow-sm rounded-full transition-all">
@@ -252,10 +295,11 @@ export default function PostsPage() {
                 )}
               </tbody>
             </table>
+            )}
           </div>
 
           {/* FOOTER PAGINATION (Placeholder) */}
-          {filteredPosts.length > 0 && (
+          {!loading && !error && filteredPosts.length > 0 && (
             <div className="border-t border-gray-100 p-4 flex justify-end text-sm text-gray-500">
               <span className="mr-4">Hiển thị 1 - {filteredPosts.length} trong số {filteredPosts.length}</span>
               <div className="flex gap-2">

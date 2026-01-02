@@ -531,6 +531,16 @@ export default function Page() {
         postData.video_url = urls[0].url;
         postData.thumbnail_url = urls[0].url;
         postData.duration = 1; // Set minimum duration for images
+        
+        // Nếu có nhiều hơn 1 ảnh, lưu tất cả vào images array
+        if (urls.length > 1) {
+          postData.images = urls.map(img => ({
+            url: img.url,
+            public_id: img.public_id || '',
+            width: img.width || 0,
+            height: img.height || 0,
+          }));
+        }
       }
 
       console.log("Creating post with data:", postData);
