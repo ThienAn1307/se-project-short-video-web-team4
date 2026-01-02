@@ -49,7 +49,7 @@ app.use(express.json());
 app.use("/api", authRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/", interactionRoutes);
-app.use("/", messagingRoutes);
+app.use("/api/messaging", messagingRoutes);
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
@@ -90,9 +90,37 @@ const startServer = async () => {
     }
   });
 
+  // Import Models & Service để xử lý logic chat
+  const Conversation = require('./models/Conversation_mongo');
+  const Message = require('./models/Message_mongo');
+  const messagingService = require("./services/messaging.service");
+
   io.on("connection", (socket) => {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);
+
+    socket.on("conversation:join", (conversationId) => {
+      const roomName = `conversation:${conversationId}`;
+      socket.join(roomName);
+      console.log(`User ${socket.user.id} đã join phòng: ${roomName}`);
+    });
+
+    socket.on("conversation:leave", (conversationId) => {
+      socket.leave(`conversation:${conversationId}`);
+    });
+
+    socket.on("typing:start", ({ conversationId }) => {
+        socket.to(`conversation:${conversationId}`).emit("typing:start", {
+            conversationId,
+            userId: userId
+        });
+    });
+
+    socket.on("typing:stop", ({ conversationId }) => {
+        socket.to(`conversation:${conversationId}`).emit("typing:stop", {
+            conversationId
+        });
+    });
 
     socket.on("message:send", async (data, ack) => {
       try {

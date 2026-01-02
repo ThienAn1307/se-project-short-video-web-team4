@@ -1,6 +1,5 @@
 "use client";
 import React from 'react';
-import { MoreHorizontal } from 'lucide-react';
 
 const ConversationList = ({ conversations, selectedId, onSelect, isOpen }) => {
   return (
@@ -28,11 +27,10 @@ const ConversationList = ({ conversations, selectedId, onSelect, isOpen }) => {
           >
             <div className="relative flex-shrink-0">
               <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-200 border border-gray-100">
-                <img src={conv.avatar} alt={conv.name} className="w-full h-full object-cover" />
+                <img src={conv.avatar || "/default-avatar.png"} alt={conv.name} className="w-full h-full object-cover" />
               </div>
-              {conv.isOnline && (
-                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
-              )}
+              {/* Giả lập online status (sau này có thể nối socket presence) */}
+              <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
             </div>
             
             <div className="flex-1 min-w-0">
@@ -41,7 +39,7 @@ const ConversationList = ({ conversations, selectedId, onSelect, isOpen }) => {
                  <span className="text-xs text-gray-500 whitespace-nowrap">{conv.time}</span>
               </div>
               <p className={`text-sm truncate ${conv.id === selectedId ? 'text-gray-900 font-medium' : 'text-gray-500'}`}>
-                {conv.lastMessage}
+                {conv.lastMessage || "Bắt đầu trò chuyện"}
               </p>
             </div>
           </div>

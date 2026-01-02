@@ -1,6 +1,4 @@
-// src/frontend/src/services/messageService.js
-
-import axiosClient from "@/utils/axiosClient";
+import axiosClient from "../utils/axiosClient";
 
 export const messageService = {
   /**

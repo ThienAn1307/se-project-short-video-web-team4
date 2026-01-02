@@ -34,30 +34,51 @@ exports.getMessages = async (conversationId, limit = 50, cursor = null) => {
         .populate('sender', 'username avatarUrl');
 };
 
-exports.sendMessage = async (conversationId, senderId, { text = '', attachments = [] }) => {
-    const session = await mongoose.startSession();
-    try {
-        session.startTransaction();
-        const message = await Message.create([{
-            conversation: conversationId,
-            sender: senderId,
-            text,
-            attachments,
-            createdAt: new Date()
-        }], { session });
+// exports.sendMessage = async (conversationId, senderId, { text = '', attachments = [] }) => {
+//     const session = await mongoose.startSession();
+//     try {
+//         session.startTransaction();
+//         const message = await Message.create([{
+//             conversation: conversationId,
+//             sender: senderId,
+//             text,
+//             attachments,
+//             createdAt: new Date()
+//         }], { session });
 
-        // Update conversation lastMessageAt
-        await Conversation.updateOne({ _id: conversationId }, { $set: { lastMessageAt: new Date() } }, { session });
+//         // Update conversation lastMessageAt
+//         await Conversation.updateOne({ _id: conversationId }, { $set: { lastMessageAt: new Date() } }, { session });
 
-        await session.commitTransaction();
-        session.endSession();
-        // message is array returned by create with session
-        return message[0];
-    } catch (err) {
-        await session.abortTransaction();
-        session.endSession();
-        throw err;
-    }
+//         await session.commitTransaction();
+//         session.endSession();
+//         // message is array returned by create with session
+//         return message[0];
+//     } catch (err) {
+//         await session.abortTransaction();
+//         session.endSession();
+//         throw err;
+//     }
+// };
+
+exports.sendMessage = async (conversationId, senderId, { text, attachments }) => {
+    // 1. Tạo tin nhắn mới (Bỏ qua session)
+    const message = new Message({
+        conversation: conversationId,
+        sender: senderId,
+        text,
+        attachments,
+        readBy: [senderId] // Người gửi auto xem
+    });
+
+    await message.save(); // Lưu tin nhắn
+
+    // 2. Cập nhật Conversation: tin nhắn cuối cùng & thời gian (Bỏ qua session)
+    await Conversation.findByIdAndUpdate(conversationId, {
+        lastMessageAt: new Date(),
+        // Nếu có trường lastMessagePreview thì cập nhật ở đây
+    });
+
+    return message;
 };
 
 exports.markMessagesRead = async (conversationId, userId) => {
