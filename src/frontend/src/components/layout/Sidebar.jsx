@@ -11,6 +11,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isLoggedIn, user, logout } = useAuth();
+  const isMessagePage = pathname?.startsWith('/messages');
 
   // State cho danh sách following
   const [followingAccounts, setFollowingAccounts] = useState([]);
@@ -75,22 +76,27 @@ export default function Sidebar({ isOpen, onClose }) {
       <aside
         className={`
           fixed top-0 left-0 h-full bg-white z-50 border-r border-gray-100 flex flex-col transition-all duration-300 ease-in-out
-          w-[280px] md:w-[72px] xl:w-[240px]
+          w-[280px] md:w-[72px]
+          ${isMessagePage ? 'xl:w-[72px]' : 'xl:w-[240px]'} 
           ${isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-          p-2 md:p-1 xl:p-2
+          p-2 md:p-1
+          ${isMessagePage ? 'xl:p-1' : 'xl:p-2'}
         `}
       >
         {/* HEADER LOGO */}
-        <div className="flex items-center justify-between xl:justify-between md:justify-center mb-2 py-4 px-3 md:px-0 xl:px-3">
-          <Link href="/" className="flex items-center justify-center w-full xl:w-auto md:w-auto"> 
+        <div className={`
+            flex items-center mb-2 py-4 px-3 md:px-0
+            ${isMessagePage ? 'justify-center xl:justify-center xl:px-0' : 'justify-between xl:justify-between xl:px-3 md:justify-center'}
+        `}>
+          <Link href="/" className={`flex items-center justify-center w-full ${isMessagePage ? 'xl:w-auto' : 'xl:w-auto md:w-auto'}`}>
             
             {/* 1. Logo to (Hiện ở Mobile và PC) */}
-            <div className="block md:hidden xl:block">
+            <div className={`block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
                <Image src="/images/logo-toptop.svg" alt="Logo" width={150} height={40} className="h-auto object-contain" priority />
             </div>
 
             {/* 2. Logo nhỏ (Chỉ hiện ở màn hình vừa) */}
-            <div className="hidden md:block xl:hidden animate-bounce-slow">
+            <div className={`hidden md:block animate-bounce-slow ${isMessagePage ? 'xl:block' : 'xl:hidden'}`}>
                <Image src="/images/logo-mini.svg" alt="Logo" width={40} height={40} className="h-auto object-contain" priority />
             </div>
           </Link>
@@ -102,9 +108,9 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* THANH TÌM KIẾM */}
-        <div className="mb-4 px-0 md:px-0 xl:px-3">
+        <div className={`mb-4 px-0 md:px-0 ${isMessagePage ? 'xl:px-0' : 'xl:px-3'}`}>
           {/* Dạng Full: Hiện Mobile + PC */}
-          <div className="block md:hidden xl:block px-3 xl:px-0">
+          <div className={`block md:hidden px-3 ${isMessagePage ? 'xl:hidden' : 'xl:block xl:px-0'}`}>
               <div className="relative group">
                 <input 
                   type="text" 
@@ -118,7 +124,7 @@ export default function Sidebar({ isOpen, onClose }) {
           </div>
 
           {/* Dạng Icon: Chỉ hiện màn hình vừa */}
-          <div className="hidden md:flex xl:hidden justify-center">
+          <div className={`hidden md:flex justify-center ${isMessagePage ? 'xl:flex' : 'xl:hidden'}`}>
               <button className="w-10 h-10 bg-[#F1F1F2] hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors">
                 <Search size={22} className="text-gray-600" />
               </button>
@@ -126,7 +132,7 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* MENU ITEMS */}
-        <nav className="flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 xl:px-2 flex flex-col">
+        <nav className={`flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 flex flex-col ${isMessagePage ? 'xl:px-1' : 'xl:px-2'}`}>
           {menuItems.map((item, index) => {
             // Logic kiểm tra Active
             const isActive = item.href === '/' 
@@ -139,14 +145,15 @@ export default function Sidebar({ isOpen, onClose }) {
                 key={index}
                 className={`
                   flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
-                  /* Căn lề: Mobile thẳng hàng, Laptop giữa, PC thẳng hàng */
-                  justify-start px-3 py-3 md:justify-center md:p-3 xl:justify-start xl:px-3 xl:py-3
+                  justify-start px-3 py-3 
+                  md:justify-center md:p-3
+                  ${isMessagePage ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
                   ${isActive ? "text-[#FE2C55] font-bold" : "text-gray-900 font-semibold"}
                 `}
               >
                 <div>{item.icon}</div>
                 {/* Text: Hiện Mobile + PC */}
-                <span className="text-xl leading-none pt-1 block md:hidden xl:block">
+                <span className={`text-xl leading-none pt-1 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
                   {item.name}
                 </span>
               </Link>
@@ -157,10 +164,14 @@ export default function Sidebar({ isOpen, onClose }) {
           {isLoggedIn && (
             <button 
               onClick={logout} 
-              className="flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors justify-start px-3 py-3 md:justify-center md:p-3 xl:justify-start xl:px-3 xl:py-3 text-gray-900 font-semibold"
+              className={`
+                flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors justify-start px-3 py-3 text-gray-900 font-semibold
+                md:justify-center md:p-3
+                ${isMessagePage ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
+              `}
             >
               <LogOut size={20} />
-              <span className="text-xl leading-none pt-1 block md:hidden xl:block">Đăng xuất</span>
+              <span className={`text-xl leading-none pt-1 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>Đăng xuất</span>
             </button>
           )}
           
@@ -168,7 +179,7 @@ export default function Sidebar({ isOpen, onClose }) {
           {isLoggedIn && (
             <div className="mt-4 border-t border-gray-100 pt-4">
               {/* Tiêu đề "Đang follow" - Ẩn ở tablet */}
-              <p className="text-sm font-semibold text-gray-500 mb-3 px-3 block md:hidden xl:block">
+              <p className={`text-sm font-semibold text-gray-500 mb-3 px-3 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
                 Các tài khoản đang follow
               </p>
               
@@ -182,7 +193,11 @@ export default function Sidebar({ isOpen, onClose }) {
                   {followingAccounts.slice(0, 3).map((account) => (
                     <div
                       key={account.user_id}
-                      className="flex items-center gap-3 p-2 hover:bg-gray-100 rounded-lg cursor-pointer transition-colors md:justify-center xl:justify-start"
+                      className={`
+                        flex items-center gap-3 p-2 hover:bg-gray-100 rounded-lg cursor-pointer transition-colors 
+                        md:justify-center 
+                        ${isMessagePage ? 'xl:justify-center' : 'xl:justify-start'}
+                      `}
                       onClick={() => router.push(`/profile/${account.user_id}`)}
                     >
                       {/* Avatar */}
@@ -195,7 +210,7 @@ export default function Sidebar({ isOpen, onClose }) {
                       </div>
                       
                       {/* Tên và username - Ẩn ở tablet */}
-                      <div className="hidden xl:block overflow-hidden flex-1">
+                      <div className={`hidden overflow-hidden flex-1 ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
                         <p className="font-semibold text-sm truncate text-gray-900">
                           {account.display_name || account.username}
                         </p>
@@ -208,7 +223,11 @@ export default function Sidebar({ isOpen, onClose }) {
                   {followingAccounts.length > 3 && (
                     <button 
                       onClick={() => router.push('/following')}
-                      className="w-full text-center text-sm text-[#FE2C55] font-semibold py-2 hover:bg-gray-50 rounded-lg transition-colors block md:hidden xl:block"
+                      className={`
+                        w-full text-center text-sm text-[#FE2C55] font-semibold py-2 hover:bg-gray-50 rounded-lg transition-colors 
+                        block md:hidden 
+                        ${isMessagePage ? 'xl:hidden' : 'xl:block'}
+                      `}
                     >
                       Xem tất cả
                     </button>
@@ -216,7 +235,7 @@ export default function Sidebar({ isOpen, onClose }) {
                 </div>
               ) : (
                 // Chưa follow ai
-                <p className="text-xs text-gray-400 text-center py-4 block md:hidden xl:block">
+                <p className={`text-xs text-gray-400 text-center py-4 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
                   Bạn chưa follow ai
                 </p>
               )}
@@ -225,7 +244,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
           {/* NÚT ĐĂNG NHẬP - Khi chưa đăng nhập */}
           {!isLoggedIn && (
-            <div className="mt-4 px-3 md:px-1 xl:px-2 w-full border-t border-gray-100 pt-4">              
+            <div className={`mt-4 w-full border-t border-gray-100 pt-4 px-3 md:px-1 ${isMessagePage ? 'xl:px-1' : 'xl:px-2'}`}>          
               <button 
                 onClick={() => router.push('/login')}
                 className="
@@ -235,9 +254,9 @@ export default function Sidebar({ isOpen, onClose }) {
                 "
               >
                 {/* Hiện chữ đầy đủ ở Mobile và PC to */}
-                <span className="block md:hidden xl:block">Đăng nhập</span>
+                <span className={`block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>Đăng nhập</span>
                 {/* Hiện chữ tắt ở màn hình Tablet/Laptop nhỏ */}
-                <span className="hidden md:block xl:hidden text-xs">Login</span> 
+                <span className={`hidden md:block text-xs ${isMessagePage ? 'xl:block' : 'xl:hidden'}`}>Login</span>
               </button>
             </div>
           )}

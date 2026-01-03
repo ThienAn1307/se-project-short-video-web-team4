@@ -34,36 +34,66 @@ exports.getMessages = async (conversationId, limit = 50, cursor = null) => {
         .populate('sender', 'username avatarUrl');
 };
 
-exports.sendMessage = async (conversationId, senderId, { text = '', attachments = [] }) => {
-    const session = await mongoose.startSession();
-    try {
-        session.startTransaction();
-        const message = await Message.create([{
-            conversation: conversationId,
+// exports.sendMessage = async (conversationId, senderId, { text = '', attachments = [] }) => {
+//     const session = await mongoose.startSession();
+//     try {
+//         session.startTransaction();
+//         const message = await Message.create([{
+//             conversation: conversationId,
+//             sender: senderId,
+//             text,
+//             attachments,
+//             createdAt: new Date()
+//         }], { session });
+
+//         // Update conversation lastMessageAt
+//         await Conversation.updateOne({ _id: conversationId }, { $set: { lastMessageAt: new Date() } }, { session });
+
+//         await session.commitTransaction();
+//         session.endSession();
+//         // message is array returned by create with session
+//         return message[0];
+//     } catch (err) {
+//         await session.abortTransaction();
+//         session.endSession();
+//         throw err;
+//     }
+// };
+
+exports.sendMessage = async (conversationId, senderId, { text, attachments }) => {
+    const message = new Message({
+        conversation: conversationId,
+        sender: senderId,
+        text,
+        attachments,
+        readBy: [senderId] 
+    });
+
+    await message.save(); 
+
+    await Conversation.findByIdAndUpdate(conversationId, {
+        lastMessageAt: new Date(),
+        lastMessage: {
+            text: text || (attachments.length ? 'Đã gửi file đính kèm' : ''),
             sender: senderId,
-            text,
-            attachments,
+            readBy: [senderId],
             createdAt: new Date()
-        }], { session });
+        }
+    });
 
-        // Update conversation lastMessageAt
-        await Conversation.updateOne({ _id: conversationId }, { $set: { lastMessageAt: new Date() } }, { session });
-
-        await session.commitTransaction();
-        session.endSession();
-        // message is array returned by create with session
-        return message[0];
-    } catch (err) {
-        await session.abortTransaction();
-        session.endSession();
-        throw err;
-    }
+    return message;
 };
 
 exports.markMessagesRead = async (conversationId, userId) => {
-    // add userId to readBy array for all messages in conversation
-    return Message.updateMany(
+    await Message.updateMany(
         { conversation: conversationId, readBy: { $ne: userId } },
         { $addToSet: { readBy: userId } }
     );
+
+    await Conversation.updateOne(
+        { _id: conversationId, "lastMessage.readBy": { $ne: userId } },
+        { $addToSet: { "lastMessage.readBy": userId } }
+    );
+    
+    return true;
 };
