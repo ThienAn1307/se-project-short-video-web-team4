@@ -4,6 +4,9 @@ const PostController = {
   // CREATE - Tạo bài đăng mới
   async createPost(req, res) {
     try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
       const userId = req.user.id; // Từ JWT token
       const postData = {
         ...req.body,
@@ -16,7 +19,11 @@ const PostController = {
       });
     } catch (err) {
       console.error("CREATE POST ERROR:", err);
-      return res.status(400).json({ message: err.message });
+      if (err.message.includes("Missing") || err.message.includes("must")) {
+        return res.status(400).json({ message: err.message });
+      }
+
+      return res.status(500).json({ message: "Internal server error" });
     }
   },
 

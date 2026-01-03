@@ -5,16 +5,11 @@ const PostService = {
   // CREATE - Tạo bài đăng mới
   async createPost(postData) {
     // Validate required fields
-    if (
-      !postData.user_id ||
-      !postData.category_id ||
-      !postData.title ||
-      !postData.video_url ||
-      !postData.duration
-    ) {
-      throw new Error(
-        "Missing required fields: user_id, category_id, title, video_url, duration"
-      );
+    const requiredFields = ["user_id", "category_id", "title", "video_url", "duration"];
+    for (const field of requiredFields) {
+      if (!postData[field]) {
+        throw new Error(`Missing required field: ${field}`);
+      }
     }
 
     // Validate data types

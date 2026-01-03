@@ -118,6 +118,29 @@ const startServer = async () => {
     // for notifications
     socket.join(`user:${userId}`);
 
+    socket.on("conversation:join", (conversationId) => {
+      const roomName = `conversation:${conversationId}`;
+      socket.join(roomName);
+      console.log(`User ${socket.user.id} đã join phòng: ${roomName}`);
+    });
+
+    socket.on("conversation:leave", (conversationId) => {
+      socket.leave(`conversation:${conversationId}`);
+    });
+
+    socket.on("typing:start", ({ conversationId }) => {
+        socket.to(`conversation:${conversationId}`).emit("typing:start", {
+            conversationId,
+            userId: userId
+        });
+    });
+
+    socket.on("typing:stop", ({ conversationId }) => {
+        socket.to(`conversation:${conversationId}`).emit("typing:stop", {
+            conversationId
+        });
+    });
+
     socket.on("message:send", async (data, ack) => {
       try {
         const messagingService = require("./services/messaging.service");
