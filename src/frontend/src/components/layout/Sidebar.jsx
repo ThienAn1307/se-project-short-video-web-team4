@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from 'next/link';
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
+import { Home,  UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { userService } from "../../services/userService";
 
@@ -45,7 +45,6 @@ export default function Sidebar({ isOpen, onClose }) {
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)
     { name: 'Đề xuất', icon: <Home size={20} />, href: '/' },
-    { name: 'Khám phá', icon: <Compass size={20} />, href: '/explore' },
     
     // Mục Follow (User -> link thật, Guest -> login)
     { name: 'Đã theo dõi', icon: <UserCheck size={20} />, href: isLoggedIn ? '/following' : '/login' },
