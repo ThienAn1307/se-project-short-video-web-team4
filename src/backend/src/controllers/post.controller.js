@@ -31,7 +31,8 @@ const PostController = {
   async getPostById(req, res) {
     try {
       const { postId } = req.params;
-      const post = await PostService.getPostById(postId);
+      const viewerId = req.user?.id; // Optional - for privacy checking
+      const post = await PostService.getPostById(postId, viewerId);
       if (!post) {
         return res.status(404).json({ message: "Post not found" });
       }
@@ -54,12 +55,33 @@ const PostController = {
         sortBy = "-createdAt",
         category_id,
       } = req.query;
+      const userId = req.user?.id; // Optional - nếu user đã login
+
+      // Debug log
+      console.log(
+        "🔍 getAllPosts - req.user:",
+        req.user ? "exists" : "null/undefined"
+      );
+      console.log("🔍 getAllPosts - userId:", userId);
+
       const posts = await PostService.getAllPosts({
         page: parseInt(page),
         limit: parseInt(limit),
         sortBy,
         category_id: category_id ? parseInt(category_id) : null,
+        userId, // Truyền userId để enrich data
       });
+
+      // Debug log enrichment
+      if (posts.posts.length > 0) {
+        console.log("🔍 First post enrichment:", {
+          has_is_liked: "is_liked" in posts.posts[0],
+          has_is_saved: "is_saved" in posts.posts[0],
+          is_liked_value: posts.posts[0].is_liked,
+          is_saved_value: posts.posts[0].is_saved,
+        });
+      }
+
       return res.status(200).json({
         message: "Posts retrieved successfully",
         data: posts.posts,
@@ -81,9 +103,11 @@ const PostController = {
     try {
       const { userId } = req.params;
       const { page = 1, limit = 10 } = req.query;
+      const viewerId = req.user?.id; // Optional - for privacy filtering
       const posts = await PostService.getUserPosts(parseInt(userId), {
         page: parseInt(page),
         limit: parseInt(limit),
+        viewerId,
       });
       return res.status(200).json({
         message: "User posts retrieved successfully",

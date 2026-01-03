@@ -3,12 +3,14 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2, ArrowLeft } from "lucide-react";
 import { useAuth } from "../../../../context/AuthContext";
+import { useComments } from "../../../../context/CommentsContext";
 import { userService } from "../../../../services/userService";
 import { uploadService } from "../../../../services/uploadService";
 
 export default function EditProfilePage() {
   const router = useRouter();
   const { user, updateUser } = useAuth();
+  const { updateUserAvatar } = useComments();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formData, setFormData] = useState({
@@ -86,15 +88,35 @@ export default function EditProfilePage() {
       reader.readAsDataURL(file);
 
       // Upload to server
+      console.log("Starting avatar upload...", {
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type
+      });
+      
       const response = await uploadService.uploadAvatar(file);
       
-      setFormData((prev) => ({
-        ...prev,
-        avatar_url: response.data.url,
-      }));
+      console.log("Upload response:", response);
+
+      if (response && response.data && response.data.url) {
+        setFormData((prev) => ({
+          ...prev,
+          avatar_url: response.data.url,
+        }));
+        console.log("Avatar URL updated:", response.data.url);
+      } else {
+        throw new Error("Invalid response format");
+      }
     } catch (error) {
       console.error("Error uploading avatar:", error);
-      setError("Không thể tải lên ảnh đại diện");
+      console.error("Error details:", {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status
+      });
+      
+      const errorMessage = error.response?.data?.message || error.message || "Không thể tải lên ảnh đại diện";
+      setError(errorMessage);
       setPreviewAvatar(formData.avatar_url);
     } finally {
       setUploading(false);
@@ -108,20 +130,37 @@ export default function EditProfilePage() {
     setSuccess("");
 
     try {
-      const updateData = {
-        display_name: formData.display_name,
-        bio: formData.bio,
-        avatar_url: formData.avatar_url,
-        email: formData.email,
-      };
+      // Only send fields that have values or have been changed
+      const updateData = {};
+
+      if (formData.display_name && formData.display_name.trim() !== "") {
+        updateData.display_name = formData.display_name;
+      }
+
+      if (formData.bio !== undefined && formData.bio !== null) {
+        updateData.bio = formData.bio; // Allow empty bio
+      }
+
+      if (formData.avatar_url && formData.avatar_url.trim() !== "") {
+        updateData.avatar_url = formData.avatar_url;
+      }
+
+      if (formData.email && formData.email.trim() !== "") {
+        updateData.email = formData.email;
+      }
 
       const response = await userService.updateProfile(user.id, updateData);
-      
+
       // Update local storage with new user data
       updateUser(updateData);
 
+      // Đồng bộ avatar trong tất cả comments nếu avatar được cập nhật
+      if (updateData.avatar_url) {
+        updateUserAvatar(user.username, updateData.avatar_url);
+      }
+
       setSuccess("Cập nhật profile thành công!");
-      
+
       setTimeout(() => {
         router.push(`/profile/${user.id}`);
       }, 1500);
@@ -152,7 +191,10 @@ export default function EditProfilePage() {
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-md p-6 space-y-6">
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white rounded-lg shadow-md p-6 space-y-6"
+        >
           {/* Avatar Section */}
           <div className="flex flex-col items-center gap-4">
             <div className="relative">
@@ -161,7 +203,9 @@ export default function EditProfilePage() {
                   src={
                     previewAvatar ||
                     formData.avatar_url ||
-                    `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.username)}`
+                    `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+                      user.username
+                    )}`
                   }
                   alt="Avatar"
                   className="w-full h-full object-cover"
@@ -186,7 +230,9 @@ export default function EditProfilePage() {
                 />
               </label>
             </div>
-            <p className="text-sm text-gray-500">Nhấn vào biểu tượng để thay đổi ảnh đại diện</p>
+            <p className="text-sm text-gray-500">
+              Nhấn vào biểu tượng để thay đổi ảnh đại diện
+            </p>
           </div>
 
           {/* Username (Read-only) */}
@@ -200,12 +246,17 @@ export default function EditProfilePage() {
               disabled
               className="w-full px-4 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-500 cursor-not-allowed"
             />
-            <p className="text-xs text-gray-500 mt-1">Tên người dùng không thể thay đổi</p>
+            <p className="text-xs text-gray-500 mt-1">
+              Tên người dùng không thể thay đổi
+            </p>
           </div>
 
           {/* Display Name */}
           <div>
-            <label htmlFor="display_name" className="block text-sm font-semibold text-gray-700 mb-2">
+            <label
+              htmlFor="display_name"
+              className="block text-sm font-semibold text-gray-700 mb-2"
+            >
               Tên hiển thị
             </label>
             <input
@@ -225,7 +276,10 @@ export default function EditProfilePage() {
 
           {/* Bio */}
           <div>
-            <label htmlFor="bio" className="block text-sm font-semibold text-gray-700 mb-2">
+            <label
+              htmlFor="bio"
+              className="block text-sm font-semibold text-gray-700 mb-2"
+            >
               Tiểu sử
             </label>
             <textarea
@@ -245,7 +299,10 @@ export default function EditProfilePage() {
 
           {/* Email */}
           <div>
-            <label htmlFor="email" className="block text-sm font-semibold text-gray-700 mb-2">
+            <label
+              htmlFor="email"
+              className="block text-sm font-semibold text-gray-700 mb-2"
+            >
               Email
             </label>
             <input

@@ -25,6 +25,24 @@ const PostService = {
       throw new Error("Description must not exceed 5000 characters");
     }
 
+    // Handle scheduled posts
+    let isPublished = true;
+    let scheduledAt = null;
+
+    if (postData.scheduled_at) {
+      const scheduledDate = new Date(postData.scheduled_at);
+      const now = new Date();
+
+      // Validate scheduled date is in the future
+      if (scheduledDate <= now) {
+        throw new Error("Scheduled date must be in the future");
+      }
+
+      // Set as unpublished and save scheduled date
+      isPublished = false;
+      scheduledAt = scheduledDate;
+    }
+
     const newPost = new Video({
       user_id: postData.user_id,
       category_id: postData.category_id,
@@ -32,10 +50,13 @@ const PostService = {
       description: postData.description ? postData.description.trim() : "",
       video_url: postData.video_url,
       thumbnail_url: postData.thumbnail_url || null,
+      images: postData.images || [],
       duration: postData.duration,
-      is_public: postData.is_public !== undefined ? postData.is_public : true,
+      privacy: postData.privacy || "public",
       hashtags: postData.hashtags || [],
       music: postData.music || null,
+      is_published: isPublished,
+      scheduled_at: scheduledAt,
     });
 
     await newPost.save();
@@ -43,12 +64,42 @@ const PostService = {
   },
 
   // READ - Lấy chi tiết một bài đăng
-  async getPostById(postId) {
+  async getPostById(postId, viewerId = null) {
     if (!mongoose.Types.ObjectId.isValid(postId)) {
       throw new Error("Invalid post ID");
     }
 
     const post = await Video.findById(postId);
+    if (!post) {
+      return null;
+    }
+
+    // Check privacy permissions
+    if (post.privacy === "private") {
+      // Only owner can view private videos
+      if (!viewerId || post.user_id !== parseInt(viewerId)) {
+        throw new Error("You don't have permission to view this video");
+      }
+    } else if (post.privacy === "followers") {
+      // Only followers and owner can view
+      if (!viewerId) {
+        throw new Error("You must be logged in to view this video");
+      }
+      if (post.user_id !== parseInt(viewerId)) {
+        const Follow = require("../models/Follow_mysql");
+        const isFollowing = await Follow.findOne({
+          where: {
+            follower_id: parseInt(viewerId),
+            following_id: post.user_id,
+          },
+        });
+        if (!isFollowing) {
+          throw new Error("You must follow this user to view this video");
+        }
+      }
+    }
+    // public videos can be viewed by anyone
+
     return post;
   },
 
@@ -58,11 +109,35 @@ const PostService = {
     limit = 10,
     sortBy = "-createdAt",
     category_id = null,
+    userId = null, // Optional - để enrich data với is_liked và is_following
   }) {
     const skip = (page - 1) * limit;
 
-    // Build filter
-    const filter = { is_deleted: false };
+    // Build filter based on privacy
+    const filter = {
+      is_deleted: false,
+      is_published: true, // Only show published posts
+    };
+
+    if (userId) {
+      // Logged in users can see: public, their own videos, and followers-only from users they follow
+      const Follow = require("../models/Follow_mysql");
+      const followingList = await Follow.findAll({
+        where: { follower_id: parseInt(userId) },
+        attributes: ["following_id"],
+      });
+      const followingIds = followingList.map((f) => f.following_id);
+
+      filter.$or = [
+        { privacy: "public" },
+        { user_id: parseInt(userId) }, // Own videos
+        { privacy: "followers", user_id: { $in: followingIds } }, // Followers-only from followed users
+      ];
+    } else {
+      // Not logged in - only public videos
+      filter.privacy = "public";
+    }
+
     if (category_id) {
       filter.category_id = category_id;
     }
@@ -82,11 +157,125 @@ const PostService = {
       .skip(skip)
       .limit(limit);
 
+    // Filter out videos from private accounts that viewer doesn't follow
+    const User = require("../models/User_mysql");
+    const Follow = require("../models/Follow_mysql");
+
+    const authorIds = [...new Set(posts.map((p) => p.user_id))];
+    const authors = await User.findAll({
+      where: { user_id: authorIds },
+      attributes: ["user_id", "is_private"],
+    });
+
+    const privateAuthorIds = authors
+      .filter((author) => author.is_private)
+      .map((author) => author.user_id);
+
+    let filteredPosts = posts;
+    if (privateAuthorIds.length > 0) {
+      if (userId) {
+        // Check which private accounts the viewer follows
+        const followingPrivateAccounts = await Follow.findAll({
+          where: {
+            follower_id: parseInt(userId),
+            following_id: privateAuthorIds,
+          },
+          attributes: ["following_id"],
+        });
+        const followedPrivateIds = followingPrivateAccounts.map(
+          (f) => f.following_id
+        );
+
+        // Filter: remove videos from private accounts that user doesn't follow (and isn't the owner)
+        filteredPosts = posts.filter((post) => {
+          if (privateAuthorIds.includes(post.user_id)) {
+            return (
+              post.user_id === parseInt(userId) ||
+              followedPrivateIds.includes(post.user_id)
+            );
+          }
+          return true; // Keep videos from public accounts
+        });
+      } else {
+        // Not logged in - remove all videos from private accounts
+        filteredPosts = posts.filter(
+          (post) => !privateAuthorIds.includes(post.user_id)
+        );
+      }
+    }
+
     const total = await Video.countDocuments(filter);
     const pages = Math.ceil(total / limit);
 
+    // Enrich videos với is_liked, is_following, và is_saved nếu có userId
+    let enrichedPosts = filteredPosts;
+    if (userId) {
+      const Like = require("../models/Like_mongo");
+      const Playlist = require("../models/Playlist_mongo");
+
+      // Lấy tất cả video IDs
+      const videoIds = filteredPosts.map((p) => p._id);
+
+      // Batch check likes - lấy tất cả likes của user cho các videos này
+      const userLikes = await Like.find({
+        user_id: parseInt(userId),
+        target_type: "video",
+        target_id: { $in: videoIds }, // videoIds là array of ObjectId
+      });
+      const likedVideoIds = new Set(
+        userLikes.map((like) => like.target_id.toString())
+      );
+
+      // Batch check follows - lấy tất cả users mà current user đang follow
+      const authorIdsForFollow = [
+        ...new Set(filteredPosts.map((p) => p.user_id)),
+      ];
+      const userFollows = await Follow.findAll({
+        where: {
+          follower_id: userId,
+          following_id: authorIdsForFollow,
+        },
+        attributes: ["following_id"],
+      });
+      const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+      // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+      const userPlaylists = await Playlist.find({
+        user_id: parseInt(userId),
+      }).select("videos.video_id");
+
+      const savedVideoIds = new Set();
+      userPlaylists.forEach((playlist) => {
+        playlist.videos.forEach((video) => {
+          savedVideoIds.add(video.video_id.toString());
+        });
+      });
+
+      // Enrich mỗi post với is_liked, is_following, và is_saved
+      enrichedPosts = filteredPosts.map((post) => {
+        const postObj = post.toObject ? post.toObject() : post;
+        return {
+          ...postObj,
+          is_liked: likedVideoIds.has(post._id.toString()),
+          is_following: followingUserIds.has(post.user_id),
+          is_saved: savedVideoIds.has(post._id.toString()),
+        };
+      });
+    } else {
+      // Không có userId - set default values
+      enrichedPosts = filteredPosts.map((post) => {
+        const postObj = post.toObject ? post.toObject() : post;
+        return {
+          ...postObj,
+          is_liked: false,
+          is_following: false,
+          is_saved: false,
+        };
+      });
+    }
+
     return {
-      posts,
+      posts: enrichedPosts,
       page,
       limit,
       total,
@@ -95,18 +284,93 @@ const PostService = {
   },
 
   // READ - Lấy bài đăng của một user
-  async getUserPosts(userId, { page = 1, limit = 10 }) {
+  async getUserPosts(userId, { page = 1, limit = 10, viewerId = null }) {
     const skip = (page - 1) * limit;
 
-    const posts = await Video.find({ user_id: userId, is_deleted: false })
+    // Check if the profile owner has a private account
+    const User = require("../models/User_mysql");
+    const profileOwner = await User.findByPk(userId, {
+      attributes: ["user_id", "is_private"],
+    });
+
+    if (!profileOwner) {
+      throw new Error("User not found");
+    }
+
+    // If account is private, check permissions
+    if (profileOwner.is_private) {
+      const isOwnProfile = viewerId && parseInt(viewerId) === parseInt(userId);
+
+      if (!isOwnProfile) {
+        // Check if viewer is following
+        if (!viewerId) {
+          // Not logged in - cannot view private account's posts
+          return {
+            posts: [],
+            page,
+            limit,
+            total: 0,
+            pages: 0,
+          };
+        }
+
+        const Follow = require("../models/Follow_mysql");
+        const isFollowing = await Follow.findOne({
+          where: {
+            follower_id: parseInt(viewerId),
+            following_id: parseInt(userId),
+          },
+        });
+
+        if (!isFollowing) {
+          // Not following - cannot view private account's posts
+          return {
+            posts: [],
+            page,
+            limit,
+            total: 0,
+            pages: 0,
+          };
+        }
+      }
+    }
+
+    // Build filter based on privacy
+    const filter = { user_id: userId, is_deleted: false };
+
+    if (viewerId && parseInt(viewerId) === parseInt(userId)) {
+      // Viewing own profile - show all videos (including unpublished/scheduled)
+    } else {
+      // Viewing another user's profile - only show published videos
+      filter.is_published = true;
+
+      if (viewerId) {
+        // Logged in - show public and followers-only if following
+        const Follow = require("../models/Follow_mysql");
+        const isFollowing = await Follow.findOne({
+          where: {
+            follower_id: parseInt(viewerId),
+            following_id: parseInt(userId),
+          },
+        });
+
+        if (isFollowing) {
+          filter.$or = [{ privacy: "public" }, { privacy: "followers" }];
+        } else {
+          filter.privacy = "public";
+        }
+      } else {
+        // Not logged in - only public videos
+        filter.privacy = "public";
+      }
+    }
+
+    const posts = await Video.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit);
 
-    const total = await Video.countDocuments({
-      user_id: userId,
-      is_deleted: false,
-    });
+    const total = await Video.countDocuments(filter);
     const pages = Math.ceil(total / limit);
 
     return {
@@ -132,6 +396,19 @@ const PostService = {
 
     if (post.user_id !== userId) {
       throw new Error("You do not have permission to update this post");
+    }
+
+    // Check if user is trying to edit title or description
+    const isEditingContent =
+      updateData.title !== undefined || updateData.description !== undefined;
+
+    if (isEditingContent) {
+      // Check edit limit (max 3 times for title/description)
+      if (post.edit_count >= 3) {
+        throw new Error(
+          "You have reached the maximum number of edits (3) for title and description"
+        );
+      }
     }
 
     // Validate update fields
@@ -160,7 +437,7 @@ const PostService = {
       "title",
       "description",
       "thumbnail_url",
-      "is_public",
+      "privacy",
       "hashtags",
       "music",
     ];
@@ -170,6 +447,11 @@ const PostService = {
       if (updateData.hasOwnProperty(field)) {
         sanitizedUpdate[field] = updateData[field];
       }
+    }
+
+    // Increment edit count if title or description was changed
+    if (isEditingContent) {
+      sanitizedUpdate.edit_count = post.edit_count + 1;
     }
 
     const updatedPost = await Video.findByIdAndUpdate(postId, sanitizedUpdate, {
@@ -269,6 +551,68 @@ const PostService = {
       .limit(limit);
 
     return posts;
+  },
+
+  // Get scheduled posts for a user
+  async getScheduledPosts(userId, { page = 1, limit = 10 }) {
+    const skip = (page - 1) * limit;
+
+    const filter = {
+      user_id: userId,
+      is_deleted: false,
+      is_published: false, // Only unpublished scheduled posts
+      scheduled_at: { $ne: null }, // Has a scheduled date
+    };
+
+    const posts = await Video.find(filter)
+      .sort({ scheduled_at: 1 }) // Sort by scheduled date (earliest first)
+      .skip(skip)
+      .limit(limit);
+
+    const total = await Video.countDocuments(filter);
+    const pages = Math.ceil(total / limit);
+
+    return {
+      posts,
+      page,
+      limit,
+      total,
+      pages,
+    };
+  },
+
+  // Publish scheduled posts that are due
+  async publishScheduledPosts() {
+    const now = new Date();
+
+    // Find all unpublished posts where scheduled_at <= now
+    const duePosts = await Video.find({
+      is_published: false,
+      scheduled_at: { $lte: now, $ne: null },
+      is_deleted: false,
+    });
+
+    console.log(`📅 Found ${duePosts.length} scheduled posts to publish`);
+
+    // Update all due posts to published
+    const result = await Video.updateMany(
+      {
+        is_published: false,
+        scheduled_at: { $lte: now, $ne: null },
+        is_deleted: false,
+      },
+      {
+        $set: { is_published: true },
+      }
+    );
+
+    console.log(`✅ Published ${result.modifiedCount} scheduled posts`);
+
+    return {
+      found: duePosts.length,
+      published: result.modifiedCount,
+      posts: duePosts,
+    };
   },
 };
 

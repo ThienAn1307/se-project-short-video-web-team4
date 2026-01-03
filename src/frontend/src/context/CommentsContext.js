@@ -81,13 +81,44 @@ export function CommentsProvider({ children }) {
     });
   };
 
+  // Cập nhật avatar của user trong tất cả comments và replies
+  const updateUserAvatar = (username, newAvatarUrl) => {
+    setVideoComments(prev => {
+      const updated = {};
+      
+      // Duyệt qua tất cả video IDs
+      for (const videoId in prev) {
+        updated[videoId] = prev[videoId].map(comment => {
+          // Cập nhật avatar của comment nếu username khớp
+          const updatedComment = comment.username === username 
+            ? { ...comment, avatarUrl: newAvatarUrl }
+            : comment;
+          
+          // Cập nhật avatar trong replies
+          if (updatedComment.replies && updatedComment.replies.length > 0) {
+            updatedComment.replies = updatedComment.replies.map(reply =>
+              reply.username === username
+                ? { ...reply, avatarUrl: newAvatarUrl }
+                : reply
+            );
+          }
+          
+          return updatedComment;
+        });
+      }
+      
+      return updated;
+    });
+  };
+
   return (
     <CommentsContext.Provider
       value={{
         getComments,
         addComment,
         addReply,
-        toggleCommentLike
+        toggleCommentLike,
+        updateUserAvatar
       }}
     >
       {children}

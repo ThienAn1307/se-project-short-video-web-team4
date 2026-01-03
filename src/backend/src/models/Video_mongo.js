@@ -28,6 +28,17 @@ const videoSchema = new mongoose.Schema(
     thumbnail_url: {
       type: String,
     },
+    images: [
+      {
+        url: {
+          type: String,
+          required: true,
+        },
+        public_id: String,
+        width: Number,
+        height: Number,
+      },
+    ],
     duration: {
       type: Number, // seconds
       required: true,
@@ -49,9 +60,15 @@ const videoSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    is_public: {
-      type: Boolean,
-      default: true,
+    privacy: {
+      type: String,
+      enum: ["public", "followers", "private"],
+      default: "public",
+    },
+    edit_count: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     is_deleted: {
       type: Boolean,
@@ -67,6 +84,17 @@ const videoSchema = new mongoose.Schema(
       title: String,
       artist: String,
       url: String,
+    },
+    // Scheduled post fields
+    scheduled_at: {
+      type: Date,
+      default: null,
+      index: true, // For querying scheduled posts
+    },
+    is_published: {
+      type: Boolean,
+      default: true, // true = published immediately, false = scheduled
+      index: true,
     },
   },
   {

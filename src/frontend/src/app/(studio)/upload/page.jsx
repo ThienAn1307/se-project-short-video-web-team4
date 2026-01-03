@@ -21,7 +21,8 @@ import {
 const guideItems = [
   {
     title: "Dung lượng và thời gian",
-    description: "Dung lượng tối đa: 2.5GB, Thời gian video: 5 phút. Ảnh: 5MB/ảnh, tối đa 5 ảnh.",
+    description:
+      "Dung lượng tối đa: 2.5GB, Thời gian video: 5 phút. Ảnh: 5MB/ảnh, tối đa 5 ảnh.",
     icon: HardDrive,
   },
   {
@@ -60,22 +61,22 @@ export default function Page() {
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoResolution, setVideoResolution] = useState("");
   const [isDragging, setIsDragging] = useState(false);
-  
+
   // Video trimmer states
   const [showTrimmer, setShowTrimmer] = useState(false);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
-  
+
   // Schedule states
   const [scheduleDate, setScheduleDate] = useState("");
   const [scheduleTime, setScheduleTime] = useState("");
-  
+
   // Upload states
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [validationWarnings, setValidationWarnings] = useState([]);
-  
+
   // Form states
   const [formData, setFormData] = useState({
     title: "",
@@ -84,7 +85,7 @@ export default function Page() {
     schedule: "now",
     category_id: 1,
   });
-  
+
   const [uploadedUrls, setUploadedUrls] = useState([]);
 
   const handlePickFile = () => {
@@ -95,17 +96,21 @@ export default function Page() {
     const errors = [];
     const warnings = [];
     const filesArray = Array.from(files);
-    
+
     if (filesArray.length === 0) {
       return { valid: false, errors: ["Vui lòng chọn file"], warnings: [] };
     }
 
     // Kiểm tra loại file
-    const isVideo = filesArray[0].type.startsWith('video/');
-    const isImage = filesArray[0].type.startsWith('image/');
-    
+    const isVideo = filesArray[0].type.startsWith("video/");
+    const isImage = filesArray[0].type.startsWith("image/");
+
     if (!isVideo && !isImage) {
-      return { valid: false, errors: ["Chỉ hỗ trợ file video hoặc ảnh"], warnings: [] };
+      return {
+        valid: false,
+        errors: ["Chỉ hỗ trợ file video hoặc ảnh"],
+        warnings: [],
+      };
     }
 
     // Nếu là video
@@ -114,37 +119,46 @@ export default function Page() {
         errors.push("Chỉ được tải lên 1 video");
       }
       if (filesArray[0].size > MAX_VIDEO_SIZE) {
-        errors.push(`Video vượt quá dung lượng cho phép (${(MAX_VIDEO_SIZE / (1024 * 1024 * 1024)).toFixed(1)}GB)`);
+        errors.push(
+          `Video vượt quá dung lượng cho phép (${(
+            MAX_VIDEO_SIZE /
+            (1024 * 1024 * 1024)
+          ).toFixed(1)}GB)`
+        );
       }
       // Note: Duration will be checked after video loads
     }
-    
+
     // Nếu là ảnh
     if (isImage) {
       // Kiểm tra tất cả files phải là ảnh
-      const allImages = filesArray.every(f => f.type.startsWith('image/'));
+      const allImages = filesArray.every((f) => f.type.startsWith("image/"));
       if (!allImages) {
         errors.push("Không thể kết hợp video và ảnh");
       }
-      
+
       // Warning nếu quá nhiều ảnh, nhưng vẫn cho vào
       if (filesArray.length > MAX_IMAGES) {
-        warnings.push(`Bạn đã chọn ${filesArray.length} ảnh. Vui lòng xóa bớt để chỉ còn tối đa ${MAX_IMAGES} ảnh.`);
+        warnings.push(
+          `Bạn đã chọn ${filesArray.length} ảnh. Vui lòng xóa bớt để chỉ còn tối đa ${MAX_IMAGES} ảnh.`
+        );
       }
-      
+
       // Kiểm tra size từng ảnh
       filesArray.forEach((file, idx) => {
         if (file.size > MAX_IMAGE_SIZE) {
-          errors.push(`Ảnh ${idx + 1} vượt quá ${MAX_IMAGE_SIZE / (1024 * 1024)}MB`);
+          errors.push(
+            `Ảnh ${idx + 1} vượt quá ${MAX_IMAGE_SIZE / (1024 * 1024)}MB`
+          );
         }
       });
     }
-    
-    return { 
-      valid: errors.length === 0, 
-      errors, 
+
+    return {
+      valid: errors.length === 0,
+      errors,
       warnings,
-      type: isVideo ? 'video' : 'image' 
+      type: isVideo ? "video" : "image",
     };
   };
 
@@ -152,7 +166,7 @@ export default function Page() {
     if (!files || files.length === 0) return;
 
     const validation = validateFiles(files);
-    
+
     // Nếu có lỗi nghiêm trọng, không cho vào
     if (!validation.valid) {
       setUploadError(validation.errors.join(". "));
@@ -161,19 +175,19 @@ export default function Page() {
 
     setUploadError(null);
     setValidationWarnings(validation.warnings);
-    
+
     const filesArray = Array.from(files);
     setSelectedFiles(filesArray);
     setFileType(validation.type);
-    
+
     // Tạo preview URLs
-    const previewUrls = filesArray.map(file => URL.createObjectURL(file));
+    const previewUrls = filesArray.map((file) => URL.createObjectURL(file));
     setPreviews(previewUrls);
 
     // Tự động điền title từ tên file đầu tiên
     if (!formData.title) {
       const fileName = filesArray[0].name.replace(/\.[^/.]+$/, "");
-      setFormData(prev => ({ ...prev, title: fileName }));
+      setFormData((prev) => ({ ...prev, title: fileName }));
     }
   };
 
@@ -182,13 +196,16 @@ export default function Page() {
     setVideoDuration(video.duration);
     setVideoResolution(`${video.videoWidth}x${video.videoHeight}`);
     setTrimEnd(video.duration); // Set default trim end to full duration
-    
+
     // Check duration and add warning if too long
     if (video.duration > MAX_DURATION) {
       const minutes = Math.floor(video.duration / 60);
       const seconds = Math.floor(video.duration % 60);
       setValidationWarnings([
-        `Video dài ${minutes}:${seconds.toString().padStart(2, '0')} (vượt quá ${MAX_DURATION / 60} phút). Vui lòng cắt video ngắn lại.`
+        `Video dài ${minutes}:${seconds
+          .toString()
+          .padStart(2, "0")} (vượt quá ${MAX_DURATION / 60
+        } phút). Vui lòng cắt video ngắn lại.`,
       ]);
     } else {
       setValidationWarnings([]);
@@ -199,32 +216,94 @@ export default function Page() {
     setShowTrimmer(true);
   };
 
-  const handleApplyTrim = () => {
+  const handleApplyTrim = async () => {
     const trimmedDuration = trimEnd - trimStart;
-    
+
     if (trimmedDuration > MAX_DURATION) {
-      alert(`Phần cắt vẫn dài hơn ${MAX_DURATION / 60} phút. Vui lòng chọn khoảng thời gian ngắn hơn.`);
+      alert(
+        `Phần cắt vẫn dài hơn ${MAX_DURATION / 60
+        } phút. Vui lòng chọn khoảng thời gian ngắn hơn.`
+      );
       return;
     }
-    
+
     if (trimmedDuration < 1) {
       alert("Phần cắt quá ngắn. Vui lòng chọn ít nhất 1 giây.");
       return;
     }
-    
-    // Update duration và clear warnings
-    setVideoDuration(trimmedDuration);
-    setValidationWarnings([]);
-    setShowTrimmer(false);
-    
-    // TODO: Thực tế sẽ cần call API để cắt video ở backend
-    // Hiện tại chỉ update UI
+
+    try {
+      setIsUploading(true);
+      setUploadError(null);
+      setUploadProgress(0);
+
+      console.log("=== Starting video trim ===");
+
+      // If video not uploaded yet, upload first
+      let videoUrl;
+      if (uploadedUrls.length === 0) {
+        console.log("Uploading video first...");
+        setUploadProgress(10);
+
+        const uploadResult = await uploadService.uploadVideo(
+          selectedFiles[0],
+          (progress) => {
+            // Reserve first 50% for upload
+            setUploadProgress(Math.round(progress * 0.5));
+          }
+        );
+
+        videoUrl = uploadResult.data.video.url;
+        console.log("Video uploaded:", videoUrl);
+      } else {
+        videoUrl = uploadedUrls[0].url;
+      }
+
+      console.log("Trimming video...");
+      console.log("Video URL:", videoUrl);
+      console.log("Trim range:", trimStart, "-", trimEnd);
+
+      setUploadProgress(50);
+
+      // Call trim API
+      const trimResult = await uploadService.trimVideo(
+        videoUrl,
+        trimStart,
+        trimEnd
+      );
+
+      console.log("Trim result:", trimResult);
+      setUploadProgress(100);
+
+      // Update uploaded URLs with trimmed video
+      setUploadedUrls([
+        {
+          type: "video",
+          url: trimResult.data.video.url,
+          thumbnail: trimResult.data.thumbnail.url,
+        },
+      ]);
+
+      // Update duration và clear warnings
+      setVideoDuration(trimmedDuration);
+      setValidationWarnings([]);
+      setShowTrimmer(false);
+
+      alert("✅ Cắt video thành công!");
+    } catch (error) {
+      console.error("Trim error:", error);
+      setUploadError(error.message || "Lỗi khi cắt video");
+      alert("❌ Lỗi khi cắt video: " + (error.message || "Unknown error"));
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
   };
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
   // Drag & Drop handlers
@@ -277,22 +356,22 @@ export default function Page() {
   const handleRemoveImage = (index) => {
     const newFiles = selectedFiles.filter((_, idx) => idx !== index);
     const newPreviews = previews.filter((_, idx) => idx !== index);
-    
+
     // Revoke URL của ảnh bị xóa
     URL.revokeObjectURL(previews[index]);
-    
+
     setSelectedFiles(newFiles);
     setPreviews(newPreviews);
-    
+
     // Update warnings
     if (newFiles.length <= MAX_IMAGES) {
       setValidationWarnings([]);
     } else {
       setValidationWarnings([
-        `Bạn đã chọn ${newFiles.length} ảnh. Vui lòng xóa bớt để chỉ còn tối đa ${MAX_IMAGES} ảnh.`
+        `Bạn đã chọn ${newFiles.length} ảnh. Vui lòng xóa bớt để chỉ còn tối đa ${MAX_IMAGES} ảnh.`,
       ]);
     }
-    
+
     // Nếu xóa hết, reset
     if (newFiles.length === 0) {
       handleCancel();
@@ -301,8 +380,8 @@ export default function Page() {
 
   const handleCancel = () => {
     // Clean up previews
-    previews.forEach(url => URL.revokeObjectURL(url));
-    
+    previews.forEach((url) => URL.revokeObjectURL(url));
+
     setSelectedFiles([]);
     setPreviews([]);
     setFileType(null);
@@ -328,15 +407,15 @@ export default function Page() {
 
     try {
       const uploadedFiles = [];
-      
-      if (fileType === 'video') {
+
+      if (fileType === "video") {
         // Upload video
         const videoResult = await uploadService.uploadVideo(
           selectedFiles[0],
           (progress) => setUploadProgress(progress)
         );
         uploadedFiles.push({
-          type: 'video',
+          type: "video",
           url: videoResult.data.video.url,
           thumbnail: videoResult.data.thumbnail?.url || null,
         });
@@ -347,12 +426,13 @@ export default function Page() {
           const result = await uploadService.uploadThumbnail(
             file,
             (progress) => {
-              const totalProgress = ((i + progress / 100) / selectedFiles.length) * 100;
+              const totalProgress =
+                ((i + progress / 100) / selectedFiles.length) * 100;
               setUploadProgress(Math.round(totalProgress));
             }
           );
           uploadedFiles.push({
-            type: 'image',
+            type: "image",
             url: result.data.url,
           });
         }
@@ -375,19 +455,19 @@ export default function Page() {
       setUploadError("Vui lòng nhập tiêu đề");
       return;
     }
-    
+
     // Kiểm tra validation trước khi submit
     if (validationWarnings.length > 0) {
       setUploadError("Vui lòng xử lý các cảnh báo trước khi đăng");
       return;
     }
-    
+
     // Kiểm tra schedule nếu chọn lên lịch
     if (formData.schedule === "schedule" && (!scheduleDate || !scheduleTime)) {
       setUploadError("Vui lòng chọn ngày và giờ đăng bài");
       return;
     }
-    
+
     // Kiểm tra đã đăng nhập chưa
     if (!user) {
       setUploadError("Vui lòng đăng nhập để đăng bài");
@@ -397,12 +477,12 @@ export default function Page() {
     try {
       setIsUploading(true);
       setUploadError(null);
-      
+
       console.log("=== Starting upload process ===");
       console.log("User:", user);
       console.log("Files:", selectedFiles);
       console.log("File type:", fileType);
-      
+
       // Check token validity
       const token = localStorage.getItem("accessToken");
       if (!token) {
@@ -411,10 +491,10 @@ export default function Page() {
         router.push("/login");
         return;
       }
-      
+
       // Nếu chưa upload, upload trước
       let urls = uploadedUrls;
-      
+
       if (urls.length === 0) {
         console.log("Uploading files...");
         urls = await handleUploadFiles();
@@ -426,18 +506,28 @@ export default function Page() {
       }
 
       // Parse hashtags từ description
-      const hashtags = (formData.description.match(/#\w+/g) || []).map(tag => tag.toLowerCase());
+      const hashtags = (formData.description.match(/#\w+/g) || []).map((tag) =>
+        tag.toLowerCase()
+      );
 
       // Tạo post data theo format backend yêu cầu
       const postData = {
         category_id: parseInt(formData.category_id), // Convert to number
         title: formData.title.trim(),
         description: formData.description.trim() || "",
-        is_public: formData.privacy === "public",
+        privacy: formData.privacy,
         hashtags: hashtags.length > 0 ? hashtags : undefined,
       };
 
-      if (fileType === 'video') {
+      // Add scheduled_at if user selected schedule
+      if (formData.schedule === "schedule" && scheduleDate && scheduleTime) {
+        // Combine date and time into ISO string
+        const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
+        postData.scheduled_at = scheduledDateTime.toISOString();
+        console.log("📅 Scheduling post for:", scheduledDateTime);
+      }
+
+      if (fileType === "video") {
         postData.video_url = urls[0].url;
         postData.thumbnail_url = urls[0].thumbnail || null;
         postData.duration = Math.round(videoDuration); // Already a number
@@ -447,28 +537,45 @@ export default function Page() {
         postData.video_url = urls[0].url;
         postData.thumbnail_url = urls[0].url;
         postData.duration = 1; // Set minimum duration for images
+
+        // Nếu có nhiều hơn 1 ảnh, lưu tất cả vào images array
+        if (urls.length > 1) {
+          postData.images = urls.map(img => ({
+            url: img.url,
+            public_id: img.public_id || '',
+            width: img.width || 0,
+            height: img.height || 0,
+          }));
+        }
       }
 
       console.log("Creating post with data:", postData);
-      
+
       const response = await postService.createPost(postData);
-      
+
       console.log("Post created successfully:", response);
-      
+
       // Show success message
-      alert("✅ Đăng bài thành công!");
-      
+      if (formData.schedule === "schedule") {
+        const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
+        const formattedDate = scheduledDateTime.toLocaleString("vi-VN");
+        alert(`✅ Đã lên lịch đăng bài vào ${formattedDate}!`);
+      } else {
+        alert("✅ Đăng bài thành công!");
+      }
+
       // Redirect về profile của user để xem bài đăng mới
       // Thêm timestamp để force refresh
       const timestamp = Date.now();
       router.push(`/profile/${user.id}?refresh=${timestamp}`);
-      
+
       // Alternative: có thể redirect tới bài đăng chi tiết
       // const postId = response.data?._id || response.data?.id;
       // if (postId) router.push(`/post/${postId}`);
     } catch (error) {
       console.error("Submit error:", error);
-      const errorMessage = error.response?.data?.message || error.message || "Lỗi đăng bài";
+      const errorMessage =
+        error.response?.data?.message || error.message || "Lỗi đăng bài";
       setUploadError(errorMessage);
     } finally {
       setIsUploading(false);
@@ -480,7 +587,7 @@ export default function Page() {
     window.addEventListener("open-upload-picker", openFromSidebar);
     return () => {
       window.removeEventListener("open-upload-picker", openFromSidebar);
-      previews.forEach(url => URL.revokeObjectURL(url));
+      previews.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [previews]);
 
@@ -489,10 +596,17 @@ export default function Page() {
     return (
       <div className="w-full bg-[#F8F8F8] min-h-screen font-sans">
         <header className="sticky top-0 bg-white z-20 px-8 py-3 flex justify-end items-center border-b border-gray-200">
-          <a href={user?.id ? `/profile/${user.id}` : "/login"} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
+          <a
+            href={user?.id ? `/profile/${user.id}` : "/login"}
+            className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all"
+          >
             <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center border border-gray-300 overflow-hidden">
               <img
-                src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`}
+                src={
+                  user?.avatar_url ||
+                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || "user"
+                  }`
+                }
                 alt={user?.display_name || "Hồ sơ"}
                 className="w-full h-full object-cover"
               />
@@ -508,9 +622,8 @@ export default function Page() {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-2xl bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.3)] transition-colors ${
-                isDragging ? 'border-[#FE2C55] bg-pink-50' : 'border-[#a4c7ff]'
-              }`}
+              className={`border-2 border-dashed rounded-2xl bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.3)] transition-colors ${isDragging ? "border-[#FE2C55] bg-pink-50" : "border-[#a4c7ff]"
+                }`}
             >
               <div className="flex flex-col items-center justify-center text-center py-16 px-6 gap-5 min-h-[360px]">
                 <div className="w-16 h-16 rounded-2xl border border-gray-200 flex items-center justify-center text-gray-700">
@@ -518,10 +631,16 @@ export default function Page() {
                 </div>
                 <div className="flex flex-col gap-2">
                   <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
-                    {isDragging ? 'Thả file tại đây' : 'Chọn video hoặc ảnh để tải lên'}
+                    {isDragging
+                      ? "Thả file tại đây"
+                      : "Chọn video hoặc ảnh để tải lên"}
                   </h1>
-                  <p className="text-sm text-gray-500">Hoặc kéo thả file vào đây</p>
-                  <p className="text-xs text-gray-400 mt-2">Video: 1 file | Ảnh: tối đa 5 ảnh</p>
+                  <p className="text-sm text-gray-500">
+                    Hoặc kéo thả file vào đây
+                  </p>
+                  <p className="text-xs text-gray-400 mt-2">
+                    Video: 1 file | Ảnh: tối đa 5 ảnh
+                  </p>
                 </div>
                 <button
                   onClick={handlePickFile}
@@ -549,7 +668,9 @@ export default function Page() {
                       <Icon size={30} />
                     </div>
                     <div className="space-y-1">
-                      <p className="font-semibold text-gray-900">{item.title}</p>
+                      <p className="font-semibold text-gray-900">
+                        {item.title}
+                      </p>
                       <p className="text-sm text-gray-500 leading-relaxed">
                         {item.description}
                       </p>
@@ -568,10 +689,17 @@ export default function Page() {
   return (
     <div className="w-full bg-white min-h-screen font-sans">
       <header className="sticky top-0 bg-white z-20 px-8 py-3 flex justify-end items-center border-b border-gray-200">
-        <a href={user?.id ? `/profile/${user.id}` : "/login"} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
+        <a
+          href={user?.id ? `/profile/${user.id}` : "/login"}
+          className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all"
+        >
           <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center border border-gray-300 overflow-hidden">
             <img
-              src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`}
+              src={
+                user?.avatar_url ||
+                `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || "user"
+                }`
+              }
               alt={user?.display_name || "Hồ sơ"}
               className="w-full h-full object-cover"
             />
@@ -588,15 +716,19 @@ export default function Page() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <p className="font-semibold text-gray-900 truncate" title={selectedFiles[0].name}>
+                <p
+                  className="font-semibold text-gray-900 truncate"
+                  title={selectedFiles[0].name}
+                >
                   {selectedFiles[0].name}
                 </p>
                 <span className="text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded flex-shrink-0">
-                  {videoResolution || (fileType === 'image' ? 'Image' : '720P')}
+                  {videoResolution || (fileType === "image" ? "Image" : "720P")}
                 </span>
               </div>
               <p className="text-sm text-green-600">
-                Đã tải lên ({(selectedFiles[0].size / (1024 * 1024)).toFixed(2)}MB)
+                Đã tải lên ({(selectedFiles[0].size / (1024 * 1024)).toFixed(2)}
+                MB)
               </p>
             </div>
           </div>
@@ -614,8 +746,12 @@ export default function Page() {
         {isUploading && uploadProgress < 100 && (
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-700">Đang tải lên...</span>
-              <span className="text-sm font-medium text-blue-600">{uploadProgress}%</span>
+              <span className="text-sm font-medium text-gray-700">
+                Đang tải lên...
+              </span>
+              <span className="text-sm font-medium text-blue-600">
+                {uploadProgress}%
+              </span>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2">
               <div
@@ -643,8 +779,10 @@ export default function Page() {
           <div className="lg:col-span-2 space-y-6">
             {/* Chi tiết */}
             <div className="border border-gray-300 rounded-lg p-6">
-              <h2 className="text-base font-bold text-gray-900 mb-4">Chi tiết</h2>
-              
+              <h2 className="text-base font-bold text-gray-900 mb-4">
+                Chi tiết
+              </h2>
+
               <div className="space-y-5">
                 {/* Tiêu đề */}
                 <div>
@@ -654,12 +792,19 @@ export default function Page() {
                   <input
                     type="text"
                     value={formData.title}
-                    onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        title: e.target.value,
+                      }))
+                    }
                     placeholder="Giảng sinh với deadline"
                     maxLength={150}
                     className="w-full px-3 py-2.5 bg-gray-100 border-0 rounded focus:outline-none focus:ring-2 focus:ring-gray-300 text-sm"
                   />
-                  <p className="text-xs text-gray-500 mt-1.5 text-right">{formData.title.length}/150</p>
+                  <p className="text-xs text-gray-500 mt-1.5 text-right">
+                    {formData.title.length}/150
+                  </p>
                 </div>
 
                 {/* Mô tả */}
@@ -669,7 +814,12 @@ export default function Page() {
                   </label>
                   <textarea
                     value={formData.description}
-                    onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        description: e.target.value,
+                      }))
+                    }
                     placeholder="Nhập mô tả (không bắt buộc)"
                     maxLength={4000}
                     rows={4}
@@ -677,10 +827,22 @@ export default function Page() {
                   />
                   <div className="flex items-center justify-between mt-1.5">
                     <div className="flex gap-3 text-gray-600">
-                      <button type="button" className="text-xs hover:text-gray-900"># Hashtag</button>
-                      <button type="button" className="text-xs hover:text-gray-900">@ Nhắc đến</button>
+                      <button
+                        type="button"
+                        className="text-xs hover:text-gray-900"
+                      >
+                        # Hashtag
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs hover:text-gray-900"
+                      >
+                        @ Nhắc đến
+                      </button>
                     </div>
-                    <p className="text-xs text-gray-500">{formData.description.length}/4000</p>
+                    <p className="text-xs text-gray-500">
+                      {formData.description.length}/4000
+                    </p>
                   </div>
                 </div>
               </div>
@@ -688,8 +850,10 @@ export default function Page() {
 
             {/* Cài đặt */}
             <div className="border border-gray-300 rounded-lg p-6">
-              <h2 className="text-base font-bold text-gray-900 mb-4">Cài đặt</h2>
-              
+              <h2 className="text-base font-bold text-gray-900 mb-4">
+                Cài đặt
+              </h2>
+
               <div className="space-y-5">
                 {/* Thời điểm đăng */}
                 <div>
@@ -704,7 +868,12 @@ export default function Page() {
                           name="schedule"
                           value="now"
                           checked={formData.schedule === "now"}
-                          onChange={(e) => setFormData(prev => ({ ...prev, schedule: e.target.value }))}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              schedule: e.target.value,
+                            }))
+                          }
                           className="w-4 h-4 text-[#FE2C55] focus:ring-0 focus:ring-offset-0"
                         />
                         <span className="text-sm text-gray-700">Bây giờ</span>
@@ -715,28 +884,37 @@ export default function Page() {
                           name="schedule"
                           value="schedule"
                           checked={formData.schedule === "schedule"}
-                          onChange={(e) => setFormData(prev => ({ ...prev, schedule: e.target.value }))}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              schedule: e.target.value,
+                            }))
+                          }
                           className="w-4 h-4 text-[#FE2C55] focus:ring-0 focus:ring-offset-0"
                         />
                         <span className="text-sm text-gray-700">Lên lịch</span>
                       </label>
                     </div>
-                    
+
                     {/* Date/Time picker khi chọn lên lịch */}
                     {formData.schedule === "schedule" && (
                       <div className="grid grid-cols-2 gap-3 pl-6">
                         <div>
-                          <label className="block text-xs text-gray-600 mb-1">Ngày</label>
+                          <label className="block text-xs text-gray-600 mb-1">
+                            Ngày
+                          </label>
                           <input
                             type="date"
                             value={scheduleDate}
                             onChange={(e) => setScheduleDate(e.target.value)}
-                            min={new Date().toISOString().split('T')[0]}
+                            min={new Date().toISOString().split("T")[0]}
                             className="w-full px-3 py-2 bg-gray-100 border-0 rounded focus:outline-none focus:ring-2 focus:ring-gray-300 text-sm"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs text-gray-600 mb-1">Giờ</label>
+                          <label className="block text-xs text-gray-600 mb-1">
+                            Giờ
+                          </label>
                           <input
                             type="time"
                             value={scheduleTime}
@@ -756,9 +934,19 @@ export default function Page() {
                   </label>
                   <select
                     value={formData.privacy}
-                    onChange={(e) => setFormData(prev => ({ ...prev, privacy: e.target.value }))}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        privacy: e.target.value,
+                      }))
+                    }
                     className="w-full px-3 py-2.5 bg-gray-100 border-0 rounded focus:outline-none focus:ring-2 focus:ring-gray-300 text-sm appearance-none cursor-pointer"
-                    style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em' }}
+                    style={{
+                      backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`,
+                      backgroundPosition: "right 0.5rem center",
+                      backgroundRepeat: "no-repeat",
+                      backgroundSize: "1.5em 1.5em",
+                    }}
                   >
                     <option value="public">Công khai</option>
                     <option value="followers">Followers</option>
@@ -773,12 +961,14 @@ export default function Page() {
           <div className="lg:col-span-1">
             <div className="border border-gray-300 rounded-lg p-6 sticky top-24">
               <h2 className="text-base font-bold text-gray-900 mb-4">
-                {fileType === 'video' ? 'Video' : `Ảnh bìa (${selectedFiles.length})`}
+                {fileType === "video"
+                  ? "Video"
+                  : `Ảnh bìa (${selectedFiles.length})`}
               </h2>
-              
+
               {/* Preview */}
               <div className="space-y-3">
-                {fileType === 'video' ? (
+                {fileType === "video" ? (
                   <div className="space-y-3">
                     <div className="aspect-[9/16] bg-black rounded-lg overflow-hidden">
                       <video
@@ -792,7 +982,11 @@ export default function Page() {
                     {videoDuration > MAX_DURATION && (
                       <div className="bg-yellow-50 border border-yellow-300 rounded-lg p-3">
                         <p className="text-xs font-semibold text-yellow-800 mb-1">
-                          Video quá dài ({Math.floor(videoDuration / 60)}:{Math.floor(videoDuration % 60).toString().padStart(2, '0')})
+                          Video quá dài ({Math.floor(videoDuration / 60)}:
+                          {Math.floor(videoDuration % 60)
+                            .toString()
+                            .padStart(2, "0")}
+                          )
                         </p>
                         <p className="text-xs text-yellow-700 mb-2">
                           Vui lòng cắt video xuống dưới {MAX_DURATION / 60} phút
@@ -811,7 +1005,10 @@ export default function Page() {
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-2">
                       {previews.map((preview, idx) => (
-                        <div key={idx} className="aspect-square bg-gray-100 rounded-lg overflow-hidden relative group">
+                        <div
+                          key={idx}
+                          className="aspect-square bg-gray-100 rounded-lg overflow-hidden relative group"
+                        >
                           <img
                             src={preview}
                             alt={`Preview ${idx + 1}`}
@@ -848,7 +1045,7 @@ export default function Page() {
               </div>
 
               <p className="text-sm text-gray-600 mt-4 mb-3">
-                {fileType === 'video' ? 'Video' : 'Ảnh'}
+                {fileType === "video" ? "Video" : "Ảnh"}
               </p>
             </div>
           </div>
@@ -866,9 +1063,18 @@ export default function Page() {
             </button>
             <button
               onClick={handleSubmit}
-              disabled={isUploading || !formData.title.trim() || !!uploadError || validationWarnings.length > 0}
+              disabled={
+                isUploading ||
+                !formData.title.trim() ||
+                !!uploadError ||
+                validationWarnings.length > 0
+              }
               className="px-10 py-2.5 bg-[#FE2C55] text-white text-sm font-semibold rounded hover:bg-[#FE2C55]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-              title={validationWarnings.length > 0 ? "Vui lòng xử lý cảnh báo trước khi đăng" : ""}
+              title={
+                validationWarnings.length > 0
+                  ? "Vui lòng xử lý cảnh báo trước khi đăng"
+                  : ""
+              }
             >
               {isUploading ? (
                 <>
@@ -876,12 +1082,12 @@ export default function Page() {
                   Đang xử lý...
                 </>
               ) : (
-                'Đăng'
+                "Đăng"
               )}
             </button>
           </div>
         </div>
-        
+
         {/* Spacer for fixed buttons */}
         <div className="h-20"></div>
       </main>
@@ -916,7 +1122,9 @@ export default function Page() {
               {/* Timeline */}
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-medium text-gray-700">Chọn phần cắt</span>
+                  <span className="text-sm font-medium text-gray-700">
+                    Chọn phần cắt
+                  </span>
                   <span className="text-sm text-gray-600">
                     Thời lượng: {formatTime(trimEnd - trimStart)}
                   </span>
@@ -971,10 +1179,11 @@ export default function Page() {
                     className="absolute top-0 bottom-0 bg-[#FE2C55]/30 border-x-2 border-[#FE2C55]"
                     style={{
                       left: `${(trimStart / videoDuration) * 100}%`,
-                      right: `${((videoDuration - trimEnd) / videoDuration) * 100}%`,
+                      right: `${((videoDuration - trimEnd) / videoDuration) * 100
+                        }%`,
                     }}
                   />
-                  
+
                   {/* Time markers */}
                   <div className="absolute inset-0 flex items-center justify-between px-2 text-xs text-gray-600">
                     <span>0:00</span>
@@ -986,7 +1195,8 @@ export default function Page() {
                 {trimEnd - trimStart > MAX_DURATION && (
                   <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
                     <p className="text-xs text-red-700">
-                      ⚠️ Phần cắt vẫn dài hơn {MAX_DURATION / 60} phút. Vui lòng chọn khoảng thời gian ngắn hơn.
+                      ⚠️ Phần cắt vẫn dài hơn {MAX_DURATION / 60} phút. Vui lòng
+                      chọn khoảng thời gian ngắn hơn.
                     </p>
                   </div>
                 )}
@@ -996,23 +1206,39 @@ export default function Page() {
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setShowTrimmer(false)}
-                  className="px-6 py-2.5 bg-gray-200 text-gray-700 text-sm font-semibold rounded hover:bg-gray-300 transition-colors"
+                  disabled={isUploading}
+                  className="px-6 py-2.5 bg-gray-200 text-gray-700 text-sm font-semibold rounded hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Hủy
                 </button>
                 <button
                   onClick={handleApplyTrim}
-                  disabled={trimEnd - trimStart > MAX_DURATION || trimEnd - trimStart < 1}
-                  className="px-6 py-2.5 bg-[#FE2C55] text-white text-sm font-semibold rounded hover:bg-[#FE2C55]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={
+                    isUploading ||
+                    trimEnd - trimStart > MAX_DURATION ||
+                    trimEnd - trimStart < 1
+                  }
+                  className="px-6 py-2.5 bg-[#FE2C55] text-white text-sm font-semibold rounded hover:bg-[#FE2C55]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
-                  Áp dụng
+                  {isUploading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Đang cắt video...
+                    </>
+                  ) : (
+                    <>
+                      <Scissors size={16} />
+                      Áp dụng
+                    </>
+                  )}
                 </button>
               </div>
 
               {/* Note */}
               <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-xs text-blue-700">
-                  💡 <strong>Lưu ý:</strong> Đây là tính năng xem trước. Video thực tế sẽ được cắt khi bạn đăng bài.
+                  💡 <strong>Lưu ý:</strong> Đây là tính năng xem trước. Video
+                  thực tế sẽ được cắt khi bạn đăng bài.
                 </p>
               </div>
             </div>

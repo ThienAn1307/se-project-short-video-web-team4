@@ -5,12 +5,11 @@ import axios from "axios";
 // Base URL cho upload API - dùng chung với API chính
 const uploadBaseURL = "http://localhost:5000/api";
 
-// Tạo axios instance riêng cho upload với multipart/form-data
+// Tạo axios instance riêng cho upload
+// NOTE: Không set Content-Type ở đây vì khi upload file với FormData,
+// browser sẽ tự động set Content-Type kèm boundary cho multipart/form-data
 const uploadClient = axios.create({
   baseURL: uploadBaseURL,
-  headers: {
-    "Content-Type": "multipart/form-data",
-  },
 });
 
 // Thêm interceptor để tự động gắn token
@@ -20,28 +19,35 @@ uploadClient.interceptors.request.use(
       const accessToken = localStorage.getItem("accessToken");
       console.log("=== UPLOAD TOKEN DEBUG ===");
       console.log("Token found:", accessToken ? "Yes" : "No");
-      
+
       if (accessToken) {
         // Check token format
-        const parts = accessToken.split('.');
-        console.log("Token parts count:", parts.length, "(JWT should have 3 parts)");
-        
+        const parts = accessToken.split(".");
+        console.log(
+          "Token parts count:",
+          parts.length,
+          "(JWT should have 3 parts)"
+        );
+
         if (parts.length === 3) {
           console.log("✅ Token format is valid JWT");
-          
+
           // Try to decode payload to see userId
           try {
             const payload = JSON.parse(atob(parts[1]));
             console.log("Token payload:", payload);
             console.log("User ID in token:", payload.id);
-            console.log("Token expires:", new Date(payload.exp * 1000).toLocaleString());
+            console.log(
+              "Token expires:",
+              new Date(payload.exp * 1000).toLocaleString()
+            );
           } catch (e) {
             console.error("❌ Cannot decode token payload:", e);
           }
         } else {
           console.error("❌ Token format is INVALID! Not a proper JWT");
         }
-        
+
         config.headers["Authorization"] = `Bearer ${accessToken}`;
         console.log("Authorization header set");
       } else {
@@ -64,7 +70,7 @@ uploadClient.interceptors.response.use(
     if (error.response) {
       const status = error.response.status;
       const message = error.response.data?.message || error.message;
-      
+
       console.error(`Upload error [${status}]:`, message);
       console.error("Upload error details:", {
         status,
@@ -72,10 +78,13 @@ uploadClient.interceptors.response.use(
         url: error.config?.url,
         headers: error.config?.headers,
       });
-      
+
       if (status === 401 || status === 403) {
         console.error("Authentication failed. Please login again.");
-        console.error("Current token:", localStorage.getItem("accessToken") ? "exists" : "missing");
+        console.error(
+          "Current token:",
+          localStorage.getItem("accessToken") ? "exists" : "missing"
+        );
       }
     }
     return Promise.reject(error);
@@ -128,7 +137,11 @@ export const uploadService = {
       },
     };
 
-    const response = await uploadClient.post("/upload/thumbnail", formData, config);
+    const response = await uploadClient.post(
+      "/upload/thumbnail",
+      formData,
+      config
+    );
     return response.data;
   },
 
@@ -152,7 +165,11 @@ export const uploadService = {
       },
     };
 
-    const response = await uploadClient.post("/upload/avatar", formData, config);
+    const response = await uploadClient.post(
+      "/upload/avatar",
+      formData,
+      config
+    );
     return response.data;
   },
 
@@ -365,6 +382,56 @@ export const uploadService = {
       };
     } catch (error) {
       throw error;
+    }
+  },
+
+  /**
+   * Trim/cut video
+   * @param {string} videoUrl - URL of the video to trim
+   * @param {number} startTime - Start time in seconds
+   * @param {number} endTime - End time in seconds
+   * @param {Function} onProgress - Progress callback (optional)
+   * @returns {Promise} Trimmed video data with new URL and thumbnail
+   */
+  trimVideo: async (videoUrl, startTime, endTime, onProgress) => {
+    try {
+      console.log("=== Trimming video ===");
+      console.log("Video URL:", videoUrl);
+      console.log("Start time:", startTime);
+      console.log("End time:", endTime);
+
+      const response = await uploadClient.post("/videos/trim", {
+        videoUrl,
+        startTime,
+        endTime,
+      });
+
+      console.log("Trim response:", response.data);
+
+      return response.data;
+    } catch (error) {
+      console.error("Trim video error:", error);
+      throw new Error(error.response?.data?.message || "Failed to trim video");
+    }
+  },
+
+  /**
+   * Get video metadata
+   * @param {string} videoUrl - URL of the video
+   * @returns {Promise} Video metadata
+   */
+  getVideoMetadata: async (videoUrl) => {
+    try {
+      const response = await uploadClient.post("/videos/metadata", {
+        videoUrl,
+      });
+
+      return response.data;
+    } catch (error) {
+      console.error("Get metadata error:", error);
+      throw new Error(
+        error.response?.data?.message || "Failed to get video metadata"
+      );
     }
   },
 };

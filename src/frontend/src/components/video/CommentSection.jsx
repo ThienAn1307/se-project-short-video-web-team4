@@ -58,6 +58,7 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
       const newReply = {
         id: Date.now(),
         text: commentText,
+        userId: currentUser?.id || currentUser?.user_id,
         username: currentUser?.username || "Người dùng",
         avatarUrl: currentUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}`,
         timestamp: Date.now(), // Lưu timestamp thật
@@ -72,6 +73,7 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
       const newComment = {
         id: Date.now(),
         text: commentText,
+        userId: currentUser?.id || currentUser?.user_id,
         username: currentUser?.username || "Người dùng",
         avatarUrl: currentUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}`,
         timestamp: Date.now(), // Lưu timestamp thật
@@ -108,6 +110,12 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
     setCommentText("");
   };
 
+  const handleProfileClick = (userId, username) => {
+    // Ưu tiên dùng userId nếu có, không thì dùng username
+    const profileId = userId || username;
+    router.push(`/profile/${profileId}`);
+  };
+
   return (
     <div className="flex flex-col h-full bg-white relative border-l border-gray-100 shadow-xl">
       <div className="flex items-center justify-between p-4 border-b">
@@ -129,12 +137,18 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
                 <div className="flex gap-3 group">
                   <img 
                     src={comment.avatarUrl} 
-                    className="w-8 h-8 rounded-full flex-shrink-0" 
+                    className="w-8 h-8 rounded-full flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity" 
                     alt={comment.username}
+                    onClick={() => handleProfileClick(comment.userId, comment.username)}
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm">{comment.username}</span>
+                      <span 
+                        className="font-semibold text-sm cursor-pointer hover:underline"
+                        onClick={() => handleProfileClick(comment.userId, comment.username)}
+                      >
+                        {comment.username}
+                      </span>
                       <span className="text-xs text-gray-400">{formatTimestamp(comment.timestamp)}</span>
                     </div>
                     <p className="text-sm text-gray-800 mt-1 break-words">{comment.text}</p>
@@ -171,12 +185,18 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
                       <div key={reply.id} className="flex gap-3 group">
                         <img 
                           src={reply.avatarUrl} 
-                          className="w-6 h-6 rounded-full flex-shrink-0" 
+                          className="w-6 h-6 rounded-full flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity" 
                           alt={reply.username}
+                          onClick={() => handleProfileClick(reply.userId, reply.username)}
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-xs">{reply.username}</span>
+                            <span 
+                              className="font-semibold text-xs cursor-pointer hover:underline"
+                              onClick={() => handleProfileClick(reply.userId, reply.username)}
+                            >
+                              {reply.username}
+                            </span>
                             <span className="text-xs text-gray-400">{formatTimestamp(reply.timestamp)}</span>
                           </div>
                           <p className="text-xs text-gray-800 mt-1 break-words">{reply.text}</p>

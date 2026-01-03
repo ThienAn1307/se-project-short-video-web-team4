@@ -1,0 +1,433 @@
+### ===========================================
+### Settings API Testing
+### File: backend/settings.test.rest
+### ===========================================
+
+### Lưu ý: Thay YOUR_ACCESS_TOKEN bằng token thực từ login
+@baseUrl = http://localhost:5000/api
+@accessToken = YOUR_ACCESS_TOKEN
+
+### ===========================================
+### 1. ACCOUNT SETTINGS
+### ===========================================
+
+### Update Username
+PUT {{baseUrl}}/users/1
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "username": "new_username_123"
+}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "Profile updated successfully",
+#   "data": {
+#     "id": 1,
+#     "username": "new_username_123",
+#     ...
+#   }
+# }
+
+###
+
+### Update Password
+PUT {{baseUrl}}/users/password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "oldpassword123",
+  "newPassword": "newpassword456"
+}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "Password updated successfully"
+# }
+
+### Error Cases:
+# 401: Mật khẩu hiện tại không đúng
+# 400: Mật khẩu mới không đủ mạnh
+
+###
+
+### ===========================================
+### 2. PRIVACY SETTINGS
+### ===========================================
+
+### Get Privacy Settings
+GET {{baseUrl}}/users/settings/privacy
+Authorization: Bearer {{accessToken}}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "data": {
+#     "isPrivate": false
+#   }
+# }
+
+###
+
+### Update Privacy Settings - Set Private
+PUT {{baseUrl}}/users/settings/privacy
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "isPrivate": true
+}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "Privacy settings updated",
+#   "data": {
+#     "isPrivate": true
+#   }
+# }
+
+###
+
+### Update Privacy Settings - Set Public
+PUT {{baseUrl}}/users/settings/privacy
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "isPrivate": false
+}
+
+###
+
+### ===========================================
+### 3. NOTIFICATION SETTINGS
+### ===========================================
+
+### Get Notification Settings
+GET {{baseUrl}}/users/settings/notifications
+Authorization: Bearer {{accessToken}}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "data": {
+#     "likes": true,
+#     "comments": true,
+#     "newFollowers": true,
+#     "mentionsAndTags": true
+#   }
+# }
+
+###
+
+### Update Notification Settings - All Options
+PUT {{baseUrl}}/users/settings/notifications
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "likes": true,
+  "comments": false,
+  "newFollowers": true,
+  "mentionsAndTags": false
+}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "Notification settings updated",
+#   "data": {
+#     "likes": true,
+#     "comments": false,
+#     "newFollowers": true,
+#     "mentionsAndTags": false
+#   }
+# }
+
+###
+
+### Update Notification Settings - Single Option
+PUT {{baseUrl}}/users/settings/notifications
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "likes": false
+}
+
+###
+
+### ===========================================
+### 4. BLOCKED USERS MANAGEMENT
+### ===========================================
+
+### Get Blocked Users List
+GET {{baseUrl}}/users/blocked
+Authorization: Bearer {{accessToken}}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "data": [
+#     {
+#       "id": 123,
+#       "username": "user123",
+#       "display_name": "User 123",
+#       "avatar_url": "https://..."
+#     },
+#     {
+#       "id": 456,
+#       "username": "user456",
+#       "display_name": "User 456",
+#       "avatar_url": "https://..."
+#     }
+#   ]
+# }
+
+###
+
+### Block a User
+POST {{baseUrl}}/users/blocked/123
+Authorization: Bearer {{accessToken}}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "User blocked successfully"
+# }
+
+### Error Cases:
+# 400: User already blocked
+# 404: User not found
+
+###
+
+### Unblock a User
+DELETE {{baseUrl}}/users/blocked/123
+Authorization: Bearer {{accessToken}}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "User unblocked successfully"
+# }
+
+###
+
+### ===========================================
+### 5. DELETE ACCOUNT (DANGER ZONE!)
+### ===========================================
+
+### ⚠️ CẢNH BÁO: Hành động này XÓA TÀI KHOẢN VĨNH VIỄN!
+### Chỉ test trên development environment!
+
+### Delete Account
+DELETE {{baseUrl}}/users/account
+Authorization: Bearer {{accessToken}}
+
+### Expected Response:
+# {
+#   "success": true,
+#   "message": "Account deleted successfully"
+# }
+
+### Sau khi xóa:
+# - User không thể login
+# - Tất cả dữ liệu liên quan bị xóa
+# - Access token không còn valid
+
+###
+
+### ===========================================
+### 6. ERROR TESTING
+### ===========================================
+
+### Test Unauthorized Access (No Token)
+GET {{baseUrl}}/users/settings/privacy
+
+### Expected Response:
+# 401 Unauthorized
+# {
+#   "message": "Access token is required"
+# }
+
+###
+
+### Test Invalid Token
+GET {{baseUrl}}/users/settings/privacy
+Authorization: Bearer invalid_token_here
+
+### Expected Response:
+# 401 Unauthorized
+# {
+#   "message": "Invalid or expired token"
+# }
+
+###
+
+### Test Wrong Password
+PUT {{baseUrl}}/users/password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "wrongpassword",
+  "newPassword": "newpassword123"
+}
+
+### Expected Response:
+# 401 Unauthorized
+# {
+#   "message": "Mật khẩu hiện tại không đúng"
+# }
+
+###
+
+### Test Weak Password
+PUT {{baseUrl}}/users/password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "correctpassword",
+  "newPassword": "123"
+}
+
+### Expected Response:
+# 400 Bad Request
+# {
+#   "message": "Mật khẩu phải có ít nhất 6 ký tự"
+# }
+
+###
+
+### ===========================================
+### 7. INTEGRATION TESTING FLOW
+### ===========================================
+
+### Test Complete Settings Flow:
+### 1. Login to get token
+### 2. Get all current settings
+### 3. Update each setting
+### 4. Verify changes
+### 5. Block a user
+### 6. Unblock the user
+### 7. (Optional) Change password
+
+### Step 1: Login
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "testuser",
+  "password": "testpass123"
+}
+
+### Copy the accessToken from response and use it above
+
+###
+
+### Step 2: Get Current Settings
+GET {{baseUrl}}/users/settings/privacy
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{baseUrl}}/users/settings/notifications
+Authorization: Bearer {{accessToken}}
+
+###
+
+GET {{baseUrl}}/users/blocked
+Authorization: Bearer {{accessToken}}
+
+###
+
+### Step 3: Update Settings
+PUT {{baseUrl}}/users/settings/privacy
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "isPrivate": true
+}
+
+###
+
+PUT {{baseUrl}}/users/settings/notifications
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "likes": false,
+  "comments": true,
+  "newFollowers": true,
+  "mentionsAndTags": false
+}
+
+###
+
+### Step 4: Block/Unblock User
+POST {{baseUrl}}/users/blocked/2
+Authorization: Bearer {{accessToken}}
+
+###
+
+DELETE {{baseUrl}}/users/blocked/2
+Authorization: Bearer {{accessToken}}
+
+###
+
+### Step 5: Change Password
+PUT {{baseUrl}}/users/password
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "testpass123",
+  "newPassword": "newtestpass456"
+}
+
+###
+
+### ===========================================
+### NOTES & TIPS
+### ===========================================
+
+### 1. Getting Access Token:
+# - Login via /api/auth/login
+# - Copy accessToken từ response
+# - Update biến @accessToken ở đầu file
+
+### 2. Testing Best Practices:
+# - Test trên development DB, KHÔNG test trên production
+# - Backup data trước khi test delete operations
+# - Tạo test users riêng cho testing
+# - Verify mỗi change trong database
+
+### 3. Common Issues:
+# - 401 Unauthorized: Token expired hoặc invalid
+# - 403 Forbidden: Không có quyền (ví dụ: update user khác)
+# - 404 Not Found: Endpoint chưa được implement
+# - 500 Server Error: Check backend logs
+
+### 4. Validation Rules:
+# Username:
+#   - 3-30 ký tự
+#   - Chỉ chữ, số, underscore
+# 
+# Password:
+#   - Tối thiểu 6 ký tự
+#   - Có ít nhất 1 chữ cái
+#   - Có ít nhất 1 số
+
+### 5. Database Schema:
+# Check BACKEND_API_REQUIREMENTS_SETTINGS.md
+# để biết các table và column cần tạo
+
+###

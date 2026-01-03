@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { postService } from "../../../../services/postService";
 import { useAuth } from "../../../../context/AuthContext";
-import { Heart, MessageCircle, Share2, ArrowLeft } from "lucide-react";
+import { Heart, MessageCircle, Share2, ArrowLeft, Edit } from "lucide-react";
+import ImageCarousel from "../../../../components/ImageCarousel";
 
 export default function PostDetailPage() {
   const params = useParams();
@@ -94,7 +95,11 @@ export default function PostDetailPage() {
           {/* Video/Image */}
           <div className="lg:sticky lg:top-24 self-start">
             <div className="bg-black rounded-lg overflow-hidden aspect-[9/16] max-h-[80vh]">
-              {post.video_url && (
+              {/* Photo Mode: Nếu có images array, hiển thị carousel (hoặc single nếu chỉ 1 ảnh) */}
+              {post.images && post.images.length > 0 ? (
+                <ImageCarousel images={post.images} alt={post.title} />
+              ) : post.video_url ? (
+                // Video Mode hoặc single image từ video_url
                 post.video_url.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
                   <img
                     src={post.video_url}
@@ -110,7 +115,7 @@ export default function PostDetailPage() {
                     className="w-full h-full object-contain"
                   />
                 )
-              )}
+              ) : null}
             </div>
           </div>
 
@@ -131,11 +136,19 @@ export default function PostDetailPage() {
                   <p className="text-sm text-gray-500">{post.user?.full_name || ''}</p>
                 </div>
               </div>
-              {user && user.id !== post.user_id && (
+              {user && user.id === post.user_id ? (
+                <button 
+                  onClick={() => router.push(`/post/${post._id}/edit`)}
+                  className="px-6 py-2 border border-gray-300 text-gray-700 font-semibold rounded hover:bg-gray-50 transition-colors flex items-center gap-2"
+                >
+                  <Edit size={18} />
+                  Chỉnh sửa
+                </button>
+              ) : user && user.id !== post.user_id ? (
                 <button className="px-6 py-2 bg-[#FE2C55] text-white font-semibold rounded hover:bg-[#FE2C55]/90 transition-colors">
                   Follow
                 </button>
-              )}
+              ) : null}
             </div>
 
             {/* Title */}

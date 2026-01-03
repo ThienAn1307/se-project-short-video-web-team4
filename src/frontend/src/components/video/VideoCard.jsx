@@ -1,41 +1,77 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, MessageCircle, Bookmark, Music, Flag, Forward, Play, Volume2, VolumeX, X } from "lucide-react";
+import {
+  Heart,
+  MessageCircle,
+  Bookmark,
+  Music,
+  Flag,
+  Forward,
+  Play,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
 import { useComments } from "../../context/CommentsContext";
+import ImageCarousel from "../ImageCarousel";
 
-export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlobalMuted, setIsGlobalMuted, isLoggedIn, currentUser }) {
+export default function VideoCard({
+  data,
+  isCommentOpen,
+  setIsCommentOpen,
+  isGlobalMuted,
+  setIsGlobalMuted,
+  isLoggedIn,
+  currentUser,
+}) {
   const router = useRouter();
   const videoRef = useRef(null);
   const playPromiseRef = useRef(null);
   const seekTimeoutRef = useRef(null);
   const { getComments } = useComments();
-  const [isPlaying, setIsPlaying] = useState(false); 
-  const [localLikes, setLocalLikes] = useState(data.likes); 
-  const [isLiked, setIsLiked] = useState(data.isLiked || false); 
-  const [isSaved, setIsSaved] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [localLikes, setLocalLikes] = useState(data.likes);
+  const [isLiked, setIsLiked] = useState(data.isLiked || false);
+  const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
   const [localSaves, setLocalSaves] = useState(data.saves || 0);
   const [isFollowing, setIsFollowing] = useState(data.isFollowing || false);
   const [localShares, setLocalShares] = useState(data.shares);
-  
+
+  // Sync state với props khi data thay đổi (sau reload page)
+  useEffect(() => {
+    setIsLiked(data.isLiked || false);
+    setIsSaved(data.isSaved || false);
+    setIsFollowing(data.isFollowing || false);
+    setLocalLikes(data.likes);
+    setLocalSaves(data.saves || 0);
+  }, [
+    data.isLiked,
+    data.isSaved,
+    data.isFollowing,
+    data.likes,
+    data.saves,
+    data.id,
+  ]);
+
   // Khởi tạo localComments từ CommentsContext thay vì data.comments
   const getTotalCommentCount = () => {
     const comments = getComments(data.id);
     let total = comments.length;
-    comments.forEach(comment => {
+    comments.forEach((comment) => {
       if (comment.replies) {
         total += comment.replies.length;
       }
     });
     return total;
   };
-  
+
   const [localComments, setLocalComments] = useState(getTotalCommentCount());
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState(null);
-  
+
   // Video progress state
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -45,19 +81,21 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   // Validate if videoUrl is actually a video (not an image)
   const isValidVideoUrl = (url) => {
     if (!url) return false;
-    const videoExtensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv'];
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+    const videoExtensions = [".mp4", ".webm", ".mov", ".avi", ".mkv"];
+    const imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
     const lowerUrl = url.toLowerCase();
-    
+
     // Check if it's clearly an image
-    if (imageExtensions.some(ext => lowerUrl.includes(ext))) {
+    if (imageExtensions.some((ext) => lowerUrl.includes(ext))) {
       return false;
     }
-    
+
     // Check if it's a video
-    return videoExtensions.some(ext => lowerUrl.includes(ext)) || 
-           lowerUrl.includes('/video/') || 
-           (lowerUrl.includes('cloudinary.com') && !lowerUrl.includes('/image/'));
+    return (
+      videoExtensions.some((ext) => lowerUrl.includes(ext)) ||
+      lowerUrl.includes("/video/") ||
+      (lowerUrl.includes("cloudinary.com") && !lowerUrl.includes("/image/"))
+    );
   };
 
   const isVideo = !!data.videoUrl && isValidVideoUrl(data.videoUrl);
@@ -85,16 +123,16 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
     const rect = seekBar.getBoundingClientRect();
     const pos = (e.clientX - rect.left) / rect.width;
     const newTime = pos * duration;
-    
+
     if (!videoRef.current) return;
-    
+
     // Clear timeout cũ nếu đang seek
     if (seekTimeoutRef.current) {
       clearTimeout(seekTimeoutRef.current);
     }
-    
+
     const wasPlaying = !videoRef.current.paused;
-    
+
     // Nếu đang play, pause ngay lập tức
     if (wasPlaying) {
       // Hủy play promise nếu có
@@ -104,11 +142,11 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
       }
       videoRef.current.pause();
     }
-    
+
     // Cập nhật time
     videoRef.current.currentTime = newTime;
     setCurrentTime(newTime);
-    
+
     // Chỉ play lại nếu video đang chạy trước khi seek
     if (wasPlaying) {
       seekTimeoutRef.current = setTimeout(() => {
@@ -120,7 +158,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
                 playPromiseRef.current = null;
                 setIsPlaying(true);
               })
-              .catch(err => {
+              .catch((err) => {
                 console.log("Play after seek error:", err);
                 playPromiseRef.current = null;
                 setIsPlaying(false);
@@ -143,7 +181,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
     if (isNaN(seconds)) return "0:00";
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
   // Cleanup timeout khi unmount
   useEffect(() => {
@@ -156,26 +194,26 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   // --- LOGIC XỬ LÝ TƯƠNG TÁC (USER MODE) ---
   const handleLike = async (e) => {
     e.stopPropagation();
-    if (!isLoggedIn) return router.push('/login');
+    if (!isLoggedIn) return router.push("/login");
 
     // Optimistic Update (Cập nhật giao diện trước cho mượt)
     const previousLiked = isLiked;
     const previousCount = localLikes;
 
     if (isLiked) {
-      setLocalLikes(prev => prev - 1);
+      setLocalLikes((prev) => prev - 1);
       setIsLiked(false);
     } else {
-      setLocalLikes(prev => prev + 1);
+      setLocalLikes((prev) => prev + 1);
       setIsLiked(true);
     }
 
     // Gọi API ngầm
     try {
       if (previousLiked) {
-         await videoService.unlikeVideo(data.id);
+        await videoService.unlikeVideo(data.id);
       } else {
-         await videoService.likeVideo(data.id);
+        await videoService.likeVideo(data.id);
       }
     } catch (error) {
       // Nếu lỗi thì revert lại giao diện cũ
@@ -188,72 +226,72 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   // --- HÀM XỬ LÝ FOLLOW (ĐƠN GIẢN) ---
   const handleFollow = async (e) => {
     e.stopPropagation();
-    if (!isLoggedIn) return router.push('/login');
-    
+    if (!isLoggedIn) return router.push("/login");
+
     // Optimistic Update
     const previousFollow = isFollowing;
     setIsFollowing(!isFollowing);
 
     try {
-        // Lưu ý: data.user_id hoặc data.userId tùy vào cách bạn map ở page.jsx
-        // Ở bước trước ta map là `username: user_${v.user_id}` nên ta cần lấy ID gốc.
-        // Tốt nhất ở page.jsx hãy map thêm trường `userId: v.user_id`
-        const targetUserId = data.userId || data.id; // Cần check lại data truyền vào
-        
-        if (previousFollow) {
-            await videoService.unfollowUser(targetUserId);
-        } else {
-            await videoService.followUser(targetUserId);
-        }
+      // Lưu ý: data.user_id hoặc data.userId tùy vào cách bạn map ở page.jsx
+      // Ở bước trước ta map là `username: user_${v.user_id}` nên ta cần lấy ID gốc.
+      // Tốt nhất ở page.jsx hãy map thêm trường `userId: v.user_id`
+      const targetUserId = data.userId || data.id; // Cần check lại data truyền vào
+
+      if (previousFollow) {
+        await videoService.unfollowUser(targetUserId);
+      } else {
+        await videoService.followUser(targetUserId);
+      }
     } catch (error) {
-        console.error("Lỗi follow:", error);
-        setIsFollowing(previousFollow);
+      console.error("Lỗi follow:", error);
+      setIsFollowing(previousFollow);
     }
   };
 
   // --- HÀM XỬ LÝ SHARE (ĐƠN GIẢN) ---
   const handleShare = (e) => {
     e.stopPropagation();
-    
-    if (!isLoggedIn) return router.push('/login');
+
+    if (!isLoggedIn) return router.push("/login");
 
     // Tăng số lượng share (Giả lập)
-    setLocalShares(prev => prev + 1);
+    setLocalShares((prev) => prev + 1);
 
     // Tạo link web giống TikTok: domain/@username/video/id
     const webLink = `${window.location.origin}/${data.username}/video/${data.id}`;
     navigator.clipboard.writeText(webLink);
-    
+
     // Thông báo nhỏ
-    alert("Đã sao chép liên kết."); 
+    alert("Đã sao chép liên kết.");
   };
 
   const handleSave = (e) => {
     e.stopPropagation();
-    if (!isLoggedIn) return router.push('/login');
-    
+    if (!isLoggedIn) return router.push("/login");
+
     // Toggle saved state và cập nhật số lượng
     const newSavedState = !isSaved;
     setIsSaved(newSavedState);
-    setLocalSaves(prev => newSavedState ? prev + 1 : prev - 1);
-    
+    setLocalSaves((prev) => (newSavedState ? prev + 1 : prev - 1));
+
     // TODO: Gọi API save/unsave video
     console.log(newSavedState ? "Đã lưu video" : "Đã bỏ lưu video");
   };
 
   const handleReport = (e) => {
     e.stopPropagation(); // Ngăn click vào video
-    if (!isLoggedIn) return router.push('/login');
-    
+    if (!isLoggedIn) return router.push("/login");
+
     setIsReportOpen(true);
   };
 
   const handleSubmitReport = () => {
     if (!selectedReason) return alert("Vui lòng chọn lý do báo cáo.");
-    
+
     // Giả lập gửi API
     console.log(`Report video ${data.id} vì lý do: ${selectedReason}`);
-    
+
     setIsReportOpen(false); // Đóng popup
     setSelectedReason(null); // Reset lý do
     alert("Cảm ơn bạn đã báo cáo. Chúng tôi sẽ xem xét video này.");
@@ -262,12 +300,12 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   // --- LOGIC XỬ LÝ CLICK THỦ CÔNG ---
   const handleGuestAction = (e) => {
     e.stopPropagation(); // Ngăn không cho click xuyên qua làm Play/Pause video
-    router.push('/login');
+    router.push("/login");
   };
 
   const handleVideoPress = () => {
     if (!isVideo || !videoRef.current) return;
-    
+
     if (isPlaying) {
       videoRef.current.pause();
       setIsPlaying(false);
@@ -287,7 +325,7 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
   // Tự động dừng khi video trượt ra ngoài
   useEffect(() => {
     if (!isVideo || !videoRef.current) return;
-    const options = { root: null, rootMargin: '0px', threshold: 0.6 };
+    const options = { root: null, rootMargin: "0px", threshold: 0.6 };
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
@@ -297,18 +335,20 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
             videoElement.currentTime = 0;
             const playPromise = videoElement.play();
             if (playPromise !== undefined) {
-              playPromise.then(() => {
+              playPromise
+                .then(() => {
                   setIsPlaying(true);
                   // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY
                   // Dùng setTimeout để tránh spam (ví dụ xem > 2s mới tính view)
                   setTimeout(() => {
-                      videoService.incrementView(data.id);
+                    videoService.incrementView(data.id);
                   }, 2000);
-              }).catch(() => setIsPlaying(false));
+                })
+                .catch(() => setIsPlaying(false));
             }
           }
         } else {
-          videoElement?.pause(); 
+          videoElement?.pause();
           setIsPlaying(false);
         }
       });
@@ -316,293 +356,385 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
 
     const observer = new IntersectionObserver(handleIntersection, options);
     if (videoRef.current) observer.observe(videoRef.current);
-    return () => { if (videoRef.current) observer.unobserve(videoRef.current); };
+    return () => {
+      if (videoRef.current) observer.unobserve(videoRef.current);
+    };
   }, [isVideo, isReportOpen]);
 
   const reportReasons = [
-      "Nội dung phản cảm / Khiêu dâm",
-      "Bạo lực hoặc hành vi nguy hiểm",
-      "Quấy rối hoặc bắt nạt",
-      "Thông tin sai lệch",
-      "Spam hoặc lừa đảo",
-      "Vi phạm bản quyền"
+    "Nội dung phản cảm / Khiêu dâm",
+    "Bạo lực hoặc hành vi nguy hiểm",
+    "Quấy rối hoặc bắt nạt",
+    "Thông tin sai lệch",
+    "Spam hoặc lừa đảo",
+    "Vi phạm bản quyền",
   ];
 
   return (
     <div className="w-full h-full flex justify-center items-center bg-white relative border-b border-gray-100">
-      
-      <div className={`
+      <div
+        className={`
           flex h-full w-full transition-all duration-300 ease-in-out items-center py-4 relative
-          ${isCommentOpen 
-             ? "md:justify-between md:px-4 md:max-w-[1100px]" 
-             : "justify-center md:pr-0 xl:pr-32"
-           } 
-      `}>
-
+          ${
+            isCommentOpen
+              ? "md:justify-between md:px-4 md:max-w-[1100px]"
+              : "justify-center md:pr-0 xl:pr-32"
+          } 
+      `}
+      >
         {/* --- KHUNG VIDEO --- */}
-        <div 
-            className={`
+        <div
+          className={`
                 relative bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-100 transition-all duration-300 cursor-pointer group
                 
                 h-[calc(100vh-24px)] aspect-[9/16]
 
-                ${isCommentOpen ? "md:max-h-[calc(100vh-40px)]" : "max-h-[calc(100vh-40px)]"}
+                ${
+                  isCommentOpen
+                    ? "md:max-h-[calc(100vh-40px)]"
+                    : "max-h-[calc(100vh-40px)]"
+                }
             `}
-            onClick={handleVideoPress}
+          onClick={handleVideoPress}
         >
           {isVideo ? (
             <>
-                <video
-                    ref={videoRef}
-                    src={data.videoUrl}
-                    poster={data.imageUrl}
-                    className="w-full h-full object-contain"
-                    loop
-                    muted={isGlobalMuted}
-                    playsInline
-                    onTimeUpdate={handleTimeUpdate}
-                    onLoadedMetadata={handleLoadedMetadata}
-                    onError={(e) => {
-                      console.error("Video load error:", data.videoUrl);
-                      console.error("Video ID:", data.id);
-                      console.error("Error details:", e.target.error);
-                      setVideoLoadError(true);
-                    }}
-                />
-                
-                {/* Video Load Error Message */}
-                {videoLoadError && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-20">
-                    <div className="text-center text-white px-4">
-                      <p className="text-lg font-semibold mb-2">Không thể tải video</p>
-                      <p className="text-sm text-gray-300">Video này có thể đã bị xóa hoặc không khả dụng</p>
-                    </div>
+              <video
+                ref={videoRef}
+                src={data.videoUrl}
+                poster={data.imageUrl}
+                className="w-full h-full object-contain"
+                loop
+                muted={isGlobalMuted}
+                playsInline
+                onTimeUpdate={handleTimeUpdate}
+                onLoadedMetadata={handleLoadedMetadata}
+                onError={(e) => {
+                  console.error("Video load error:", data.videoUrl);
+                  console.error("Video ID:", data.id);
+                  console.error("Error details:", e.target.error);
+                  setVideoLoadError(true);
+                }}
+              />
+
+              {/* Video Load Error Message */}
+              {videoLoadError && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-20">
+                  <div className="text-center text-white px-4">
+                    <p className="text-lg font-semibold mb-2">
+                      Không thể tải video
+                    </p>
+                    <p className="text-sm text-gray-300">
+                      Video này có thể đã bị xóa hoặc không khả dụng
+                    </p>
                   </div>
-                )}
-                
-                {/* Icon Play (Chỉ hiện khi Pause và không có lỗi) */}
-                {!isPlaying && !videoLoadError && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/20 z-10">
-                        <Play size={60} className="text-white/90 fill-white drop-shadow-lg" />
-                    </div>
-                )}
+                </div>
+              )}
 
-                {/* Nút Loa */}
-                <button 
-                    onClick={toggleMute}
-                    className="absolute top-8 right-4 z-50 p-2 bg-black/40 backdrop-blur-sm rounded-full text-white hover:bg-black/60 transition-all md:opacity-0 group-hover:md:opacity-100 duration-300"
-                >
-                    {isGlobalMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
-                </button>
+              {/* Icon Play (Chỉ hiện khi Pause và không có lỗi) */}
+              {!isPlaying && !videoLoadError && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/20 z-10">
+                  <Play
+                    size={60}
+                    className="text-white/90 fill-white drop-shadow-lg"
+                  />
+                </div>
+              )}
 
-                {/* Seekbar (Thanh tiến trình video) */}
-                {duration > 0 && (
-                  <div className="absolute bottom-0 left-0 right-0 p-4 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="flex items-center gap-2 text-white text-xs">
-                      <span className="font-mono">{formatTime(currentTime)}</span>
-                      <div 
-                        className="flex-1 h-1 bg-white/30 rounded-full cursor-pointer relative group/seek"
-                        onClick={handleSeek}
-                        onMouseDown={handleSeekStart}
-                        onMouseUp={handleSeekEnd}
+              {/* Nút Loa */}
+              <button
+                onClick={toggleMute}
+                className="absolute top-8 right-4 z-50 p-2 bg-black/40 backdrop-blur-sm rounded-full text-white hover:bg-black/60 transition-all md:opacity-0 group-hover:md:opacity-100 duration-300"
+              >
+                {isGlobalMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+              </button>
+
+              {/* Seekbar (Thanh tiến trình video) */}
+              {duration > 0 && (
+                <div className="absolute bottom-0 left-0 right-0 p-4 z-40 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-2 text-white text-xs">
+                    <span className="font-mono">{formatTime(currentTime)}</span>
+                    <div
+                      className="flex-1 h-1 bg-white/30 rounded-full cursor-pointer relative group/seek"
+                      onClick={handleSeek}
+                      onMouseDown={handleSeekStart}
+                      onMouseUp={handleSeekEnd}
+                    >
+                      <div
+                        className="h-full bg-[#FE2C55] rounded-full relative"
+                        style={{ width: `${(currentTime / duration) * 100}%` }}
                       >
-                        <div 
-                          className="h-full bg-[#FE2C55] rounded-full relative"
-                          style={{ width: `${(currentTime / duration) * 100}%` }}
-                        >
-                          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg opacity-0 group-hover/seek:opacity-100 transition-opacity"></div>
-                        </div>
+                        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-lg opacity-0 group-hover/seek:opacity-100 transition-opacity"></div>
                       </div>
-                      <span className="font-mono">{formatTime(duration)}</span>
                     </div>
+                    <span className="font-mono">{formatTime(duration)}</span>
                   </div>
-                )}
+                </div>
+              )}
             </>
-          ) : (
+          ) : data.images && data.images.length > 0 ? (
+            // Photo Mode - Multiple images with carousel
+            <ImageCarousel images={data.images} alt={data.title || "Photo"} />
+          ) : data.imageUrl ? (
+            // Single image fallback
             <div className="w-full h-full flex items-center justify-center bg-black overflow-hidden">
               <img
-                  src={data.imageUrl}
-                  alt="Content"
-                  className="object-contain opacity-100" 
-                  style={{ maxWidth: 'none', maxHeight: 'none' }}
+                src={data.imageUrl}
+                alt="Content"
+                className="object-contain opacity-100"
+                style={{ maxWidth: "none", maxHeight: "none" }}
               />
             </div>
-          )}
+          ) : null}
 
           {/* Overlay Info */}
           <div className="absolute bottom-0 left-0 w-full pb-14 px-4 bg-gradient-to-t from-black/80 via-black/40 to-transparent text-white z-20 pointer-events-none">
-              <div className="pointer-events-auto mb-2">
-                  <h3 
-                    className="font-bold text-lg hover:underline cursor-pointer mb-1 shadow-black drop-shadow-md"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (data.userId) {
-                        router.push(`/profile/${data.userId}`);
-                      }
-                    }}
-                  >
-                    @{data.username}
-                  </h3>
-                  <p className="text-sm line-clamp-2 mb-2 drop-shadow-md">{data.caption}</p>
-                  <div className="flex items-center gap-2 text-xs font-bold opacity-90">
-                      <Music size={14} />
-                      <span className="truncate max-w-[200px]">{data.music}</span>
-                  </div>
-              </div>
-          </div>
-        </div>
-
-        {/* --- CỘT NÚT TƯƠNG TÁC --- */}
-        <div className={`
-            flex flex-col gap-4 z-30 transition-all duration-300
-            absolute right-2 bottom-20 
-            md:static md:justify-end md:h-full md:pb-8 md:ml-6
-        `}>
-             {/* Avatar + Follow Button */}
-             <div className="relative cursor-pointer group mb-2 transition-transform hover:scale-110">
-                <div onClick={(e) => {
+            <div className="pointer-events-auto mb-2">
+              <h3
+                className="font-bold text-lg hover:underline cursor-pointer mb-1 shadow-black drop-shadow-md"
+                onClick={(e) => {
                   e.stopPropagation();
                   if (data.userId) {
                     router.push(`/profile/${data.userId}`);
                   }
-                }} className="w-12 h-12 rounded-full border-2 border-white md:border-gray-200 overflow-hidden cursor-pointer">
-                    <img src={data.avatarUrl} className="w-full h-full object-cover" />
-                </div>
-                {/* Nút Follow/Following - Chỉ hiện nếu không phải video của user hiện tại */}
-                {currentUser && data.userId && String(currentUser.id) !== String(data.userId) && (
-                  <div 
-                    onClick={handleFollow} 
-                    className={`
+                }}
+              >
+                @{data.username}
+              </h3>
+              {/* Title - Bold and larger */}
+              {data.title && (
+                <h4 className="font-bold text-base mb-1 drop-shadow-md line-clamp-2">
+                  {data.title}
+                </h4>
+              )}
+              {/* Caption/Description - Normal weight and smaller */}
+              {data.caption && (
+                <p className="text-sm font-normal line-clamp-2 mb-2 drop-shadow-md opacity-90">
+                  {data.caption}
+                </p>
+              )}
+              <div className="flex items-center gap-2 text-xs font-bold opacity-90">
+                <Music size={14} />
+                <span className="truncate max-w-[200px]">{data.music}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* --- CỘT NÚT TƯƠNG TÁC --- */}
+        <div
+          className={`
+            flex flex-col gap-4 z-30 transition-all duration-300
+            absolute right-2 bottom-20 
+            md:static md:justify-end md:h-full md:pb-8 md:ml-6
+        `}
+        >
+          {/* Avatar + Follow Button */}
+          <div className="relative cursor-pointer group mb-2 transition-transform hover:scale-110">
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                if (data.userId) {
+                  router.push(`/profile/${data.userId}`);
+                }
+              }}
+              className="w-12 h-12 rounded-full border-2 border-white md:border-gray-200 overflow-hidden cursor-pointer"
+            >
+              <img
+                src={data.avatarUrl}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            {/* Nút Follow/Following - Chỉ hiện nếu không phải video của user hiện tại */}
+            {currentUser &&
+              data.userId &&
+              String(currentUser.id) !== String(data.userId) && (
+                <div
+                  onClick={handleFollow}
+                  className={`
                       absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full p-1 w-6 h-6 
                       flex items-center justify-center text-white text-xs font-bold shadow-lg 
                       cursor-pointer transition-all duration-200 hover:scale-110
-                      ${isFollowing 
-                        ? 'bg-white border-2 border-[#FE2C55]' 
-                        : 'bg-[#FE2C55]'
+                      ${
+                        isFollowing
+                          ? "bg-white border-2 border-[#FE2C55]"
+                          : "bg-[#FE2C55]"
                       }
                     `}
-                  >
-                    {isFollowing ? (
-                      <svg className="w-3 h-3 text-[#FE2C55]" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                      </svg>
-                    ) : (
-                      <span className="text-sm leading-none">+</span>
-                    )}
-                  </div>
-                )}
-            </div>
+                >
+                  {isFollowing ? (
+                    <svg
+                      className="w-3 h-3 text-[#FE2C55]"
+                      fill="currentColor"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  ) : (
+                    <span className="text-sm leading-none">+</span>
+                  )}
+                </div>
+              )}
+          </div>
 
-            {/* Like Button */}
-            <div onClick={handleLike}>
-                <ActionButton 
-                    // Nếu đã Like -> Tim màu đỏ, Icon đặc (fill)
-                    icon={<Heart size={28} className={isLiked ? "fill-[#FE2C55] text-[#FE2C55]" : ""} />} 
-                    count={localLikes} 
+          {/* Like Button */}
+          <div onClick={handleLike}>
+            <ActionButton
+              // Nếu đã Like -> Tim màu đỏ, Icon đặc (fill)
+              icon={
+                <Heart
+                  size={28}
+                  className={isLiked ? "fill-[#FE2C55] text-[#FE2C55]" : ""}
                 />
-            </div>
-            
-            {/* Comment Button */}
-            <div onClick={toggleComment}>
-                <ActionButton icon={<MessageCircle size={28} className={isCommentOpen ? "md:fill-black" : ""} />} count={localComments} />
-            </div>
+              }
+              count={localLikes}
+            />
+          </div>
 
-            {/* Save Button */}
-            <div onClick={handleSave}>
-                <ActionButton 
-                    // Nếu đã Save -> Bookmark vàng/đỏ tùy ý
-                    icon={<Bookmark size={28} className={isSaved ? "fill-[#eab308] text-[#eab308]" : ""} />} 
-                    count={localSaves} 
+          {/* Comment Button */}
+          <div onClick={toggleComment}>
+            <ActionButton
+              icon={
+                <MessageCircle
+                  size={28}
+                  className={isCommentOpen ? "md:fill-black" : ""}
                 />
-            </div>
+              }
+              count={localComments}
+            />
+          </div>
 
-            {/* Share: Bắt login */}
-            <div onClick={handleShare}>
-                <ActionButton 
-                  // Nếu đã Share -> Tăng lượt và báo
-                  icon={<Forward size={30} />} 
-                  count={localShares} />
-            </div>
+          {/* Save Button */}
+          <div onClick={handleSave}>
+            <ActionButton
+              // Nếu đã Save -> Bookmark vàng/đỏ tùy ý
+              icon={
+                <Bookmark
+                  size={28}
+                  className={isSaved ? "fill-[#eab308] text-[#eab308]" : ""}
+                />
+              }
+              count={localSaves}
+            />
+          </div>
 
-            {/* Report: Bắt login */}
-            <div onClick={handleReport}>
-                <ActionButton icon={<Flag size={28} />} />
-            </div>
-            
-            {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
-             <div className={`
+          {/* Share: Bắt login */}
+          <div onClick={handleShare}>
+            <ActionButton
+              // Nếu đã Share -> Tăng lượt và báo
+              icon={<Forward size={30} />}
+              count={localShares}
+            />
+          </div>
+
+          {/* Report: Bắt login */}
+          <div onClick={handleReport}>
+            <ActionButton icon={<Flag size={28} />} />
+          </div>
+
+          {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
+          <div
+            className={`
                 w-12 h-12 bg-gray-900 rounded-full flex items-center justify-center mt-2 border-[5px] border-gray-800 overflow-hidden shadow-lg 
                 ${isPlaying && isVideo ? "animate-spin-slow" : ""} 
-             `}>
-                <img src={data.avatarUrl} className="w-full h-full object-cover rounded-full p-1" />
-             </div>
+             `}
+          >
+            <img
+              src={data.avatarUrl}
+              className="w-full h-full object-cover rounded-full p-1"
+            />
+          </div>
         </div>
 
         {/* --- BẢNG COMMENT --- */}
         {isCommentOpen && (
-           <div className="md:h-[calc(100vh-24px)] md:w-[350px] md:ml-4 md:bg-white md:transition-all">
-              <div className="md:hidden fixed inset-0 bg-black/50 z-50" onClick={() => setIsCommentOpen(false)}></div>
-              <CommentSection 
-                onClose={() => setIsCommentOpen(false)} 
-                isLoggedIn={isLoggedIn} 
-                videoId={data.id}
-                currentUser={currentUser}
-                onCommentCountChange={handleCommentCountChange}
-              />
-           </div>
+          <div className="md:h-[calc(100vh-24px)] md:w-[350px] md:ml-4 md:bg-white md:transition-all">
+            <div
+              className="md:hidden fixed inset-0 bg-black/50 z-50"
+              onClick={() => setIsCommentOpen(false)}
+            ></div>
+            <CommentSection
+              onClose={() => setIsCommentOpen(false)}
+              isLoggedIn={isLoggedIn}
+              videoId={data.id}
+              currentUser={currentUser}
+              onCommentCountChange={handleCommentCountChange}
+            />
+          </div>
         )}
       </div>
 
       {/* --- POPUP MODAL REPORT --- */}
       {isReportOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-            <div className="bg-white rounded-xl w-full max-w-sm overflow-hidden shadow-2xl relative">
-                {/* Header */}
-                <div className="flex items-center justify-between p-4 border-b border-gray-100">
-                    <h3 className="font-bold text-lg text-center w-full">Báo cáo</h3>
-                    <button onClick={() => setIsReportOpen(false)} className="absolute right-4 p-1 hover:bg-gray-100 rounded-full">
-                        <X size={20} />
-                    </button>
-                </div>
-
-                {/* Body: Danh sách lý do */}
-                <div className="p-2 max-h-[60vh] overflow-y-auto">
-                    <p className="text-sm text-gray-500 px-4 py-2">Tại sao bạn báo cáo video này?</p>
-                    {reportReasons.map((reason, index) => (
-                        <div 
-                            key={index}
-                            onClick={() => setSelectedReason(reason)}
-                            className={`
-                                flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50 rounded-lg mx-2 my-1 border
-                                ${selectedReason === reason ? "border-[#FE2C55] bg-red-50" : "border-transparent"}
-                            `}
-                        >
-                            <span className={`text-sm font-medium ${selectedReason === reason ? "text-[#FE2C55]" : "text-gray-800"}`}>
-                                {reason}
-                            </span>
-                            {selectedReason === reason && (
-                                <div className="w-4 h-4 rounded-full bg-[#FE2C55] border-2 border-white shadow-sm"></div>
-                            )}
-                        </div>
-                    ))}
-                </div>
-
-                {/* Footer: Button */}
-                <div className="p-4 border-t border-gray-100">
-                    <button 
-                        onClick={handleSubmitReport}
-                        disabled={!selectedReason}
-                        className={`
-                            w-full py-3 rounded-full font-bold text-white transition-all
-                            ${selectedReason 
-                                ? "bg-[#FE2C55] hover:bg-[#e62a4d]" 
-                                : "bg-gray-200 text-gray-400 cursor-not-allowed"}
-                        `}
-                    >
-                        Gửi báo cáo
-                    </button>
-                </div>
+          <div className="bg-white rounded-xl w-full max-w-sm overflow-hidden shadow-2xl relative">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <h3 className="font-bold text-lg text-center w-full">Báo cáo</h3>
+              <button
+                onClick={() => setIsReportOpen(false)}
+                className="absolute right-4 p-1 hover:bg-gray-100 rounded-full"
+              >
+                <X size={20} />
+              </button>
             </div>
+
+            {/* Body: Danh sách lý do */}
+            <div className="p-2 max-h-[60vh] overflow-y-auto">
+              <p className="text-sm text-gray-500 px-4 py-2">
+                Tại sao bạn báo cáo video này?
+              </p>
+              {reportReasons.map((reason, index) => (
+                <div
+                  key={index}
+                  onClick={() => setSelectedReason(reason)}
+                  className={`
+                                flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50 rounded-lg mx-2 my-1 border
+                                ${
+                                  selectedReason === reason
+                                    ? "border-[#FE2C55] bg-red-50"
+                                    : "border-transparent"
+                                }
+                            `}
+                >
+                  <span
+                    className={`text-sm font-medium ${
+                      selectedReason === reason
+                        ? "text-[#FE2C55]"
+                        : "text-gray-800"
+                    }`}
+                  >
+                    {reason}
+                  </span>
+                  {selectedReason === reason && (
+                    <div className="w-4 h-4 rounded-full bg-[#FE2C55] border-2 border-white shadow-sm"></div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Footer: Button */}
+            <div className="p-4 border-t border-gray-100">
+              <button
+                onClick={handleSubmitReport}
+                disabled={!selectedReason}
+                className={`
+                            w-full py-3 rounded-full font-bold text-white transition-all
+                            ${
+                              selectedReason
+                                ? "bg-[#FE2C55] hover:bg-[#e62a4d]"
+                                : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                            }
+                        `}
+              >
+                Gửi báo cáo
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -612,18 +744,20 @@ export default function VideoCard({ data, isCommentOpen, setIsCommentOpen, isGlo
 function ActionButton({ icon, count }) {
   const formatNumber = (num) => {
     if (!num) return "";
-    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-    if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+    if (num >= 1000000) return (num / 1000000).toFixed(1) + "M";
+    if (num >= 1000) return (num / 1000).toFixed(1) + "K";
     return num.toString();
   };
 
   return (
     <div className="flex flex-col items-center gap-1 cursor-pointer group">
-      <div className={`
+      <div
+        className={`
         w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-sm
         bg-black/40 text-white backdrop-blur-sm
         md:bg-gray-200 md:text-black md:hover:bg-gray-300
-      `}>
+      `}
+      >
         {icon}
       </div>
       {count && (

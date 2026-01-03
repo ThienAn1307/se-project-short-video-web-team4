@@ -13,12 +13,19 @@ router.get("/users/:id", UserController.getUserProfile);
 router.put("/users/:id", authMiddleware, UserController.updateUserProfile);
 
 // GET /api/users/:id/videos - Lấy videos của user (Public, but optionalAuth để check quyền)
-router.get("/users/:id/videos", authMiddleware.optionalAuth, UserController.getUserVideos);
+router.get(
+  "/users/:id/videos",
+  authMiddleware.optionalAuth,
+  UserController.getUserVideos
+);
 
 // GET /api/users/:id/followers - Danh sách followers (Public)
 router.get("/users/:id/followers", UserController.getUserFollowers);
 
 // GET /api/users/:id/following - Danh sách following (Public)
 router.get("/users/:id/following", UserController.getUserFollowing);
+
+// GET /api/users/:id/liked-videos - Danh sách videos đã like (Public)
+router.get("/users/:id/liked-videos", UserController.getUserLikedVideos);
 
 module.exports = router;
