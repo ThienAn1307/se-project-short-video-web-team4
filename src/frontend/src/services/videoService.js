@@ -1,5 +1,6 @@
 const API_URL = "http://localhost:5000/api";
 const POSTS_URL = "http://localhost:5000/api/posts";
+const INTERACTIONS_URL = "http://localhost:5000/api/interactions";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("accessToken");
@@ -14,6 +15,7 @@ export const videoService = {
   async getFeed(page = 1) {
     try {
       const token = localStorage.getItem("accessToken");
+      console.log("🔍 videoService.getFeed - Token present:", !!token);
       const headers = {
         "Content-Type": "application/json",
       };
@@ -21,6 +23,11 @@ export const videoService = {
       // Thêm Authorization header nếu user đã login để backend enrich data với is_liked và is_following
       if (token) {
         headers["Authorization"] = `Bearer ${token}`;
+        console.log(
+          "🔍 videoService.getFeed - Sending with Authorization header"
+        );
+      } else {
+        console.log("🔍 videoService.getFeed - No token, sending without auth");
       }
 
       const res = await fetch(
@@ -48,30 +55,30 @@ export const videoService = {
   },
 
   async likeVideo(postId) {
-    // POST /posts/:postId/like
-    return fetch(`${POSTS_URL}/${postId}/like`, {
+    // POST /api/interactions/posts/:postId/like
+    return fetch(`${INTERACTIONS_URL}/posts/${postId}/like`, {
       method: "POST",
       headers: getAuthHeaders(),
     });
   },
 
   async unlikeVideo(postId) {
-    // DELETE /posts/:postId/like
-    return fetch(`${POSTS_URL}/${postId}/like`, {
+    // DELETE /api/interactions/posts/:postId/like
+    return fetch(`${INTERACTIONS_URL}/posts/${postId}/like`, {
       method: "DELETE",
       headers: getAuthHeaders(),
     });
   },
 
   async followUser(userId) {
-    return fetch(`http://localhost:5000/users/${userId}/follow`, {
+    return fetch(`${INTERACTIONS_URL}/users/${userId}/follow`, {
       method: "POST",
       headers: getAuthHeaders(),
     });
   },
 
   async unfollowUser(userId) {
-    return fetch(`http://localhost:5000/users/${userId}/follow`, {
+    return fetch(`${INTERACTIONS_URL}/users/${userId}/follow`, {
       method: "DELETE",
       headers: getAuthHeaders(),
     });

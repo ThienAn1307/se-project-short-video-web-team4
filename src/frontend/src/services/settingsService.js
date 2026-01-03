@@ -3,18 +3,30 @@
 import axiosClient from "../utils/axiosClient";
 
 /**
- * Service để quản lý các API calls liên quan đến Settings
+ * Settings Service
  * 
- * NOTE: Các endpoint này cần được implement ở Backend.
- * Tạm thời sử dụng mock functions hoặc các endpoint có sẵn.
+ * Service để quản lý các API calls liên quan đến cài đặt người dùng.
+ * Tất cả các endpoint đều yêu cầu authentication (JWT token).
+ * 
+ * Backend API: /api/users/settings/*
+ * Authentication: Bearer token (tự động thêm bởi axiosClient)
  */
 
 export const settingsService = {
   /**
    * Cập nhật username
-   * TODO: Backend cần endpoint PUT /api/users/:id với field username
+   * 
    * @param {number} userId - ID của user
-   * @param {string} username - Username mới
+   * @param {string} username - Username mới (3-30 ký tự, chỉ chữ, số, underscore)
+   * @returns {Promise<Object>} Response với user data đã cập nhật
+   * @throws {Error} Nếu username đã tồn tại hoặc không hợp lệ
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "Profile updated successfully",
+   *   data: { user_id, username, display_name, ... }
+   * }
    */
   updateUsername: async (userId, username) => {
     const response = await axiosClient.put(`/users/${userId}`, {
@@ -25,8 +37,18 @@ export const settingsService = {
 
   /**
    * Đổi mật khẩu
-   * TODO: Backend cần tạo endpoint PUT /api/users/password
-   * @param {Object} data - { currentPassword, newPassword }
+   * 
+   * @param {Object} data - Dữ liệu đổi mật khẩu
+   * @param {string} data.currentPassword - Mật khẩu hiện tại
+   * @param {string} data.newPassword - Mật khẩu mới (tối thiểu 6 ký tự, có chữ và số)
+   * @returns {Promise<Object>} Response xác nhận thành công
+   * @throws {Error} Nếu mật khẩu hiện tại sai hoặc mật khẩu mới không hợp lệ
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "Password updated successfully"
+   * }
    */
   updatePassword: async (data) => {
     const response = await axiosClient.put("/users/password", data);
@@ -35,7 +57,16 @@ export const settingsService = {
 
   /**
    * Lấy cài đặt riêng tư
-   * TODO: Backend cần tạo endpoint GET /api/users/settings/privacy
+   * 
+   * @returns {Promise<Object>} Cài đặt riêng tư hiện tại
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   data: {
+   *     isPrivate: boolean
+   *   }
+   * }
    */
   getPrivacySettings: async () => {
     const response = await axiosClient.get("/users/settings/privacy");
@@ -44,8 +75,19 @@ export const settingsService = {
 
   /**
    * Cập nhật cài đặt riêng tư
-   * TODO: Backend cần tạo endpoint PUT /api/users/settings/privacy
-   * @param {Object} settings - { isPrivate: boolean }
+   * 
+   * @param {Object} settings - Cài đặt riêng tư
+   * @param {boolean} settings.isPrivate - true = tài khoản riêng tư, false = công khai
+   * @returns {Promise<Object>} Cài đặt đã cập nhật
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "Privacy settings updated",
+   *   data: {
+   *     isPrivate: boolean
+   *   }
+   * }
    */
   updatePrivacySettings: async (settings) => {
     const response = await axiosClient.put("/users/settings/privacy", settings);
@@ -54,7 +96,19 @@ export const settingsService = {
 
   /**
    * Lấy cài đặt thông báo
-   * TODO: Backend cần tạo endpoint GET /api/users/settings/notifications
+   * 
+   * @returns {Promise<Object>} Cài đặt thông báo hiện tại
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   data: {
+   *     likes: boolean,
+   *     comments: boolean,
+   *     newFollowers: boolean,
+   *     mentionsAndTags: boolean
+   *   }
+   * }
    */
   getNotificationSettings: async () => {
     const response = await axiosClient.get("/users/settings/notifications");
@@ -63,8 +117,25 @@ export const settingsService = {
 
   /**
    * Cập nhật cài đặt thông báo
-   * TODO: Backend cần tạo endpoint PUT /api/users/settings/notifications
-   * @param {Object} settings - { likes, comments, newFollowers, mentionsAndTags }
+   * 
+   * @param {Object} settings - Cài đặt thông báo (có thể cập nhật một hoặc nhiều trường)
+   * @param {boolean} [settings.likes] - Thông báo khi có người like
+   * @param {boolean} [settings.comments] - Thông báo khi có người comment
+   * @param {boolean} [settings.newFollowers] - Thông báo khi có người follow
+   * @param {boolean} [settings.mentionsAndTags] - Thông báo khi được mention/tag
+   * @returns {Promise<Object>} Cài đặt đã cập nhật
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "Notification settings updated",
+   *   data: {
+   *     likes: boolean,
+   *     comments: boolean,
+   *     newFollowers: boolean,
+   *     mentionsAndTags: boolean
+   *   }
+   * }
    */
   updateNotificationSettings: async (settings) => {
     const response = await axiosClient.put("/users/settings/notifications", settings);
@@ -73,7 +144,21 @@ export const settingsService = {
 
   /**
    * Lấy danh sách users bị chặn
-   * TODO: Backend cần tạo endpoint GET /api/users/blocked
+   * 
+   * @returns {Promise<Object>} Danh sách users bị chặn
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   data: [
+   *     {
+   *       id: number,
+   *       username: string,
+   *       display_name: string,
+   *       avatar_url: string
+   *     }
+   *   ]
+   * }
    */
   getBlockedUsers: async () => {
     const response = await axiosClient.get("/users/blocked");
@@ -82,8 +167,16 @@ export const settingsService = {
 
   /**
    * Bỏ chặn user
-   * TODO: Backend cần tạo endpoint DELETE /api/users/blocked/:userId
+   * 
    * @param {number} userId - ID của user cần bỏ chặn
+   * @returns {Promise<Object>} Response xác nhận thành công
+   * @throws {Error} Nếu user không có trong danh sách bị chặn
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "User unblocked successfully"
+   * }
    */
   unblockUser: async (userId) => {
     const response = await axiosClient.delete(`/users/blocked/${userId}`);
@@ -92,8 +185,16 @@ export const settingsService = {
 
   /**
    * Chặn user
-   * TODO: Backend cần tạo endpoint POST /api/users/blocked/:userId
+   * 
    * @param {number} userId - ID của user cần chặn
+   * @returns {Promise<Object>} Response xác nhận thành công
+   * @throws {Error} Nếu user đã bị chặn hoặc không tồn tại
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "User blocked successfully"
+   * }
    */
   blockUser: async (userId) => {
     const response = await axiosClient.post(`/users/blocked/${userId}`);
@@ -101,8 +202,20 @@ export const settingsService = {
   },
 
   /**
-   * Xóa tài khoản
-   * TODO: Backend cần tạo endpoint DELETE /api/users/account
+   * Xóa tài khoản (Soft Delete)
+   * 
+   * ⚠️ CẢNH BÁO: Hành động này sẽ vô hiệu hóa tài khoản vĩnh viễn!
+   * - User không thể đăng nhập
+   * - is_active được set thành false
+   * - Email và username được prefix với "deleted_"
+   * 
+   * @returns {Promise<Object>} Response xác nhận thành công
+   * 
+   * Response format:
+   * {
+   *   success: true,
+   *   message: "Account deleted successfully"
+   * }
    */
   deleteAccount: async () => {
     const response = await axiosClient.delete("/users/account");

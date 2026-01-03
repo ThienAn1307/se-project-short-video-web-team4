@@ -39,6 +39,7 @@ const playlistRoutes = require("./routes/playlist.route");
 const searchRoutes = require("./routes/search.route");
 const discoverRoutes = require("./routes/discover.route");
 const videoProcessingRoutes = require("./routes/video.processing.route");
+const settingsRoutes = require("./routes/settings.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -54,8 +55,9 @@ app.use(express.json());
 // mount api routes
 app.use("/api", authRoutes);
 app.use("/api/posts", postRoutes);
-app.use("/", interactionRoutes);
-app.use("/", messagingRoutes);
+app.use("/api/interactions", interactionRoutes);
+app.use("/api/messages", messagingRoutes);
+app.use("/api", settingsRoutes); // Must be before userRoutes to avoid /users/password matching /users/:id
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
@@ -80,6 +82,10 @@ const startServer = async () => {
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");
   verifyCloudinaryConfig();
+
+  // Start scheduled posts publisher
+  const scheduledPostsPublisher = require("./jobs/scheduledPostsPublisher");
+  scheduledPostsPublisher.start();
 
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {

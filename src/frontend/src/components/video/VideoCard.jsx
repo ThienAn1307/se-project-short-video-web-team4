@@ -35,10 +35,26 @@ export default function VideoCard({
   const [isPlaying, setIsPlaying] = useState(false);
   const [localLikes, setLocalLikes] = useState(data.likes);
   const [isLiked, setIsLiked] = useState(data.isLiked || false);
-  const [isSaved, setIsSaved] = useState(false);
+  const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
   const [localSaves, setLocalSaves] = useState(data.saves || 0);
   const [isFollowing, setIsFollowing] = useState(data.isFollowing || false);
   const [localShares, setLocalShares] = useState(data.shares);
+
+  // Sync state với props khi data thay đổi (sau reload page)
+  useEffect(() => {
+    setIsLiked(data.isLiked || false);
+    setIsSaved(data.isSaved || false);
+    setIsFollowing(data.isFollowing || false);
+    setLocalLikes(data.likes);
+    setLocalSaves(data.saves || 0);
+  }, [
+    data.isLiked,
+    data.isSaved,
+    data.isFollowing,
+    data.likes,
+    data.saves,
+    data.id,
+  ]);
 
   // Khởi tạo localComments từ CommentsContext thay vì data.comments
   const getTotalCommentCount = () => {

@@ -49,6 +49,14 @@ const PostController = {
         category_id,
       } = req.query;
       const userId = req.user?.id; // Optional - nếu user đã login
+
+      // Debug log
+      console.log(
+        "🔍 getAllPosts - req.user:",
+        req.user ? "exists" : "null/undefined"
+      );
+      console.log("🔍 getAllPosts - userId:", userId);
+
       const posts = await PostService.getAllPosts({
         page: parseInt(page),
         limit: parseInt(limit),
@@ -56,6 +64,17 @@ const PostController = {
         category_id: category_id ? parseInt(category_id) : null,
         userId, // Truyền userId để enrich data
       });
+
+      // Debug log enrichment
+      if (posts.posts.length > 0) {
+        console.log("🔍 First post enrichment:", {
+          has_is_liked: "is_liked" in posts.posts[0],
+          has_is_saved: "is_saved" in posts.posts[0],
+          is_liked_value: posts.posts[0].is_liked,
+          is_saved_value: posts.posts[0].is_saved,
+        });
+      }
+
       return res.status(200).json({
         message: "Posts retrieved successfully",
         data: posts.posts,

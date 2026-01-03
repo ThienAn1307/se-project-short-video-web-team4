@@ -139,6 +139,43 @@ const UserService = {
     }
     const userId = user.user_id;
 
+    // Check if the profile owner has a private account
+    if (user.is_private) {
+      const isOwnProfile = viewerId && parseInt(viewerId) === parseInt(userId);
+
+      if (!isOwnProfile) {
+        // Check if viewer is following
+        if (!viewerId) {
+          // Not logged in - cannot view private account's videos
+          return {
+            videos: [],
+            page,
+            limit,
+            total: 0,
+            pages: 0,
+          };
+        }
+
+        const isFollowing = await Follow.findOne({
+          where: {
+            follower_id: parseInt(viewerId),
+            following_id: parseInt(userId),
+          },
+        });
+
+        if (!isFollowing) {
+          // Not following - cannot view private account's videos
+          return {
+            videos: [],
+            page,
+            limit,
+            total: 0,
+            pages: 0,
+          };
+        }
+      }
+    }
+
     const skip = (page - 1) * limit;
 
     // Build query filter based on privacy
@@ -149,24 +186,29 @@ const UserService = {
 
     // Check relationship and apply privacy filter
     if (viewerId && parseInt(viewerId) === parseInt(userId)) {
-      // Viewing own profile - show all videos
-    } else if (viewerId) {
-      // Viewing another user's profile - check if following
-      const isFollowing = await Follow.findOne({
-        where: {
-          follower_id: parseInt(viewerId),
-          following_id: parseInt(userId),
-        },
-      });
+      // Viewing own profile - show all videos (including unpublished/scheduled)
+    } else {
+      // Viewing another user's profile - only show published videos
+      filter.is_published = true;
 
-      if (isFollowing) {
-        filter.$or = [{ privacy: "public" }, { privacy: "followers" }];
+      if (viewerId) {
+        // Logged in - check if following
+        const isFollowing = await Follow.findOne({
+          where: {
+            follower_id: parseInt(viewerId),
+            following_id: parseInt(userId),
+          },
+        });
+
+        if (isFollowing) {
+          filter.$or = [{ privacy: "public" }, { privacy: "followers" }];
+        } else {
+          filter.privacy = "public";
+        }
       } else {
+        // Not logged in - only public videos
         filter.privacy = "public";
       }
-    } else {
-      // Not logged in - only public videos
-      filter.privacy = "public";
     }
 
     const videos = await Video.find(filter)
@@ -176,8 +218,48 @@ const UserService = {
 
     const total = await Video.countDocuments(filter);
 
+    // Enrich với is_liked và is_saved nếu có viewerId
+    let enrichedVideos = videos;
+    if (viewerId) {
+      const Like = require("../models/Like_mongo");
+      const Playlist = require("../models/Playlist_mongo");
+
+      const videoIds = videos.map((v) => v._id);
+
+      // Batch check likes
+      const userLikes = await Like.find({
+        user_id: parseInt(viewerId),
+        target_type: "video",
+        target_id: { $in: videoIds },
+      });
+      const likedVideoIds = new Set(
+        userLikes.map((like) => like.target_id.toString())
+      );
+
+      // Batch check saved
+      const userPlaylists = await Playlist.find({
+        user_id: parseInt(viewerId),
+      }).select("videos.video_id");
+
+      const savedVideoIds = new Set();
+      userPlaylists.forEach((playlist) => {
+        playlist.videos.forEach((video) => {
+          savedVideoIds.add(video.video_id.toString());
+        });
+      });
+
+      enrichedVideos = videos.map((video) => {
+        const videoObj = video.toObject ? video.toObject() : video;
+        return {
+          ...videoObj,
+          is_liked: likedVideoIds.has(video._id.toString()),
+          is_saved: savedVideoIds.has(video._id.toString()),
+        };
+      });
+    }
+
     return {
-      videos,
+      videos: enrichedVideos,
       page,
       limit,
       total,
@@ -298,12 +380,27 @@ const UserService = {
       .map((id) => videosMap[id.toString()])
       .filter((v) => v); // Loại bỏ videos không tồn tại
 
-    // Thêm is_liked flag cho mỗi video (tất cả đều là true vì đây là liked videos)
+    // Batch check saved - lấy tất cả playlists của user
+    const Playlist = require("../models/Playlist_mongo");
+
+    const userPlaylists = await Playlist.find({
+      user_id: parseInt(userId),
+    }).select("videos.video_id");
+
+    const savedVideoIds = new Set();
+    userPlaylists.forEach((playlist) => {
+      playlist.videos.forEach((video) => {
+        savedVideoIds.add(video.video_id.toString());
+      });
+    });
+
+    // Thêm is_liked và is_saved flag cho mỗi video
     const enrichedVideos = sortedVideos.map((video) => {
       const videoObj = video.toObject ? video.toObject() : video;
       return {
         ...videoObj,
         is_liked: true, // User đã like video này
+        is_saved: savedVideoIds.has(video._id.toString()),
       };
     });
 

@@ -204,8 +204,7 @@ export default function Page() {
       setValidationWarnings([
         `Video dài ${minutes}:${seconds
           .toString()
-          .padStart(2, "0")} (vượt quá ${
-          MAX_DURATION / 60
+          .padStart(2, "0")} (vượt quá ${MAX_DURATION / 60
         } phút). Vui lòng cắt video ngắn lại.`,
       ]);
     } else {
@@ -222,8 +221,7 @@ export default function Page() {
 
     if (trimmedDuration > MAX_DURATION) {
       alert(
-        `Phần cắt vẫn dài hơn ${
-          MAX_DURATION / 60
+        `Phần cắt vẫn dài hơn ${MAX_DURATION / 60
         } phút. Vui lòng chọn khoảng thời gian ngắn hơn.`
       );
       return;
@@ -521,6 +519,14 @@ export default function Page() {
         hashtags: hashtags.length > 0 ? hashtags : undefined,
       };
 
+      // Add scheduled_at if user selected schedule
+      if (formData.schedule === "schedule" && scheduleDate && scheduleTime) {
+        // Combine date and time into ISO string
+        const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
+        postData.scheduled_at = scheduledDateTime.toISOString();
+        console.log("📅 Scheduling post for:", scheduledDateTime);
+      }
+
       if (fileType === "video") {
         postData.video_url = urls[0].url;
         postData.thumbnail_url = urls[0].thumbnail || null;
@@ -531,7 +537,7 @@ export default function Page() {
         postData.video_url = urls[0].url;
         postData.thumbnail_url = urls[0].url;
         postData.duration = 1; // Set minimum duration for images
-        
+
         // Nếu có nhiều hơn 1 ảnh, lưu tất cả vào images array
         if (urls.length > 1) {
           postData.images = urls.map(img => ({
@@ -550,7 +556,13 @@ export default function Page() {
       console.log("Post created successfully:", response);
 
       // Show success message
-      alert("✅ Đăng bài thành công!");
+      if (formData.schedule === "schedule") {
+        const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
+        const formattedDate = scheduledDateTime.toLocaleString("vi-VN");
+        alert(`✅ Đã lên lịch đăng bài vào ${formattedDate}!`);
+      } else {
+        alert("✅ Đăng bài thành công!");
+      }
 
       // Redirect về profile của user để xem bài đăng mới
       // Thêm timestamp để force refresh
@@ -592,8 +604,7 @@ export default function Page() {
               <img
                 src={
                   user?.avatar_url ||
-                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${
-                    user?.username || "user"
+                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || "user"
                   }`
                 }
                 alt={user?.display_name || "Hồ sơ"}
@@ -611,9 +622,8 @@ export default function Page() {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-2xl bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.3)] transition-colors ${
-                isDragging ? "border-[#FE2C55] bg-pink-50" : "border-[#a4c7ff]"
-              }`}
+              className={`border-2 border-dashed rounded-2xl bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.3)] transition-colors ${isDragging ? "border-[#FE2C55] bg-pink-50" : "border-[#a4c7ff]"
+                }`}
             >
               <div className="flex flex-col items-center justify-center text-center py-16 px-6 gap-5 min-h-[360px]">
                 <div className="w-16 h-16 rounded-2xl border border-gray-200 flex items-center justify-center text-gray-700">
@@ -687,8 +697,7 @@ export default function Page() {
             <img
               src={
                 user?.avatar_url ||
-                `https://api.dicebear.com/7.x/avataaars/svg?seed=${
-                  user?.username || "user"
+                `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || "user"
                 }`
               }
               alt={user?.display_name || "Hồ sơ"}
@@ -1170,9 +1179,8 @@ export default function Page() {
                     className="absolute top-0 bottom-0 bg-[#FE2C55]/30 border-x-2 border-[#FE2C55]"
                     style={{
                       left: `${(trimStart / videoDuration) * 100}%`,
-                      right: `${
-                        ((videoDuration - trimEnd) / videoDuration) * 100
-                      }%`,
+                      right: `${((videoDuration - trimEnd) / videoDuration) * 100
+                        }%`,
                     }}
                   />
 

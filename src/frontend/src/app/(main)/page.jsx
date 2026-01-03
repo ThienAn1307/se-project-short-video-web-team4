@@ -48,9 +48,9 @@ export default function HomePage() {
     } catch (error) {
       // Chỉ log warning thay vì error vì đây là trường hợp expected (user không tồn tại)
       const status = error?.response?.status;
-      if (status === 404 || status === 500) {
+      if (status === 404 || status === 403 || status === 500) {
         console.warn(
-          `User ${userId} not found in database, using fallback avatar`
+          `User ${userId} not found or inaccessible (${status}), using fallback avatar`
         );
       } else {
         console.error(
@@ -88,8 +88,9 @@ export default function HomePage() {
   // Map dữ liệu từ backend (async để fetch user info)
   const mapVideoData = async (v) => {
     // Check if this is Photo Mode (has images array)
-    const isPhotoMode = v.images && Array.isArray(v.images) && v.images.length > 0;
-    
+    const isPhotoMode =
+      v.images && Array.isArray(v.images) && v.images.length > 0;
+
     // Validate video URL - ensure it's actually a video, not an image
     let videoUrl = v.video_url;
     let thumbnailUrl = v.thumbnail_url;
@@ -104,7 +105,10 @@ export default function HomePage() {
 
       // If video_url looks like an image URL, try to fix it
       if (!isVideoUrl(videoUrl)) {
-        console.warn("Invalid video URL detected (looks like image):", videoUrl);
+        console.warn(
+          "Invalid video URL detected (looks like image):",
+          videoUrl
+        );
         // Try to swap if thumbnail looks like video
         if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
           console.log("Swapping video and thumbnail URLs");
@@ -120,16 +124,22 @@ export default function HomePage() {
         }
       }
     } else {
-      console.log("Photo Mode detected for:", v._id, "images count:", v.images.length);
+      console.log(
+        "Photo Mode detected for:",
+        v._id,
+        "images count:",
+        v.images.length
+      );
     }
 
     // Fetch thông tin user thực
     const userInfo = await fetchUserInfo(v.user_id);
 
-    // Backend đã enrich data với is_liked và is_following (nếu user đã login)
+    // Backend đã enrich data với is_liked, is_following, và is_saved (nếu user đã login)
     // Không cần gọi API check riêng nữa
     const isLiked = v.is_liked || false;
     const isFollowing = v.is_following || false;
+    const isSaved = v.is_saved || false;
 
     return {
       id: v._id,
@@ -143,7 +153,10 @@ export default function HomePage() {
       title: v.title || "",
       caption: v.description || "",
       videoUrl: videoUrl || "", // Empty for Photo Mode
-      imageUrl: thumbnailUrl || (isPhotoMode && v.images[0]?.url) || "https://via.placeholder.com/400x600?text=No+Thumbnail",
+      imageUrl:
+        thumbnailUrl ||
+        (isPhotoMode && v.images[0]?.url) ||
+        "https://via.placeholder.com/400x600?text=No+Thumbnail",
       images: v.images || [], // Thêm mảng ảnh cho Photo Mode
       music: v.music
         ? `${v.music.title} - ${v.music.artist}`
@@ -153,6 +166,7 @@ export default function HomePage() {
       shares: v.shares_count || 0,
       saves: 0,
       isLiked: isLiked,
+      isSaved: isSaved,
       isFollowing: isFollowing,
     };
   };
@@ -164,11 +178,30 @@ export default function HomePage() {
       try {
         const data = await videoService.getFeed(1);
 
+        // Debug logging
+        console.log("🔍 Feed API Response:", data);
+        if (data && data.data && data.data.length > 0) {
+          console.log("🔍 First video is_liked:", data.data[0].is_liked);
+          console.log(
+            "🔍 First video is_following:",
+            data.data[0].is_following
+          );
+          console.log("🔍 First video is_saved:", data.data[0].is_saved);
+        }
+
         if (data && data.data) {
           // Map video data với async (để fetch user info)
           const mappedPromises = data.data.map((v) => mapVideoData(v));
           const mappedResults = await Promise.all(mappedPromises);
           const mappedVideos = mappedResults.filter((v) => v !== null); // Filter out invalid videos
+
+          // Debug mapped videos
+          if (mappedVideos.length > 0) {
+            console.log(
+              "🔍 First mapped video isLiked:",
+              mappedVideos[0].isLiked
+            );
+          }
 
           setVideos(mappedVideos);
 

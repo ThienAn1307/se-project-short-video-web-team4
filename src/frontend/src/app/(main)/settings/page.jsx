@@ -17,7 +17,7 @@ export default function Page() {
     confirmPassword: "",
   });
   const [passwordErrors, setPasswordErrors] = useState({});
-  
+
   // State cho show/hide password
   const [showPassword, setShowPassword] = useState({
     current: false,
@@ -50,18 +50,17 @@ export default function Page() {
 
   const loadSettings = async () => {
     try {
-      // TODO: Uncomment khi Backend có sẵn endpoints
-      // const privacySettings = await settingsService.getPrivacySettings();
-      // setIsPrivateAccount(privacySettings.data.isPrivate);
+      const privacySettings = await settingsService.getPrivacySettings();
+      setIsPrivateAccount(privacySettings.data.isPrivate);
 
+      // TODO: Uncomment khi Backend có sẵn endpoints
       // const notificationSettings = await settingsService.getNotificationSettings();
       // setNotifications(notificationSettings.data);
 
       // const blockedUsersData = await settingsService.getBlockedUsers();
       // setBlockedUsers(blockedUsersData.data);
 
-      // Mock data cho demo
-      setIsPrivateAccount(false);
+      // Mock data cho demo notifications và blocked users
       setNotifications({
         likes: true,
         comments: true,
@@ -125,7 +124,7 @@ export default function Page() {
   // Handle Password Change
   const handlePasswordChange = async (e) => {
     e.preventDefault();
-    
+
     if (!validatePassword()) {
       return;
     }
@@ -134,14 +133,10 @@ export default function Page() {
     setMessage({ type: "", text: "" });
 
     try {
-      // TODO: Uncomment khi Backend có endpoint PUT /api/users/password
-      // await settingsService.updatePassword({
-      //   currentPassword: passwordData.currentPassword,
-      //   newPassword: passwordData.newPassword,
-      // });
-
-      // Mock success
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await settingsService.updatePassword({
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      });
 
       setMessage({
         type: "success",
@@ -167,17 +162,15 @@ export default function Page() {
   const handlePrivacyToggle = async () => {
     const newValue = !isPrivateAccount;
     setIsPrivateAccount(newValue);
-    
-    try {
-      // TODO: Uncomment khi Backend có endpoint PUT /api/users/settings/privacy
-      // await settingsService.updatePrivacySettings({ isPrivate: newValue });
 
-      // Mock success
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      
+    try {
+      await settingsService.updatePrivacySettings({ isPrivate: newValue });
+
       setMessage({
         type: "success",
-        text: `Tài khoản ${newValue ? "riêng tư" : "công khai"} đã được cập nhật`,
+        text: `Tài khoản ${
+          newValue ? "riêng tư" : "công khai"
+        } đã được cập nhật`,
       });
     } catch (error) {
       setIsPrivateAccount(!newValue);
@@ -241,7 +234,7 @@ export default function Page() {
     }
 
     setLoading(true);
-    
+
     try {
       // TODO: Uncomment khi Backend có endpoint DELETE /api/users/account
       // await settingsService.deleteAccount();
@@ -345,7 +338,10 @@ export default function Page() {
                             ...passwordData,
                             currentPassword: e.target.value,
                           });
-                          setPasswordErrors({ ...passwordErrors, currentPassword: "" });
+                          setPasswordErrors({
+                            ...passwordErrors,
+                            currentPassword: "",
+                          });
                         }}
                         className={`w-full px-4 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent ${
                           passwordErrors.currentPassword
@@ -356,17 +352,47 @@ export default function Page() {
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPassword({ ...showPassword, current: !showPassword.current })}
+                        onClick={() =>
+                          setShowPassword({
+                            ...showPassword,
+                            current: !showPassword.current,
+                          })
+                        }
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                       >
                         {showPassword.current ? (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                            />
                           </svg>
                         ) : (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                            />
                           </svg>
                         )}
                       </button>
@@ -395,7 +421,10 @@ export default function Page() {
                             ...passwordData,
                             newPassword: e.target.value,
                           });
-                          setPasswordErrors({ ...passwordErrors, newPassword: "" });
+                          setPasswordErrors({
+                            ...passwordErrors,
+                            newPassword: "",
+                          });
                         }}
                         className={`w-full px-4 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent ${
                           passwordErrors.newPassword
@@ -406,17 +435,47 @@ export default function Page() {
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPassword({ ...showPassword, new: !showPassword.new })}
+                        onClick={() =>
+                          setShowPassword({
+                            ...showPassword,
+                            new: !showPassword.new,
+                          })
+                        }
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                       >
                         {showPassword.new ? (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                            />
                           </svg>
                         ) : (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                            />
                           </svg>
                         )}
                       </button>
@@ -459,17 +518,47 @@ export default function Page() {
                       />
                       <button
                         type="button"
-                        onClick={() => setShowPassword({ ...showPassword, confirm: !showPassword.confirm })}
+                        onClick={() =>
+                          setShowPassword({
+                            ...showPassword,
+                            confirm: !showPassword.confirm,
+                          })
+                        }
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
                       >
                         {showPassword.confirm ? (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                            />
                           </svg>
                         ) : (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                            />
                           </svg>
                         )}
                       </button>
@@ -507,8 +596,9 @@ export default function Page() {
                         Tài khoản riêng tư
                       </h3>
                       <p className="text-sm text-gray-600">
-                        Với tài khoản riêng tư, chỉ những người dùng được bạn phê
-                        duyệt mới có thể follow bạn và xem các video của bạn.
+                        Với tài khoản riêng tư, chỉ những người dùng được bạn
+                        phê duyệt mới có thể follow bạn và xem các video của
+                        bạn.
                       </p>
                     </div>
                     <button
@@ -539,7 +629,8 @@ export default function Page() {
                     {
                       key: "likes",
                       label: "Thích",
-                      description: "Nhận thông báo khi có người thích video của bạn",
+                      description:
+                        "Nhận thông báo khi có người thích video của bạn",
                     },
                     {
                       key: "comments",
@@ -612,9 +703,7 @@ export default function Page() {
                         d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
                       />
                     </svg>
-                    <p className="mt-4 text-gray-600">
-                      Bạn chưa chặn ai
-                    </p>
+                    <p className="mt-4 text-gray-600">Bạn chưa chặn ai</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -663,7 +752,8 @@ export default function Page() {
                   </h3>
                   <p className="text-sm text-red-700 mb-4">
                     Sau khi xóa tài khoản, tất cả dữ liệu của bạn sẽ bị xóa vĩnh
-                    viễn và không thể khôi phục. Hãy chắc chắn về quyết định này.
+                    viễn và không thể khôi phục. Hãy chắc chắn về quyết định
+                    này.
                   </p>
                   <button
                     onClick={() => setShowDeleteModal(true)}

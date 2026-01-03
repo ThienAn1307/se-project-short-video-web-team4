@@ -85,6 +85,17 @@ const videoSchema = new mongoose.Schema(
       artist: String,
       url: String,
     },
+    // Scheduled post fields
+    scheduled_at: {
+      type: Date,
+      default: null,
+      index: true, // For querying scheduled posts
+    },
+    is_published: {
+      type: Boolean,
+      default: true, // true = published immediately, false = scheduled
+      index: true,
+    },
   },
   {
     timestamps: true,

@@ -58,6 +58,33 @@ const User = sequelize.define(
       type: DataTypes.INTEGER,
       defaultValue: 0,
     },
+    // Privacy Settings
+    is_private: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    // Notification Settings
+    notif_likes: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true,
+    },
+    notif_comments: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true,
+    },
+    notif_new_followers: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true,
+    },
+    notif_mentions_tags: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true,
+    },
+    // Blocked Users (JSON array of user IDs)
+    blocked_users: {
+      type: DataTypes.JSON,
+      defaultValue: [],
+    },
   },
   {
     tableName: "users",
