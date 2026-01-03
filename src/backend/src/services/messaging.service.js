@@ -61,30 +61,39 @@ exports.getMessages = async (conversationId, limit = 50, cursor = null) => {
 // };
 
 exports.sendMessage = async (conversationId, senderId, { text, attachments }) => {
-    // 1. Tạo tin nhắn mới (Bỏ qua session)
     const message = new Message({
         conversation: conversationId,
         sender: senderId,
         text,
         attachments,
-        readBy: [senderId] // Người gửi auto xem
+        readBy: [senderId] 
     });
 
-    await message.save(); // Lưu tin nhắn
+    await message.save(); 
 
-    // 2. Cập nhật Conversation: tin nhắn cuối cùng & thời gian (Bỏ qua session)
     await Conversation.findByIdAndUpdate(conversationId, {
         lastMessageAt: new Date(),
-        // Nếu có trường lastMessagePreview thì cập nhật ở đây
+        lastMessage: {
+            text: text || (attachments.length ? 'Đã gửi file đính kèm' : ''),
+            sender: senderId,
+            readBy: [senderId],
+            createdAt: new Date()
+        }
     });
 
     return message;
 };
 
 exports.markMessagesRead = async (conversationId, userId) => {
-    // add userId to readBy array for all messages in conversation
-    return Message.updateMany(
+    await Message.updateMany(
         { conversation: conversationId, readBy: { $ne: userId } },
         { $addToSet: { readBy: userId } }
     );
+
+    await Conversation.updateOne(
+        { _id: conversationId, "lastMessage.readBy": { $ne: userId } },
+        { $addToSet: { "lastMessage.readBy": userId } }
+    );
+    
+    return true;
 };

@@ -29,19 +29,29 @@ const ConversationList = ({ conversations, selectedId, onSelect, isOpen }) => {
               <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-200 border border-gray-100">
                 <img src={conv.avatar || "/default-avatar.png"} alt={conv.name} className="w-full h-full object-cover" />
               </div>
-              {/* Giả lập online status (sau này có thể nối socket presence) */}
-              <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></div>
             </div>
             
             <div className="flex-1 min-w-0">
               <div className="flex justify-between items-baseline">
-                 <h3 className="font-bold text-gray-900 truncate pr-2 text-base">{conv.name}</h3>
-                 <span className="text-xs text-gray-500 whitespace-nowrap">{conv.time}</span>
+                 <h3 className={`truncate pr-2 text-base ${conv.isUnread ? 'font-bold text-black' : 'font-semibold text-gray-900'}`}>
+                    {conv.name}
+                 </h3>
+                 <span className={`text-xs whitespace-nowrap ${conv.isUnread ? 'font-bold text-black' : 'text-gray-500'}`}>
+                    {conv.time}
+                 </span>
               </div>
-              <p className={`text-sm truncate ${conv.id === selectedId ? 'text-gray-900 font-medium' : 'text-gray-500'}`}>
+              {/* Logic in đậm tin nhắn nếu chưa đọc */}
+              <p className={`text-sm truncate ${
+                  conv.isUnread 
+                    ? 'text-black font-bold' // Chưa xem: Đậm đen
+                    : conv.id === selectedId ? 'text-gray-900 font-medium' : 'text-gray-500' // Đã xem: Xám
+              }`}>
                 {conv.lastMessage || "Bắt đầu trò chuyện"}
               </p>
             </div>
+            {conv.isUnread && (
+                <div className="w-3 h-3 bg-[#FE2C55] rounded-full flex-shrink-0 ml-1"></div>
+            )}
           </div>
         ))}
       </div>

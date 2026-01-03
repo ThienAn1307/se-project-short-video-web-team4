@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Image as ImageIcon, Smile, Send, ArrowLeft , Loader2 } from 'lucide-react';
+import { Send, ArrowLeft } from 'lucide-react';
 
 const ChatWindow = ({ 
     activeChat, 
@@ -10,24 +10,20 @@ const ChatWindow = ({
     onBack, 
     isOpen, 
     currentUserId,
-    onUploadFile,
     isTyping,          
     onTypingStart,   
     onTypingStop,      
-    isUploading
 }) => {
   const scrollRef = useRef(null);
-  const fileInputRef = useRef(null);
   const router = useRouter(); 
   const [inputText, setInputText] = useState("");
-  const typingTimeoutRef = useRef(null); // Ref để debounce typing
+  const typingTimeoutRef = useRef(null); 
 
-  // Auto scroll logic (thêm isTyping vào dependency để khi hiện typing nó cũng scroll)
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, activeChat, isTyping, isUploading]);
+    }, [messages, activeChat, isTyping]);
 
   const handleViewProfile = (e) => {
     e.stopPropagation(); 
@@ -41,29 +37,18 @@ const ChatWindow = ({
     if (!inputText.trim()) return;
     onSendMessage(inputText);
     setInputText("");
-    if (onTypingStop) onTypingStop(); // Stop typing ngay khi gửi
+    if (onTypingStop) onTypingStop();
   };
 
-  // Xử lý Typing logic
   const handleInputChange = (e) => {
       setInputText(e.target.value);
 
-      // Nếu đang gõ -> Gửi signal start
       if (onTypingStart) onTypingStart();
 
-      // Debounce: Sau 2s không gõ thì gửi signal stop
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
           if (onTypingStop) onTypingStop();
       }, 2000);
-  };
-
-  const handleFileSelect = async (e) => {
-    const files = Array.from(e.target.files);
-    if(files.length > 0 && onUploadFile) {
-        await onUploadFile(files[0]); 
-    }
-    if(fileInputRef.current) fileInputRef.current.value = '';
   };
 
   if (!activeChat) {
@@ -130,9 +115,7 @@ const ChatWindow = ({
               
               return (
               <div key={index} className={`flex gap-3 ${isMe ? 'justify-end' : 'justify-start items-start'}`}>
-                  {/* items-start để avatar nằm trên cùng ngang với tin nhắn */}
                   
-                  {/* Avatar người khác */}
                   {!isMe && (
                       <div 
                         onClick={handleViewProfile}
@@ -143,15 +126,6 @@ const ChatWindow = ({
                   )}
 
                   <div className={`max-w-[75%] md:max-w-[70%] space-y-2 flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                      {msg.attachments?.map((url, i) => (
-                          <div key={i} className="rounded-xl overflow-hidden border border-gray-200 bg-black relative group cursor-pointer w-[180px] md:w-[200px]">
-                              {url.match(/\.(mp4|webm|mov)$/i) ? (
-                                  <video src={url} controls className="w-full h-full object-cover" />
-                              ) : (
-                                  <img src={url} alt="attachment" className="w-full h-auto object-cover" />
-                              )}
-                          </div>
-                      ))}
 
                       {msg.text && (
                           <div className={`p-3 px-4 rounded-2xl text-[15px] leading-relaxed break-words ${
@@ -171,15 +145,6 @@ const ChatWindow = ({
               </div>
           )})}
 
-          {/* Uploading Indicator */}
-          {isUploading && (
-              <div className="flex justify-end gap-2 items-center mr-4">
-                  <span className="text-xs text-gray-400">Đang gửi file...</span>
-                  <Loader2 className="animate-spin text-[#FE2C55]" size={20} />
-              </div>
-          )}
-
-          {/* --- TYPING INDICATOR UI --- */}
           {isTyping && (
              <div className="flex gap-3 justify-start items-start">
                  <div className="w-8 h-8 rounded-full overflow-hidden bg-gray-200 mt-1 flex-shrink-0">
@@ -199,37 +164,19 @@ const ChatWindow = ({
       {/* --- FOOTER --- */}
       <div className="p-3 md:p-4 border-t border-gray-200 bg-white shrink-0">
           <div className="flex items-center gap-2 md:gap-3 bg-gray-100 rounded-full px-2 py-2">
-              <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  className="hidden" 
-                  accept="image/*,video/*"
-                  onChange={handleFileSelect}
-                  disabled={isUploading}
-              />
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className={`p-2 rounded-full transition-colors ${isUploading ? 'text-gray-300' : 'text-gray-600 hover:bg-gray-200'}`}
-                disabled={isUploading}
-              >
-                  <ImageIcon size={22} />
-              </button>
               
               <input 
                   type="text" 
                   value={inputText}
-                  onChange={handleInputChange} // Sử dụng hàm mới có logic Typing
+                  onChange={handleInputChange} 
                   placeholder="Gửi tin nhắn..." 
                   className="flex-1 bg-transparent border-none outline-none text-sm font-medium placeholder-gray-500 text-gray-900 ml-2"
                   onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                  disabled={isUploading}
               />
-
-              {/* <button className="hidden md:block p-2 text-gray-600 hover:bg-gray-200 rounded-full transition-colors"><Smile size={22} /></button> */}
               
               <button 
                 onClick={handleSend}
-                disabled={!inputText.trim() || isUploading}
+                disabled={!inputText.trim()}
                 className={`p-2 rounded-full transition-colors ${inputText.trim() ? 'text-[#FE2C55] hover:bg-pink-50' : 'text-gray-400'}`}
               >
                   <Send size={22} />

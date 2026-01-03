@@ -90,11 +90,6 @@ const startServer = async () => {
     }
   });
 
-  // Import Models & Service để xử lý logic chat
-  const Conversation = require('./models/Conversation_mongo');
-  const Message = require('./models/Message_mongo');
-  const messagingService = require("./services/messaging.service");
-
   io.on("connection", (socket) => {
     const userId = socket.user.id;
     socket.join(`user:${userId}`);

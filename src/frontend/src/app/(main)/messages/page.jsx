@@ -3,7 +3,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import ConversationList from '../../../components/messages/ConversationList';
 import ChatWindow from '../../../components/messages/ChatWindow';
 import { messageService } from '../../../services/messageService';
-import { uploadService } from '../../../services/uploadService';
 import io from 'socket.io-client';
 
 const SOCKET_URL = "http://localhost:5000"; 
@@ -15,10 +14,7 @@ export default function MessagesPage() {
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
-  const [isTyping, setIsTyping] = useState(false); // State Typing
-
-  // Thêm state này để hiển thị loading
-  const [isUploading, setIsUploading] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
 
   const socketRef = useRef(null);
 
@@ -42,12 +38,19 @@ export default function MessagesPage() {
           const res = await messageService.getConversations({ limit: 20 });
           const formatted = res.map(c => {
               const partnerId = c.participants.find(pid => String(pid) !== String(user.user_id || user.id));
+
+              const lastMsg = c.lastMessage || {};
+              const isMyMessage = String(lastMsg.sender) === String(user.user_id || user.id);
+              const isRead = lastMsg.readBy?.includes(user.user_id || user.id);
+              const isUnread = !isMyMessage && !isRead;
+
               return {
                   id: c._id,
                   name: `User ${partnerId}`,
                   avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${partnerId}`,
-                  lastMessage: "...", 
+                  lastMessage: lastMsg.text || (lastMsg.createdAt ? "Đã gửi một file" : "Bắt đầu trò chuyện"),
                   time: new Date(c.lastMessageAt).toLocaleDateString('vi-VN'),
+                  isUnread: isUnread,
                   raw: c
               };
           });
@@ -70,7 +73,7 @@ export default function MessagesPage() {
       setSelectedChatId(id);
       setShowChatOnMobile(true);
       fetchMessages(id);
-      setIsTyping(false); // Reset typing state khi đổi chat
+      setIsTyping(false); 
   };
 
   const fetchMessages = async (convId) => {
@@ -91,17 +94,24 @@ export default function MessagesPage() {
           }
       };
 
-      const handleRead = ({ userId }) => {
+      const handleRead = ({ conversationId, userId }) => {
            setMessages(prev => prev.map(m => {
                const currentReadBy = m.readBy || [];
                if (!currentReadBy.includes(userId)) return { ...m, readBy: [...currentReadBy, userId] };
                return m;
            }));
+
+           setConversations(prev => prev.map(c => {
+               if (c.id === conversationId) {
+                   if (String(userId) === String(currentUser?.user_id || currentUser?.id)) {
+                       return { ...c, isUnread: false };
+                   }
+               }
+               return c;
+           }));
       };
 
-      // --- LOGIC TYPING SOCKET ---
       const handleTypingStart = ({ conversationId, userId }) => {
-          // Chỉ hiện nếu người gõ KHÁC mình và ĐÚNG phòng chat
           if (conversationId === selectedChatId && String(userId) !== String(currentUser?.user_id || currentUser?.id)) {
              setIsTyping(true);
           }
@@ -124,41 +134,15 @@ export default function MessagesPage() {
       };
   }, [selectedChatId, currentUser]);
 
-  const handleSendMessage = async (text, attachments = []) => {
-     if (!selectedChatId || !socketRef.current) return;
-     socketRef.current.emit("message:send", { conversationId: selectedChatId, text, attachments });
-     // Quan trọng: Gửi xong thì báo dừng gõ luôn
-     socketRef.current.emit("typing:stop", { conversationId: selectedChatId });
-     fetchConversations(); 
-  };
-
-  const handleUploadAndSend = async (file) => {
-      if (!file) return;
-      setIsUploading(true); // Bật loading
-      try {
-          let result;
-          if (file.type.startsWith('video/')) {
-               result = await uploadService.uploadVideo(file); 
-          } else {
-               // Hàm này giờ đã tồn tại trong uploadService
-               result = await uploadService.uploadImage(file); 
-          }
-
-          if (result && result.url) {
-              handleSendMessage("", [result.url]);
-          }
-      } catch (error) {
-          console.error("Upload failed", error);
-          alert("Gửi file thất bại: " + error.message);
-      } finally {
-          setIsUploading(false); // Tắt loading dù thành công hay thất bại
-      }
+  const handleSendMessage = async (text) => {
+    if (!selectedChatId || !socketRef.current) return;
+    socketRef.current.emit("message:send", { conversationId: selectedChatId, text, attachments: [] });
+    socketRef.current.emit("typing:stop", { conversationId: selectedChatId });
+    fetchConversations(); 
   };
 
   const activeChat = conversations.find(c => c.id === selectedChatId);
 
-  // --- RENDER ---
-  // Sử dụng h-screen để ép full màn hình, khắc phục lỗi hụt layout
   return (
     <div className="flex w-full h-screen bg-white overflow-hidden">
       
@@ -176,10 +160,7 @@ export default function MessagesPage() {
          onSendMessage={handleSendMessage}
          onBack={() => setShowChatOnMobile(false)}
          isOpen={showChatOnMobile}
-         onUploadFile={handleUploadAndSend}
-         // Truyền props Typing xuống
          isTyping={isTyping}
-         isUploading={isUploading}
          onTypingStart={() => socketRef.current?.emit("typing:start", { conversationId: selectedChatId })}
          onTypingStop={() => socketRef.current?.emit("typing:stop", { conversationId: selectedChatId })}
       />
