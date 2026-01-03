@@ -12,7 +12,6 @@ import {
   Settings
 } from "lucide-react";
 
-// Cấu hình menu dựa trên ảnh: Tổng quan hệ thống
 const navSections = [
   {
     title: "Quản lý",
