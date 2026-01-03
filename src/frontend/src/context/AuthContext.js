@@ -22,19 +22,29 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }, []);
 
-  const login = (accessToken, refreshToken, userData) => {
-    localStorage.setItem("accessToken", accessToken);
-    localStorage.setItem("refreshToken", refreshToken);
-    localStorage.setItem("user", JSON.stringify(userData));
+  const login = async ({ username, password }) => {
+    const res = await fetch("http://localhost:5000/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+
+    const data = await res.json();
+    console.log(data);
+    if (!res.ok) {
+      throw new Error(data.message || "Đăng nhập thất bại");
+    }
+
+    localStorage.setItem("accessToken", data.accessToken);
+    localStorage.setItem("user", JSON.stringify(data.user));
     
-    setToken(accessToken);
-    setUser(userData);
+    setToken(data.accessToken);
+    setUser(data.user);
     router.push("/");
   };
 
   const logout = () => {
     localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
     localStorage.removeItem("user");
     
     setToken(null);
@@ -42,8 +52,15 @@ export function AuthProvider({ children }) {
     router.push("/"); // Về feed thay vì login
   };
 
+  // Cập nhật thông tin user trong state và localStorage (không cần đăng nhập lại)
+  const updateUser = (updatedUserData) => {
+    const newUser = { ...user, ...updatedUserData };
+    localStorage.setItem("user", JSON.stringify(newUser));
+    setUser(newUser);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoggedIn: !!user, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, updateUser, isLoggedIn: !!user, loading }}>
       {children}
     </AuthContext.Provider>
   );

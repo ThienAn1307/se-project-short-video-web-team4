@@ -100,7 +100,7 @@ const UserService = {
     },
 
     // Lấy danh sách video của user
-    async getUserVideos(userId, { page = 1, limit = 10 }) {
+    async getUserVideos(userId, { page = 1, limit = 10, includePrivate = false }) {
         // Kiểm tra user có tồn tại không
         const user = await User.findByPk(userId);
         if (!user) {
@@ -109,20 +109,23 @@ const UserService = {
 
         const skip = (page - 1) * limit;
 
-        const videos = await Video.find({
+        // Build query filter
+        const filter = {
             user_id: parseInt(userId),
-            is_deleted: false,
-            is_public: true
-        })
+            is_deleted: false
+        };
+        
+        // Nếu không phải chính chủ, chỉ lấy public videos
+        if (!includePrivate) {
+            filter.is_public = true;
+        }
+
+        const videos = await Video.find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit);
 
-        const total = await Video.countDocuments({
-            user_id: parseInt(userId),
-            is_deleted: false,
-            is_public: true
-        });
+        const total = await Video.countDocuments(filter);
 
         return {
             videos,

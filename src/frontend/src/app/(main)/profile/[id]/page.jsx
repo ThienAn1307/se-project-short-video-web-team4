@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutGrid,
@@ -9,129 +9,45 @@ import {
   Share2,
   PlayCircle,
   ArrowLeft,
+  ListVideo,
+  UserPlus,
+  UserCheck,
+  Pencil,
+  MessageCircle,
 } from "lucide-react";
 import VideoCard from "../../../../components/video/VideoCard";
-
-const buildMockVideos = (profileId) => {
-  const avatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileId)}`;
-  return [
-    {
-      id: 1,
-      title: "Meerkat vibes",
-      views: 140,
-      videoUrl: "https://res.cloudinary.com/demo/video/upload/ar_9:16,c_fill/v1652433066/samples/cld-sample-video.mp4",
-      imageUrl: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=80",
-      username: profileId,
-      caption: "Meerkat đang nhìn gì thế?",
-      music: "Calm beat",
-      likes: 1200,
-      comments: 220,
-      saves: 80,
-      shares: 40,
-      avatarUrl: avatar,
-      isLiked: false,
-      isFollowing: true,
-    },
-    {
-      id: 2,
-      title: "Sóng biển",
-      views: 30,
-      videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80",
-      username: profileId,
-      caption: "Sóng chiều hiền hòa",
-      music: "Ocean sounds",
-      likes: 3200,
-      comments: 640,
-      saves: 140,
-      shares: 90,
-      avatarUrl: avatar,
-      isLiked: true,
-      isFollowing: true,
-    },
-    {
-      id: 3,
-      title: "Abstract wave",
-      views: 520,
-      videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-      imageUrl: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=80",
-      username: profileId,
-      caption: "Chuyển động 3D mượt",
-      music: "Chill synth",
-      likes: 4200,
-      comments: 900,
-      saves: 240,
-      shares: 180,
-      avatarUrl: avatar,
-      isLiked: false,
-      isFollowing: true,
-    },
-    {
-      id: 4,
-      title: "Abstract wave",
-      views: 520,
-      videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-      imageUrl: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=80",
-      username: profileId,
-      caption: "Chuyển động 3D mượt",
-      music: "Chill synth",
-      likes: 4200,
-      comments: 900,
-      saves: 240,
-      shares: 180,
-      avatarUrl: avatar,
-      isLiked: false,
-      isFollowing: true,
-    },
-    {
-      id: 5,
-      title: "Sóng biển",
-      views: 30,
-      videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80",
-      username: profileId,
-      caption: "Sóng chiều hiền hòa",
-      music: "Ocean sounds",
-      likes: 3200,
-      comments: 640,
-      saves: 140,
-      shares: 90,
-      avatarUrl: avatar,
-      isLiked: true,
-      isFollowing: true,
-    },
-    {
-      id: 6,
-      title: "Sóng biển",
-      views: 30,
-      videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80",
-      username: profileId,
-      caption: "Sóng chiều hiền hòa",
-      music: "Ocean sounds",
-      likes: 3200,
-      comments: 640,
-      saves: 140,
-      shares: 90,
-      avatarUrl: avatar,
-      isLiked: true,
-      isFollowing: true,
-    },
-  ];
-};
+import { userService } from "../../../../services/userService";
+import { interactionService } from "../../../../services/interactionService";
+import { postService } from "../../../../services/postService";
+import { messageService } from "../../../../services/messageService";
+import { useAuth } from "../../../../context/AuthContext";
 
 const tabs = [
   { key: "videos", label: "Video", icon: LayoutGrid },
-  { key: "favorites", label: "Yêu thích", icon: Bookmark },
   { key: "liked", label: "Đã thích", icon: Heart },
+  { key: "playlists", label: "Playlists", icon: ListVideo },
 ];
 
 export default function ProfilePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const params = useParams();
+  const { user: currentUser } = useAuth();
+  
   const [activeTab, setActiveTab] = useState("videos");
   const [sortKey, setSortKey] = useState("trending");
+  const [profileData, setProfileData] = useState(null);
+  const [userVideos, setUserVideos] = useState([]);
+  const [likedVideos, setLikedVideos] = useState([]);
+  const [playlists, setPlaylists] = useState([]);
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState(null);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+  const [totalLikes, setTotalLikes] = useState(0);
+  const [showCopyNotification, setShowCopyNotification] = useState(false);
+  
   const DEFAULT_PROFILE_ID = "concudautrencanhcay";
   const profileId = Array.isArray(params?.id)
     ? params?.id[0]
@@ -139,18 +55,339 @@ export default function ProfilePage() {
 
   const viewMode = searchParams.get("view"); // "feed" khi mở như home feed
   const feedType = searchParams.get("type") || activeTab;
+  const refreshParam = searchParams.get("refresh"); // Trigger refresh after upload
 
-  const preparedVideos = useMemo(() => buildMockVideos(profileId), [profileId]);
-  const preparedLiked = useMemo(() => buildMockVideos(`${profileId}-liked`).reverse(), [profileId]);
+  // Check if viewing own profile - compare with numeric ID
+  const numericProfileId = parseInt(profileId);
+  const isOwnProfile = useMemo(() => {
+    if (!currentUser || isNaN(numericProfileId)) {
+      console.log('=== isOwnProfile Check (EARLY RETURN) ===');
+      console.log('Current User:', currentUser);
+      console.log('Numeric Profile ID:', numericProfileId);
+      console.log('NaN check:', isNaN(numericProfileId));
+      console.log('==========================================');
+      return false;
+    }
+    const isOwn = currentUser.id === numericProfileId;
+    console.log('=== isOwnProfile Check ===');
+    console.log('Current User:', JSON.stringify(currentUser));
+    console.log('Current User ID (type):', typeof currentUser.id, currentUser.id);
+    console.log('Profile ID from URL (type):', typeof numericProfileId, numericProfileId);
+    console.log('Comparison (===):', currentUser.id === numericProfileId);
+    console.log('Comparison (==):', currentUser.id == numericProfileId);
+    console.log('Is Own Profile:', isOwn);
+    console.log('========================');
+    return isOwn;
+  }, [currentUser, numericProfileId]);
+
+  // Debug logging
+  useEffect(() => {
+    console.log('=== Profile Debug (Full Data) ===');
+    console.log('Current User:', currentUser);
+    console.log('Profile Data:', profileData);
+    console.log('Profile ID from URL:', profileId, '(numeric:', numericProfileId, ')');
+    console.log('Is Own Profile:', isOwnProfile);
+    console.log('==================================');
+  }, [currentUser, profileData, profileId, numericProfileId, isOwnProfile]);
+
+  // Fetch user profile data
+  useEffect(() => {
+    const fetchProfileData = async () => {
+      try {
+        setLoading(true);
+        setProfileError(null);
+        
+        // Validate profileId is a number (backend only accepts numeric IDs)
+        const numericId = parseInt(profileId);
+        if (isNaN(numericId)) {
+          console.error('Invalid profile ID (must be numeric):', profileId);
+          setProfileError('ID người dùng không hợp lệ');
+          return;
+        }
+        
+        const response = await userService.getUserProfile(numericId);
+        setProfileData(response.data);
+        
+        // Get followers count
+        const followersRes = await userService.getFollowers(numericId, { limit: 1 });
+        setFollowersCount(followersRes.total || 0);
+        
+        // Get following count
+        const followingRes = await userService.getFollowing(numericId, { limit: 1 });
+        setFollowingCount(followingRes.total || 0);
+        
+        // Check if current user is following this profile
+        if (currentUser && currentUser.id !== numericId) {
+          // TODO: Add API to check if following
+          setIsFollowing(false);
+        }
+      } catch (error) {
+        console.error("Error fetching profile:", error);
+        // Check if user not found (404 or 500 with "User not found")
+        if (error.response?.status === 404 || error.response?.status === 500) {
+          setProfileError('Không tìm thấy người dùng');
+        } else {
+          setProfileError('Đã xảy ra lỗi khi tải thông tin người dùng');
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (profileId) {
+      fetchProfileData();
+    }
+  }, [profileId, currentUser, refreshParam]); // Add refreshParam to trigger re-fetch
+
+  // Fetch user videos
+  useEffect(() => {
+    const fetchUserVideos = async () => {
+      try {
+        const numericId = parseInt(profileId);
+        if (isNaN(numericId)) return;
+        
+        console.log('=== Fetching user videos for userId:', numericId);
+        const response = await userService.getUserVideos(numericId, { page: 1, limit: 50 });
+        console.log('=== getUserVideos response:', response);
+        
+        // response = { videos: [...], page, limit, total, pages }
+        const videos = response.videos || [];
+        console.log('=== Videos received:', videos.length);
+        console.log('=== First video sample:', videos[0]);
+        
+        setUserVideos(videos);
+        
+        // Calculate total likes
+        const likes = videos.reduce((sum, video) => sum + (video.like_count || 0), 0);
+        setTotalLikes(likes);
+      } catch (error) {
+        console.error("Error fetching user videos:", error);
+        setUserVideos([]);
+      }
+    };
+
+    if (profileId) {
+      fetchUserVideos();
+    }
+  }, [profileId, refreshParam]); // Add refreshParam to trigger re-fetch
+
+  // Fetch liked videos (TODO: Add API endpoint)
+  useEffect(() => {
+    const fetchLikedVideos = async () => {
+      try {
+        // TODO: Implement when backend API is ready
+        // const response = await userService.getLikedVideos(profileId);
+        // setLikedVideos(response.data || []);
+        setLikedVideos([]);
+      } catch (error) {
+        console.error("Error fetching liked videos:", error);
+        setLikedVideos([]);
+      }
+    };
+
+    if (activeTab === "liked") {
+      fetchLikedVideos();
+    }
+  }, [activeTab, profileId]);
+
+  // Fetch playlists (TODO: Add API endpoint)
+  useEffect(() => {
+    const fetchPlaylists = async () => {
+      try {
+        // TODO: Implement when backend API is ready
+        setPlaylists([]);
+      } catch (error) {
+        console.error("Error fetching playlists:", error);
+        setPlaylists([]);
+      }
+    };
+
+    if (activeTab === "playlists") {
+      fetchPlaylists();
+    }
+  }, [activeTab, profileId]);
+
+  const handleFollowToggle = async () => {
+    if (!currentUser) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      if (isFollowing) {
+        await interactionService.unfollowUser(profileId);
+        setIsFollowing(false);
+        setFollowersCount(prev => Math.max(0, prev - 1));
+      } else {
+        await interactionService.followUser(profileId);
+        setIsFollowing(true);
+        setFollowersCount(prev => prev + 1);
+      }
+    } catch (error) {
+      console.error("Error toggling follow:", error);
+    }
+  };
+
+  const handleEditProfile = () => {
+    router.push("/profile/edit");
+  };
+
+  const handleMessage = async () => {
+    if (!currentUser) {
+      router.push("/login");
+      return;
+    }
+
+    try {
+      // Create or get conversation with this user
+      const response = await messageService.createOrGetConversation({
+        participantIds: [currentUser.id, profileId]
+      });
+      
+      // Navigate to messages page with conversation ID
+      const conversationId = response.data._id || response.data.id;
+      router.push(`/messages?conversation=${conversationId}`);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      // If API fails, just navigate to messages page
+      router.push("/messages");
+    }
+  };
+
+  const handleShareProfile = async () => {
+    try {
+      // Tạo link profile
+      const profileUrl = `${window.location.origin}/profile/${profileId}`;
+      
+      // Copy vào clipboard
+      await navigator.clipboard.writeText(profileUrl);
+      
+      // Hiển thị thông báo
+      setShowCopyNotification(true);
+      
+      // Tự động ẩn sau 2 giây
+      setTimeout(() => {
+        setShowCopyNotification(false);
+      }, 2000);
+    } catch (error) {
+      console.error("Error copying profile link:", error);
+      // Fallback: dùng alert nếu clipboard API không hoạt động
+      alert(`Link profile: ${window.location.origin}/profile/${profileId}`);
+    }
+  };
 
   const videoList = useMemo(() => {
-    if (feedType === "videos") return preparedVideos;
-    return preparedLiked;
-  }, [feedType, preparedLiked, preparedVideos]);
+    let videos = [];
+    if (feedType === "videos") {
+      videos = [...userVideos]; // Chỉ dùng video thật, không fallback mock
+    } else if (feedType === "liked") {
+      videos = [...likedVideos]; // Chỉ dùng liked videos thật
+    }
+    
+    // Sort videos based on sortKey
+    if (videos.length > 0 && feedType === "videos") {
+      switch (sortKey) {
+        case "new":
+          // Mới nhất - sort by createdAt descending
+          videos.sort((a, b) => {
+            const dateA = new Date(a.createdAt || a.created_at || 0);
+            const dateB = new Date(b.createdAt || b.created_at || 0);
+            return dateB - dateA;
+          });
+          break;
+        case "old":
+          // Cũ nhất - sort by createdAt ascending
+          videos.sort((a, b) => {
+            const dateA = new Date(a.createdAt || a.created_at || 0);
+            const dateB = new Date(b.createdAt || b.created_at || 0);
+            return dateA - dateB;
+          });
+          break;
+        case "trending":
+        default:
+          // Thịnh hành - sort by views_count descending
+          videos.sort((a, b) => {
+            const viewsA = a.views_count || a.views || 0;
+            const viewsB = b.views_count || b.views || 0;
+            return viewsB - viewsA;
+          });
+          break;
+      }
+    }
+    
+    return videos;
+  }, [feedType, userVideos, likedVideos, sortKey]);
 
   const handleVideoClick = (index, type) => {
     router.push(`/profile/${profileId}?view=feed&type=${type}&index=${index}`);
   };
+
+  // Helper function to check if URL is a video
+  const isVideoUrl = (url) => {
+    if (!url) return false;
+    const videoExtensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv'];
+    const lowerUrl = url.toLowerCase();
+    return videoExtensions.some(ext => lowerUrl.includes(ext)) || 
+           lowerUrl.includes('/video/') || 
+           (lowerUrl.includes('cloudinary.com') && !lowerUrl.includes('/image/'));
+  };
+
+  // Transform video data for VideoCard
+  const transformVideoData = (video) => {
+    console.log('=== Transforming video:', video._id);
+    console.log('video_url:', video.video_url);
+    console.log('thumbnail_url:', video.thumbnail_url);
+    console.log('Full video object:', video);
+    
+    // Validate and fix video/thumbnail URLs if needed
+    let videoUrl = video.video_url || '';
+    let thumbnailUrl = video.thumbnail_url || '';
+    
+    // If video_url looks like an image, try to fix it
+    if (videoUrl && !isVideoUrl(videoUrl)) {
+      console.warn('Invalid video URL in profile:', video._id, videoUrl);
+      if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
+        // Swap if thumbnail is actually the video
+        [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
+      } else {
+        // Cannot fix - return null to skip
+        console.error('Cannot find valid video URL for:', video._id);
+        return null;
+      }
+    }
+    
+    // Final validation
+    if (!videoUrl || !isVideoUrl(videoUrl)) {
+      console.error('Skipping video with invalid URL:', video._id, 'videoUrl:', videoUrl);
+      return null;
+    }
+
+    return {
+      id: video._id || video.id,
+      title: video.title || "",
+      views: video.view_count || 0,
+      videoUrl: videoUrl,
+      imageUrl: thumbnailUrl,
+      username: profileData?.username || profileId,
+      caption: video.description || "",
+      music: video.music || "Original sound",
+      likes: video.like_count || 0,
+      comments: video.comment_count || 0,
+      saves: video.save_count || 0,
+      shares: video.share_count || 0,
+      avatarUrl: profileData?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileId)}`,
+      isLiked: video.is_liked || false,
+      isFollowing: isFollowing,
+    };
+  };
+
+  if (loading) {
+    return (
+      <div className="w-full flex justify-center items-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900"></div>
+      </div>
+    );
+  }
 
   if (viewMode === "feed") {
     const labelByType = {
@@ -171,22 +408,48 @@ export default function ProfilePage() {
           </button>
           <p className="text-sm text-gray-600">
             Đang xem {label} của{" "}
-            <span className="font-semibold text-gray-900">{profileId}</span>
+            <span className="font-semibold text-gray-900">
+              {profileData?.display_name || profileId}
+            </span>
           </p>
         </div>
 
         <div className="w-full flex flex-col items-center">
-          {videoList.map((video) => (
-            <VideoCard
-              key={video.id}
-              data={video}
-              isCommentOpen={false}
-              setIsCommentOpen={() => {}}
-              isGlobalMuted={true}
-              setIsGlobalMuted={() => {}}
-              isLoggedIn={true}
-            />
-          ))}
+          {videoList.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <PlayCircle size={64} className="mb-4" />
+              <p className="text-lg font-semibold">Chưa có video nào</p>
+              <p className="text-sm">{label} của người dùng sẽ hiển thị ở đây</p>
+              <button
+                onClick={() => router.push(`/profile/${profileId}`)}
+                className="mt-6 px-6 py-2 bg-[#FE2C55] text-white rounded-md font-semibold hover:bg-[#e62a4d] transition-colors"
+              >
+                Quay lại profile
+              </button>
+            </div>
+          ) : (
+            videoList.map((video, index) => {
+              const transformedVideo = typeof video._id !== 'undefined' ? transformVideoData(video) : video;
+              // Skip invalid videos
+              if (!transformedVideo) return null;
+              
+              return (
+                <div 
+                  key={transformedVideo.id}
+                  className="w-full h-full snap-start"
+                >
+                  <VideoCard
+                    data={transformedVideo}
+                    isCommentOpen={false}
+                    setIsCommentOpen={() => {}}
+                    isGlobalMuted={true}
+                    setIsGlobalMuted={() => {}}
+                    isLoggedIn={!!currentUser}
+                  />
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     );
@@ -194,50 +457,156 @@ export default function ProfilePage() {
 
   return (
     <div className="w-full flex justify-center">
+      {/* Copy Notification Toast */}
+      {showCopyNotification && (
+        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in">
+          <div className="bg-gray-900 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2">
+            <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+            </svg>
+            <span className="font-medium">Đã sao chép link profile!</span>
+          </div>
+        </div>
+      )}
+      
       <div className="w-full max-w-6xl px-4 sm:px-8 py-10">
+        {/* Error State */}
+        {profileError && (
+          <div className="flex flex-col items-center justify-center py-20">
+            <div className="text-6xl mb-4">😔</div>
+            <h2 className="text-xl font-bold text-gray-800 mb-2">{profileError}</h2>
+            <p className="text-gray-500 mb-6">Người dùng này có thể không tồn tại hoặc đã bị xóa</p>
+            <button
+              onClick={() => router.push('/')}
+              className="px-6 py-2 bg-[#FE2C55] text-white rounded-md font-semibold hover:bg-[#e62a4d] transition-colors"
+            >
+              Về trang chủ
+            </button>
+          </div>
+        )}
+
+        {/* Profile Content - Only show if no error */}
+        {!profileError && (
+          <>
+        {/* Profile Header */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
+          {/* Avatar */}
           <div className="flex justify-center lg:justify-start">
             <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-lg">
               <img
-                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileId)}`}
+                src={
+                  profileData?.avatar_url ||
+                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileId)}`
+                }
                 alt="avatar"
                 className="w-full h-full object-cover"
               />
             </div>
           </div>
-          <div className="flex flex-col items-center text-center gap-3 lg:items-start lg:text-left lg:pt-2">
-            <div className="flex items-center gap-2 text-xl font-bold">
-              {profileId} <span className="text-gray-500 font-medium">Cúc cu</span>
+
+          {/* Profile Info */}
+          <div className="flex flex-col items-center text-center gap-3 lg:items-start lg:text-left lg:pt-2 flex-1">
+            {/* Username and Display Name */}
+            <div className="flex flex-col gap-1">
+              <h1 className="text-2xl font-bold">
+                {profileData?.username || profileId}
+              </h1>
+              {profileData?.display_name && (
+                <p className="text-gray-600 text-lg">
+                  {profileData.display_name}
+                </p>
+              )}
             </div>
+
+            {/* Action Buttons */}
             <div className="flex items-center gap-2">
-              <button className="px-4 py-2 bg-[#f36a7b] text-white rounded-md text-sm font-semibold hover:bg-[#FE2C55] transition-colors">
-                Sửa hồ sơ
-              </button>
-              <button className="p-2 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors">
-                <Settings size={18} />
-              </button>
-              <button className="p-2 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors">
-                <Share2 size={18} />
-              </button>
+              {isOwnProfile ? (
+                <>
+                  <button
+                    onClick={handleEditProfile}
+                    className="px-6 py-2 bg-white border border-gray-300 text-gray-900 rounded-md text-sm font-semibold hover:bg-gray-50 transition-colors flex items-center gap-2"
+                  >
+                    <Pencil size={16} />
+                    Sửa hồ sơ
+                  </button>
+                  <button 
+                    onClick={handleShareProfile}
+                    className="p-2 rounded-md bg-white border border-gray-300 hover:bg-gray-50 transition-colors"
+                    title="Chia sẻ profile"
+                  >
+                    <Share2 size={18} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={handleFollowToggle}
+                    className={`px-6 py-2 rounded-md text-sm font-semibold transition-colors flex items-center gap-2 ${
+                      isFollowing
+                        ? "bg-white border border-gray-300 text-gray-900 hover:bg-gray-50"
+                        : "bg-[#fe2c55] text-white hover:bg-[#d62447]"
+                    }`}
+                  >
+                    {isFollowing ? (
+                      <>
+                        <UserCheck size={16} />
+                        Đang Follow
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={16} />
+                        Follow
+                      </>
+                    )}
+                  </button>
+                  <button 
+                    onClick={handleMessage}
+                    className="px-6 py-2 bg-white border border-gray-300 text-gray-900 rounded-md text-sm font-semibold hover:bg-gray-50 transition-colors flex items-center gap-2"
+                  >
+                    <MessageCircle size={16} />
+                    Tin nhắn
+                  </button>
+                  <button 
+                    onClick={handleShareProfile}
+                    className="p-2 rounded-md bg-white border border-gray-300 hover:bg-gray-50 transition-colors"
+                    title="Chia sẻ profile"
+                  >
+                    <Share2 size={18} />
+                  </button>
+                </>
+              )}
             </div>
+
+            {/* Stats */}
             <div className="flex items-center gap-6 text-sm lg:justify-start">
-              <div className="flex items-center gap-1 lg:items-start">
-                <span className="font-semibold">2</span>
-                <span className="text-gray-500">Đã follow</span>
+              <div className="flex items-center gap-1 cursor-pointer hover:text-gray-700">
+                <span className="font-bold text-lg">{followingCount}</span>
+                <span className="text-gray-600">Đang Follow</span>
               </div>
-              <div className="flex items-center gap-1 lg:items-start">
-                <span className="font-semibold">0</span>
-                <span className="text-gray-500">Follower</span>
+              <div className="flex items-center gap-1 cursor-pointer hover:text-gray-700">
+                <span className="font-bold text-lg">{followersCount}</span>
+                <span className="text-gray-600">Follower</span>
               </div>
-              <div className="flex items-center gap-1 lg:items-start">
-                <span className="font-semibold">0</span>
-                <span className="text-gray-500">Lượt thích</span>
+              <div className="flex items-center gap-1">
+                <span className="font-bold text-lg">{totalLikes}</span>
+                <span className="text-gray-600">Thích</span>
               </div>
             </div>
-            <p className="text-gray-500 text-sm">Chưa có tiểu sử.</p>
+
+            {/* Bio */}
+            <div className="max-w-lg">
+              {profileData?.bio ? (
+                <p className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
+                  {profileData.bio}
+                </p>
+              ) : (
+                <p className="text-gray-400 text-sm italic">Chưa có tiểu sử.</p>
+              )}
+            </div>
           </div>
         </div>
 
+        {/* Tabs */}
         <div className="mt-10 border-b border-gray-200">
           <div className="flex flex-col items-center gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center justify-center gap-8 lg:justify-start">
@@ -259,44 +628,117 @@ export default function ProfilePage() {
               })}
             </div>
 
-            <div className="flex flex-wrap gap-3 justify-center lg:justify-end pb-3">
-              {[
-                { key: "new", label: "Mới nhất" },
-                { key: "trending", label: "Thịnh hành" },
-                { key: "old", label: "Cũ nhất" },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  onClick={() => setSortKey(item.key)}
-                  className={`px-4 py-2 rounded-md border text-sm font-semibold transition-colors ${
-                    sortKey === item.key
-                      ? "bg-gray-800 text-white border-gray-800"
-                      : "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200 hover:text-gray-900"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            {/* Sort Buttons - Only show for videos tab */}
+            {activeTab === "videos" && (
+              <div className="flex flex-wrap gap-3 justify-center lg:justify-end pb-3">
+                {[
+                  { key: "trending", label: "Thịnh hành" },
+                  { key: "new", label: "Mới nhất" },
+                  { key: "old", label: "Cũ nhất" },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    onClick={() => setSortKey(item.key)}
+                    className={`px-4 py-2 rounded-md border text-sm font-semibold transition-colors ${
+                      sortKey === item.key
+                        ? "bg-gray-800 text-white border-gray-800"
+                        : "bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200 hover:text-gray-900"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
-          {(activeTab === "videos" ? preparedVideos : preparedLiked).map((video, idx) => (
-            <div
-              key={video.id}
-              className="relative rounded-lg overflow-hidden bg-gray-100 cursor-pointer group"
-              onClick={() => handleVideoClick(idx, activeTab)}
-            >
-              <img src={video.imageUrl} alt={video.title} className="w-full h-56 object-cover" />
-              <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
-              <div className="absolute bottom-2 left-2 flex items-center gap-2 text-white drop-shadow">
-                <PlayCircle size={18} />
-                <span className="text-sm font-semibold">{video.views}</span>
+        {/* Content Area */}
+        {activeTab === "videos" && (
+          <div className="mt-6">
+            {userVideos.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <PlayCircle size={64} className="mb-4" />
+                <p className="text-lg font-semibold">Chưa có video nào</p>
+                <p className="text-sm">Các video của người dùng sẽ hiển thị ở đây</p>
               </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                {userVideos.map((video, idx) => (
+                  <div
+                    key={video._id || video.id}
+                    className="relative rounded-lg overflow-hidden bg-gray-100 cursor-pointer group aspect-[9/16]"
+                    onClick={() => handleVideoClick(idx, "videos")}
+                  >
+                    <img 
+                      src={video.thumbnail_url || video.imageUrl} 
+                      alt={video.title} 
+                      className="w-full h-full object-cover" 
+                    />
+                    <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
+                    <div className="absolute bottom-2 left-2 flex items-center gap-2 text-white drop-shadow">
+                      <PlayCircle size={18} />
+                      <span className="text-sm font-semibold">{video.view_count || 0}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "liked" && (
+          <div className="mt-6">
+            {likedVideos.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <Heart size={64} className="mb-4" />
+                <p className="text-lg font-semibold">Chưa có video đã thích</p>
+                <p className="text-sm">
+                  {isOwnProfile 
+                    ? "Video bạn thích sẽ hiển thị ở đây" 
+                    : "Video đã thích của người dùng sẽ hiển thị ở đây"}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                {likedVideos.map((video, idx) => (
+                  <div
+                    key={video._id || video.id}
+                    className="relative rounded-lg overflow-hidden bg-gray-100 cursor-pointer group aspect-[9/16]"
+                    onClick={() => handleVideoClick(idx, "liked")}
+                  >
+                    <img 
+                      src={video.thumbnail_url || video.imageUrl} 
+                      alt={video.title} 
+                      className="w-full h-full object-cover" 
+                    />
+                    <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
+                    <div className="absolute bottom-2 left-2 flex items-center gap-2 text-white drop-shadow">
+                      <PlayCircle size={18} />
+                      <span className="text-sm font-semibold">{video.view_count || 0}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "playlists" && (
+          <div className="mt-6">
+            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+              <ListVideo size={64} className="mb-4" />
+              <p className="text-lg font-semibold">Chưa có playlist nào</p>
+              <p className="text-sm">
+                {isOwnProfile 
+                  ? "Tạo playlist để sắp xếp video của bạn" 
+                  : "Playlist của người dùng sẽ hiển thị ở đây"}
+              </p>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
+          </>
+        )}
       </div>
     </div>
   );

@@ -2,8 +2,8 @@
 
 import axios from "axios";
 
-// Base URL cho upload API (có thể khác với API chính)
-const uploadBaseURL = "http://localhost:5000/api/upload";
+// Base URL cho upload API - dùng chung với API chính
+const uploadBaseURL = "http://localhost:5000/api";
 
 // Tạo axios instance riêng cho upload với multipart/form-data
 const uploadClient = axios.create({
@@ -16,13 +16,70 @@ const uploadClient = axios.create({
 // Thêm interceptor để tự động gắn token
 uploadClient.interceptors.request.use(
   (config) => {
-    const accessToken = localStorage.getItem("accessToken");
-    if (accessToken) {
-      config.headers["Authorization"] = `Bearer ${accessToken}`;
+    if (typeof window !== "undefined") {
+      const accessToken = localStorage.getItem("accessToken");
+      console.log("=== UPLOAD TOKEN DEBUG ===");
+      console.log("Token found:", accessToken ? "Yes" : "No");
+      
+      if (accessToken) {
+        // Check token format
+        const parts = accessToken.split('.');
+        console.log("Token parts count:", parts.length, "(JWT should have 3 parts)");
+        
+        if (parts.length === 3) {
+          console.log("✅ Token format is valid JWT");
+          
+          // Try to decode payload to see userId
+          try {
+            const payload = JSON.parse(atob(parts[1]));
+            console.log("Token payload:", payload);
+            console.log("User ID in token:", payload.id);
+            console.log("Token expires:", new Date(payload.exp * 1000).toLocaleString());
+          } catch (e) {
+            console.error("❌ Cannot decode token payload:", e);
+          }
+        } else {
+          console.error("❌ Token format is INVALID! Not a proper JWT");
+        }
+        
+        config.headers["Authorization"] = `Bearer ${accessToken}`;
+        console.log("Authorization header set");
+      } else {
+        console.warn("⚠️ No access token found");
+      }
+      console.log("=========================");
     }
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+// Thêm interceptor để xử lý error
+uploadClient.interceptors.response.use(
+  (response) => {
+    console.log("Upload response success:", response.status);
+    return response;
+  },
+  (error) => {
+    if (error.response) {
+      const status = error.response.status;
+      const message = error.response.data?.message || error.message;
+      
+      console.error(`Upload error [${status}]:`, message);
+      console.error("Upload error details:", {
+        status,
+        message,
+        url: error.config?.url,
+        headers: error.config?.headers,
+      });
+      
+      if (status === 401 || status === 403) {
+        console.error("Authentication failed. Please login again.");
+        console.error("Current token:", localStorage.getItem("accessToken") ? "exists" : "missing");
+      }
+    }
+    return Promise.reject(error);
+  }
 );
 
 export const uploadService = {
@@ -47,7 +104,7 @@ export const uploadService = {
       },
     };
 
-    const response = await uploadClient.post("/video", formData, config);
+    const response = await uploadClient.post("/upload/video", formData, config);
     return response.data;
   },
 
@@ -71,7 +128,7 @@ export const uploadService = {
       },
     };
 
-    const response = await uploadClient.post("/thumbnail", formData, config);
+    const response = await uploadClient.post("/upload/thumbnail", formData, config);
     return response.data;
   },
 
@@ -95,7 +152,7 @@ export const uploadService = {
       },
     };
 
-    const response = await uploadClient.post("/avatar", formData, config);
+    const response = await uploadClient.post("/upload/avatar", formData, config);
     return response.data;
   },
 

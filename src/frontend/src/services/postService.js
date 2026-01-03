@@ -1,15 +1,36 @@
 // src/frontend/src/services/postService.js
 
-import axiosClient from "@/utils/axiosClient";
+import axiosClient from "../utils/axiosClient";
+
+const POSTS_URL = "http://localhost:5000/posts";
+
+const getAuthHeaders = () => {
+  const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  return {
+    "Content-Type": "application/json",
+    ...(token && { Authorization: `Bearer ${token}` }),
+  };
+};
 
 export const postService = {
   /**
    * Tạo bài đăng mới
-   * @param {Object} postData - Dữ liệu bài đăng { category_id, title, description, video_url, thumbnail_url, duration, is_public, hashtags, music }
+   * @param {Object} postData - Dữ liệu bài đăng { category_id, title, description, video_url, thumbnail_url, duration, is_public, hashtags }
    */
   createPost: async (postData) => {
-    const response = await axiosClient.post("/posts", postData);
-    return response.data;
+    const response = await fetch(POSTS_URL, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(postData),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Request failed with status ${response.status}`);
+    }
+
+    // Backend trả về: { message: "Post created successfully", data: newPost }
+    return response.json();
   },
 
   /**
@@ -29,7 +50,8 @@ export const postService = {
     }
 
     const response = await axiosClient.get(`/posts?${queryParams.toString()}`);
-    return response.data;
+    // Backend trả về: { message, data: posts, pagination: {...} }
+    return response;
   },
 
   /**
@@ -38,7 +60,8 @@ export const postService = {
    */
   getPostById: async (postId) => {
     const response = await axiosClient.get(`/posts/${postId}`);
-    return response.data;
+    // Backend trả về: { message: "Post retrieved successfully", data: post }
+    return response;
   },
 
   /**
@@ -56,17 +79,18 @@ export const postService = {
     const response = await axiosClient.get(
       `/posts/user/${userId}?${queryParams.toString()}`
     );
-    return response.data;
+    // Backend trả về: { message, data: posts, pagination: {...} }
+    return response;
   },
 
   /**
    * Cập nhật bài đăng (chỉ owner)
    * @param {string} postId - MongoDB ObjectId của bài đăng
-   * @param {Object} updateData - Dữ liệu cần cập nhật { title, description, thumbnail_url, is_public, hashtags, music }
+   * @param {Object} updateData - Dữ liệu cần cập nhật { title, description, thumbnail_url, is_public, hashtags }
    */
   updatePost: async (postId, updateData) => {
     const response = await axiosClient.put(`/posts/${postId}`, updateData);
-    return response.data;
+    return response;
   },
 
   /**
@@ -75,7 +99,7 @@ export const postService = {
    */
   deletePost: async (postId) => {
     const response = await axiosClient.delete(`/posts/${postId}`);
-    return response.data;
+    return response;
   },
 
   /**
@@ -100,7 +124,7 @@ export const postService = {
     const response = await axiosClient.get(
       `/posts/search/posts?${queryParams.toString()}`
     );
-    return response.data;
+    return response;
   },
 
   /**
@@ -120,7 +144,7 @@ export const postService = {
     const response = await axiosClient.get(
       `/posts/trending/posts?${queryParams.toString()}`
     );
-    return response.data;
+    return response;
   },
 
   /**
@@ -131,7 +155,7 @@ export const postService = {
     const response = await axiosClient.post(
       `/interactions/posts/${postId}/like`
     );
-    return response.data;
+    return response;
   },
 
   /**
@@ -142,7 +166,7 @@ export const postService = {
     const response = await axiosClient.delete(
       `/interactions/posts/${postId}/like`
     );
-    return response.data;
+    return response;
   },
 
   /**
@@ -155,7 +179,7 @@ export const postService = {
       `/interactions/posts/${postId}/comments`,
       commentData
     );
-    return response.data;
+    return response;
   },
 
   /**
@@ -173,6 +197,6 @@ export const postService = {
     const response = await axiosClient.get(
       `/interactions/posts/${postId}/comments?${queryParams.toString()}`
     );
-    return response.data;
+    return response;
   },
 };
