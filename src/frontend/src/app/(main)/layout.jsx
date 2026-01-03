@@ -3,24 +3,32 @@ import { useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";       
 import MobileHeader from "../../components/layout/MobileHeader";
 import { usePathname } from "next/navigation"; 
+import SearchDrawer from "../../components/layout/SearchDrawer";
+import { SearchProvider, useSearch } from "../../context/SearchContext";
 
-export default function MainLayout({ children }) {
+function LayoutContent({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const isMessagePage = pathname?.startsWith('/messages');
+  const { isSearchOpen } = useSearch(); // Lấy state search
 
-  // Ở đây chỉ dùng thẻ div bao ngoài, KHÔNG DÙNG html hay body
+  const isMessagePage = pathname?.startsWith('/messages');
+  
+  // Logic margin: Nếu SearchOpen -> Sidebar thu nhỏ -> Margin giống tablet (72px)
+  const isMiniLayout = isMessagePage || isSearchOpen;
+
   return (
     <div className="flex min-h-screen bg-white text-black font-sans overflow-hidden">
       
-      {/* Header Mobile */}
       <MobileHeader onMenuClick={() => setIsSidebarOpen(true)} />
       
-      {/* Sidebar */}
+      {/* Sidebar nhận props điều khiển */}
       <Sidebar 
         isOpen={isSidebarOpen} 
         onClose={() => setIsSidebarOpen(false)} 
       />
+
+      {/* Search Drawer nằm ngang hàng Sidebar */}
+      <SearchDrawer />
 
       {/* Main Content */}
       <main 
@@ -33,12 +41,22 @@ export default function MainLayout({ children }) {
           no-scrollbar 
           bg-white
           flex flex-col items-center
+          
+          transition-all duration-300 ease-in-out
           md:ml-[72px] 
-          ${isMessagePage ? 'xl:ml-[72px]' : 'xl:ml-[240px]'}
+          ${isMiniLayout ? 'xl:ml-[72px]' : 'xl:ml-[240px]'}
         `}
       >
         {children}
       </main>
     </div>
+  );
+}
+
+export default function MainLayout({ children }) {
+  return (
+    <SearchProvider>
+       <LayoutContent>{children}</LayoutContent>
+    </SearchProvider>
   );
 }
