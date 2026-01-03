@@ -1,7 +1,7 @@
 "use client";
 import { Search, MoreHorizontal, User } from "lucide-react";
 
-// Mock Data giống trong ảnh
+// Mock Data 
 const users = [
   {
     id: 1,
@@ -105,7 +105,6 @@ const users = [
 ];
 
 export default function UserManagement() {
-  // Hàm render trạng thái với màu sắc tương ứng
   const renderStatus = (user) => {
     let colorClass = "";
     
