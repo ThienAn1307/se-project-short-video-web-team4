@@ -657,13 +657,17 @@ export default function VideoCard({
               className="md:hidden fixed inset-0 bg-black/50 z-50"
               onClick={() => setIsCommentOpen(false)}
             ></div>
-            <CommentSection
-              onClose={() => setIsCommentOpen(false)}
-              isLoggedIn={isLoggedIn}
-              videoId={data.id}
-              currentUser={currentUser}
-              onCommentCountChange={handleCommentCountChange}
-            />
+            <div className={`fixed md:static bottom-0 left-0 right-0 md:h-full h-[75vh] rounded-t-3xl md:rounded-none overflow-hidden transition-all duration-300 z-50 ${
+              isCommentOpen ? 'translate-y-0' : 'translate-y-full md:translate-y-0'
+            }`}>
+              <CommentSection
+                onClose={() => setIsCommentOpen(false)}
+                isLoggedIn={isLoggedIn}
+                videoId={data.id}
+                currentUser={currentUser}
+                onCommentCountChange={handleCommentCountChange}
+              />
+            </div>
           </div>
         )}
       </div>
