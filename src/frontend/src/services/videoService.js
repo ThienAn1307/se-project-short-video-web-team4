@@ -180,4 +180,45 @@ export const videoService = {
       return { success: false, data: [], message: error.message };
     }
   },
+
+  // Cập nhật video/post
+  async updateVideo(postId, updateData) {
+    try {
+      const res = await fetch(`${POSTS_URL}/${postId}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(updateData),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to update video");
+      }
+
+      return await res.json();
+    } catch (error) {
+      console.error("Error updating video:", error);
+      throw error;
+    }
+  },
+
+  // Xóa video/post
+  async deleteVideo(postId) {
+    try {
+      const res = await fetch(`${POSTS_URL}/${postId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || "Failed to delete video");
+      }
+
+      return await res.json();
+    } catch (error) {
+      console.error("Error deleting video:", error);
+      throw error;
+    }
+  },
 };
