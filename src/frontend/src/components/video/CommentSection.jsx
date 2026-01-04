@@ -117,7 +117,9 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
   };
 
   return (
-    <div className="flex flex-col h-full bg-white relative border-l border-gray-100 shadow-xl">
+    <div className="flex flex-col h-full bg-white relative md:border-l border-gray-100 shadow-xl">
+      {/* Mobile: Swipe indicator */}
+      <div className="md:hidden w-12 h-1 bg-gray-300 rounded-full mx-auto mt-2 mb-1"></div>
       <div className="flex items-center justify-between p-4 border-b">
         <h3 className="font-bold">Bình luận ({getTotalCommentCount()})</h3>
         <button onClick={onClose}><X size={20}/></button>

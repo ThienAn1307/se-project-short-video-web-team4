@@ -215,17 +215,38 @@ export default function EditPostPage() {
           <div className="mb-6">
             <label htmlFor="title" className="block text-sm font-semibold text-gray-900 mb-2">
               Tiêu đề <span className="text-red-500">*</span>
+              {!canEdit && <span className="text-red-500 text-xs font-bold ml-2">🔒 Đã khóa</span>}
             </label>
             <input
               type="text"
               id="title"
               name="title"
               value={formData.title}
-              onChange={handleChange}
+              onChange={(e) => {
+                if (canEdit) {
+                  handleChange(e);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (!canEdit) {
+                  e.preventDefault();
+                }
+              }}
+              onPaste={(e) => {
+                if (!canEdit) {
+                  e.preventDefault();
+                }
+              }}
               disabled={!canEdit || saving}
+              readOnly={!canEdit}
+              style={!canEdit ? { userSelect: 'none', pointerEvents: 'none' } : {}}
               maxLength={200}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
-              placeholder="Nhập tiêu đề bài đăng"
+              className={`w-full px-4 py-3 border rounded-lg outline-none disabled:opacity-60 ${
+                !canEdit
+                  ? 'bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed'
+                  : 'border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent'
+              }`}
+              placeholder={!canEdit ? "Đã hết lượt chỉnh sửa" : "Nhập tiêu đề bài đăng"}
             />
             <p className="text-xs text-gray-500 mt-1">
               {formData.title.length} / 200 ký tự
@@ -236,17 +257,38 @@ export default function EditPostPage() {
           <div className="mb-6">
             <label htmlFor="description" className="block text-sm font-semibold text-gray-900 mb-2">
               Mô tả
+              {!canEdit && <span className="text-red-500 text-xs font-bold ml-2">🔒 Đã khóa</span>}
             </label>
             <textarea
               id="description"
               name="description"
               value={formData.description}
-              onChange={handleChange}
+              onChange={(e) => {
+                if (canEdit) {
+                  handleChange(e);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (!canEdit) {
+                  e.preventDefault();
+                }
+              }}
+              onPaste={(e) => {
+                if (!canEdit) {
+                  e.preventDefault();
+                }
+              }}
               disabled={!canEdit || saving}
+              readOnly={!canEdit}
+              style={!canEdit ? { userSelect: 'none', pointerEvents: 'none' } : {}}
               maxLength={5000}
               rows={6}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent outline-none resize-none disabled:bg-gray-100 disabled:cursor-not-allowed"
-              placeholder="Thêm mô tả cho bài đăng của bạn..."
+              className={`w-full px-4 py-3 border rounded-lg outline-none resize-none disabled:opacity-60 ${
+                !canEdit
+                  ? 'bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed'
+                  : 'border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent'
+              }`}
+              placeholder={!canEdit ? "Đã hết lượt chỉnh sửa" : "Thêm mô tả cho bài đăng của bạn..."}
             />
             <p className="text-xs text-gray-500 mt-1">
               {formData.description.length} / 5000 ký tự

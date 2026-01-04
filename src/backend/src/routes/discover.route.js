@@ -24,4 +24,10 @@ router.get("/trending", SearchController.getTrending);
 // GET /api/discover/for-you (requires auth)
 router.get("/for-you", optionalAuth, SearchController.getForYou);
 
+// GET /api/discover/following (requires auth)
+router.get("/following", optionalAuth, SearchController.getFollowing);
+
+// GET /api/discover/friends (requires auth)
+router.get("/friends", optionalAuth, SearchController.getFriends);
+
 module.exports = router;

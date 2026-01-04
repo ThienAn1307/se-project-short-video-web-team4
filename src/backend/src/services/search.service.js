@@ -55,7 +55,7 @@ const SearchService = {
 
         const filter = {
             is_deleted: false,
-            is_public: true,
+            privacy: "public", is_published: true,
             $or: [
                 { title: { $regex: query, $options: "i" } },
                 { description: { $regex: query, $options: "i" } },
@@ -117,7 +117,7 @@ const SearchService = {
             {
                 $match: {
                     is_deleted: false,
-                    is_public: true,
+                    privacy: "public", is_published: true,
                     hashtags: { $regex: query, $options: "i" },
                 },
             },
@@ -143,7 +143,7 @@ const SearchService = {
             {
                 $match: {
                     is_deleted: false,
-                    is_public: true,
+                    privacy: "public", is_published: true,
                     hashtags: { $regex: query, $options: "i" },
                 },
             },
@@ -182,7 +182,7 @@ const SearchService = {
 
         const filter = {
             is_deleted: false,
-            is_public: true,
+            privacy: "public", is_published: true,
         };
 
         if (category_id) {
@@ -271,7 +271,7 @@ const SearchService = {
         // adjust it with user's watch history, likes, follows later
         const filter = {
             is_deleted: false,
-            is_public: true,
+            privacy: "public", is_published: true,
         };
 
         // for you = trending + recent
@@ -288,6 +288,113 @@ const SearchService = {
         const shuffled = combined.sort(() => Math.random() - 0.5);
 
         return shuffled.slice(0, limit);
+    },
+
+    // get videos from users that the current user is following
+    async getFollowingVideos(userId, options = {}) {
+        const { limit = 20, page = 1 } = options;
+        const skip = (page - 1) * limit;
+        
+        console.log(`🔍 getFollowingVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
+        
+        // Import Follow model from MySQL
+        const Follow = require("../models/Follow_mysql");
+        
+        // Get list of user IDs that current user is following
+        const followingRecords = await Follow.findAll({
+            where: { follower_id: userId },
+            attributes: ["following_id"],
+            raw: true,
+        });
+        
+        console.log(`📋 Following records found:`, followingRecords);
+        
+        const followingIds = followingRecords.map(f => f.following_id);
+        
+        console.log(`👥 Following IDs:`, followingIds);
+        
+        if (followingIds.length === 0) {
+            console.log(`⚠️ User ${userId} is not following anyone`);
+            return [];
+        }
+        
+        // Get videos from those users
+        // Include both "public" and "followers" privacy since user is following
+        const videos = await Video.find({
+            user_id: { $in: followingIds },
+            is_deleted: false,
+            privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
+            is_published: true,
+        })
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
+        
+        console.log(`🎥 Found ${videos.length} videos from following users`);
+        
+        return videos;
+    },
+    
+    // get videos from mutual friends (users who follow each other)
+    async getFriendsVideos(userId, options = {}) {
+        const { limit = 20, page = 1 } = options;
+        const skip = (page - 1) * limit;
+        
+        console.log(`🔍 getFriendsVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
+        
+        // Import Follow model from MySQL
+        const Follow = require("../models/Follow_mysql");
+        
+        // Get users that current user is following
+        const following = await Follow.findAll({
+            where: { follower_id: userId },
+            attributes: ["following_id"],
+            raw: true,
+        });
+        
+        const followingIds = following.map(f => f.following_id);
+        
+        console.log(`👥 User ${userId} is following:`, followingIds);
+        
+        if (followingIds.length === 0) {
+            console.log(`⚠️ User ${userId} is not following anyone`);
+            return [];
+        }
+        
+        // Get users who also follow back (mutual friends)
+        const mutualFriends = await Follow.findAll({
+            where: {
+                follower_id: followingIds,
+                following_id: userId,
+            },
+            attributes: ["follower_id"],
+            raw: true,
+        });
+        
+        const friendIds = mutualFriends.map(f => f.follower_id);
+        
+        console.log(`🤝 Mutual friends (who follow back):`, friendIds);
+        
+        if (friendIds.length === 0) {
+            console.log(`⚠️ User ${userId} has no mutual friends`);
+            return [];
+        }
+        
+        // Get videos from mutual friends
+        // Include both "public" and "followers" privacy since they are friends
+        const videos = await Video.find({
+            user_id: { $in: friendIds },
+            is_deleted: false,
+            privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
+            is_published: true,
+        })
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
+        
+        console.log(`🎥 Found ${videos.length} videos from friends`);
+        
+        return videos;
     },
 
     // save search history

@@ -12,6 +12,11 @@ import {
   Volume2,
   VolumeX,
   X,
+  Edit2,
+  Trash2,
+  Globe,
+  Users,
+  Lock,
 } from "lucide-react";
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
@@ -71,6 +76,14 @@ export default function VideoCard({
   const [localComments, setLocalComments] = useState(getTotalCommentCount());
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState(null);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState(data.title || "");
+  const [editCaption, setEditCaption] = useState(data.caption || "");
+  const [editPrivacy, setEditPrivacy] = useState(data.privacy || "public");
+  const [editCount, setEditCount] = useState(data.edit_count || 0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Video progress state
   const [currentTime, setCurrentTime] = useState(0);
@@ -104,6 +117,16 @@ export default function VideoCard({
   const handleCommentCountChange = (newCount) => {
     setLocalComments(newCount);
   };
+
+  // Reset edit form when modal opens
+  useEffect(() => {
+    if (isEditOpen) {
+      setEditTitle(data.title || "");
+      setEditCaption(data.caption || "");
+      setEditPrivacy(data.privacy || "public");
+      setEditCount(data.edit_count || 0);
+    }
+  }, [isEditOpen, data.title, data.caption, data.privacy, data.edit_count]);
 
   // Video seekbar handlers
   const handleTimeUpdate = () => {
@@ -503,9 +526,36 @@ export default function VideoCard({
               </h3>
               {/* Title - Bold and larger */}
               {data.title && (
-                <h4 className="font-bold text-base mb-1 drop-shadow-md line-clamp-2">
-                  {data.title}
-                </h4>
+                <div className="flex items-start gap-2 mb-1">
+                  <h4 className="font-bold text-base drop-shadow-md line-clamp-2 flex-1">
+                    {data.title}
+                  </h4>
+                  {/* Edit & Delete buttons - Only show for video owner */}
+                  {currentUser && data.userId && String(currentUser.id) === String(data.userId) && (
+                    <div className="flex gap-1 flex-shrink-0">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsEditOpen(true);
+                        }}
+                        className="p-1.5 bg-black/50 hover:bg-black/70 rounded-full transition-all"
+                        title="Chỉnh sửa"
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsDeleteOpen(true);
+                        }}
+                        className="p-1.5 bg-black/50 hover:bg-red-600/80 rounded-full transition-all"
+                        title="Xóa"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
               {/* Caption/Description - Normal weight and smaller */}
               {data.caption && (
@@ -652,19 +702,23 @@ export default function VideoCard({
 
         {/* --- BẢNG COMMENT --- */}
         {isCommentOpen && (
-          <div className="md:h-[calc(100vh-24px)] md:w-[350px] md:ml-4 md:bg-white md:transition-all">
+          <>
+            {/* Backdrop - chỉ hiện trên mobile */}
             <div
               className="md:hidden fixed inset-0 bg-black/50 z-50"
               onClick={() => setIsCommentOpen(false)}
             ></div>
-            <CommentSection
-              onClose={() => setIsCommentOpen(false)}
-              isLoggedIn={isLoggedIn}
-              videoId={data.id}
-              currentUser={currentUser}
-              onCommentCountChange={handleCommentCountChange}
-            />
-          </div>
+            {/* Comment Section Container */}
+            <div className="md:h-[calc(100vh-24px)] md:w-[350px] md:ml-4 fixed md:static bottom-0 left-0 right-0 md:right-auto h-[75vh] md:h-full rounded-t-3xl md:rounded-none overflow-hidden transition-all duration-300 z-50 md:z-auto">
+              <CommentSection
+                onClose={() => setIsCommentOpen(false)}
+                isLoggedIn={isLoggedIn}
+                videoId={data.id}
+                currentUser={currentUser}
+                onCommentCountChange={handleCommentCountChange}
+              />
+            </div>
+          </>
         )}
       </div>
 
@@ -732,6 +786,306 @@ export default function VideoCard({
                         `}
               >
                 Gửi báo cáo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL EDIT VIDEO --- */}
+      {isEditOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-xl w-full max-w-md overflow-hidden shadow-2xl relative">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <h3 className="font-bold text-lg">Chỉnh sửa video</h3>
+              <button
+                onClick={() => setIsEditOpen(false)}
+                className="p-1 hover:bg-gray-100 rounded-full"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto">
+              {/* General info about edit limit */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-700">
+                ℹ️ Bạn chỉ được phép chỉnh sửa tiêu đề và mô tả tối đa 3 lần. Quyền riêng tư có thể thay đổi không giới hạn.
+              </div>
+
+              {/* Edit count warning */}
+              {editCount >= 3 && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-600 font-semibold">
+                  ⚠️ Bạn đã hết lượt chỉnh sửa tiêu đề và mô tả (3/3 lần)
+                </div>
+              )}
+              {editCount > 0 && editCount < 3 && (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-700">
+                  Số lần đã chỉnh sửa: {editCount}/3 lần
+                </div>
+              )}
+
+              {/* Title */}
+              <div>
+                <label className="block text-sm font-semibold mb-2">
+                  Tiêu đề {editCount >= 3 && <span className="text-red-500 text-xs font-bold ml-1">🔒 Đã khóa</span>}
+                </label>
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => {
+                    if (editCount < 3) {
+                      setEditTitle(e.target.value);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (editCount >= 3) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onPaste={(e) => {
+                    if (editCount >= 3) {
+                      e.preventDefault();
+                    }
+                  }}
+                  disabled={editCount >= 3}
+                  readOnly={editCount >= 3}
+                  style={editCount >= 3 ? { userSelect: 'none', pointerEvents: 'none' } : {}}
+                  className={`w-full px-3 py-2 border rounded-lg outline-none transition-all disabled:opacity-60 ${
+                    editCount >= 3
+                      ? 'bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed'
+                      : 'border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent'
+                  }`}
+                  placeholder={editCount >= 3 ? "Đã hết lượt chỉnh sửa" : "Nhập tiêu đề video..."}
+                  maxLength={150}
+                />
+                <div className="text-xs text-gray-500 mt-1 text-right">
+                  {editTitle.length}/150
+                </div>
+              </div>
+
+              {/* Caption/Description */}
+              <div>
+                <label className="block text-sm font-semibold mb-2">
+                  Mô tả {editCount >= 3 && <span className="text-red-500 text-xs font-bold ml-1">🔒 Đã khóa</span>}
+                </label>
+                <textarea
+                  value={editCaption}
+                  onChange={(e) => {
+                    if (editCount < 3) {
+                      setEditCaption(e.target.value);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (editCount >= 3) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onPaste={(e) => {
+                    if (editCount >= 3) {
+                      e.preventDefault();
+                    }
+                  }}
+                  disabled={editCount >= 3}
+                  readOnly={editCount >= 3}
+                  style={editCount >= 3 ? { userSelect: 'none', pointerEvents: 'none' } : {}}
+                  className={`w-full px-3 py-2 border rounded-lg outline-none resize-none transition-all disabled:opacity-60 ${
+                    editCount >= 3
+                      ? 'bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed'
+                      : 'border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent'
+                  }`}
+                  placeholder={editCount >= 3 ? "Đã hết lượt chỉnh sửa" : "Nhập mô tả video..."}
+                  rows={4}
+                  maxLength={500}
+                />
+                <div className="text-xs text-gray-500 mt-1 text-right">
+                  {editCaption.length}/500
+                </div>
+              </div>
+
+              {/* Privacy */}
+              <div>
+                <label className="block text-sm font-semibold mb-2">Quyền riêng tư</label>
+                <div className="space-y-2">
+                  <div
+                    onClick={() => setEditPrivacy("public")}
+                    className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                      editPrivacy === "public"
+                        ? "border-[#FE2C55] bg-red-50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <Globe size={20} className={editPrivacy === "public" ? "text-[#FE2C55]" : "text-gray-600"} />
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm">Công khai</div>
+                      <div className="text-xs text-gray-500">Mọi người đều có thể xem</div>
+                    </div>
+                    {editPrivacy === "public" && (
+                      <div className="w-4 h-4 rounded-full bg-[#FE2C55]"></div>
+                    )}
+                  </div>
+
+                  <div
+                    onClick={() => setEditPrivacy("followers")}
+                    className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                      editPrivacy === "followers"
+                        ? "border-[#FE2C55] bg-red-50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <Users size={20} className={editPrivacy === "followers" ? "text-[#FE2C55]" : "text-gray-600"} />
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm">Bạn bè</div>
+                      <div className="text-xs text-gray-500">Chỉ người theo dõi xem được</div>
+                    </div>
+                    {editPrivacy === "followers" && (
+                      <div className="w-4 h-4 rounded-full bg-[#FE2C55]"></div>
+                    )}
+                  </div>
+
+                  <div
+                    onClick={() => setEditPrivacy("private")}
+                    className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
+                      editPrivacy === "private"
+                        ? "border-[#FE2C55] bg-red-50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <Lock size={20} className={editPrivacy === "private" ? "text-[#FE2C55]" : "text-gray-600"} />
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm">Riêng tư</div>
+                      <div className="text-xs text-gray-500">Chỉ mình bạn xem được</div>
+                    </div>
+                    {editPrivacy === "private" && (
+                      <div className="w-4 h-4 rounded-full bg-[#FE2C55]"></div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-gray-100 flex gap-2">
+              <button
+                onClick={() => setIsEditOpen(false)}
+                className="flex-1 py-2 rounded-lg font-semibold text-gray-700 hover:bg-gray-100 transition-all"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={async () => {
+                  if (isSaving) return;
+                  setIsSaving(true);
+                  try {
+                    // Check if title or caption changed
+                    const titleChanged = editTitle !== (data.title || "");
+                    const captionChanged = editCaption !== (data.caption || "");
+                    
+                    // Prepare update data
+                    const updateData = {
+                      privacy: editPrivacy,
+                    };
+                    
+                    // Only include title and caption if changed AND user still has edit quota
+                    if (editCount < 3) {
+                      if (titleChanged) {
+                        updateData.title = editTitle;
+                      }
+                      if (captionChanged) {
+                        updateData.description = editCaption;
+                      }
+                    }
+                    // If editCount >= 3, only privacy will be updated
+                    
+                    // Call API
+                    const result = await videoService.updateVideo(data.id, updateData);
+                    
+                    if (result.data) {
+                      alert("✅ Cập nhật video thành công!");
+                      setIsEditOpen(false);
+                      
+                      // Reload page to reflect changes
+                      window.location.reload();
+                    }
+                  } catch (error) {
+                    console.error("Error saving:", error);
+                    alert(`❌ ${error.message || "Có lỗi xảy ra khi lưu thay đổi"}`);
+                  } finally {
+                    setIsSaving(false);
+                  }
+                }}
+                disabled={isSaving}
+                className="flex-1 py-2 rounded-lg font-semibold text-white bg-[#FE2C55] hover:bg-[#e62a4d] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSaving ? "Đang lưu..." : "Lưu thay đổi"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL DELETE VIDEO --- */}
+      {isDeleteOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-xl w-full max-w-sm overflow-hidden shadow-2xl relative">
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <h3 className="font-bold text-lg text-red-600">Xóa video</h3>
+              <button
+                onClick={() => setIsDeleteOpen(false)}
+                className="p-1 hover:bg-gray-100 rounded-full"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 text-center">
+              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Trash2 size={32} className="text-red-600" />
+              </div>
+              <p className="text-gray-800 font-semibold mb-2">
+                Bạn có chắc chắn muốn xóa video này?
+              </p>
+              <p className="text-sm text-gray-500">
+                Hành động này không thể hoàn tác. Video sẽ bị xóa vĩnh viễn.
+              </p>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-gray-100 flex gap-2">
+              <button
+                onClick={() => setIsDeleteOpen(false)}
+                disabled={isDeleting}
+                className="flex-1 py-2 rounded-lg font-semibold text-gray-700 hover:bg-gray-100 transition-all disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={async () => {
+                  if (isDeleting) return;
+                  setIsDeleting(true);
+                  try {
+                    // Call API to delete video
+                    await videoService.deleteVideo(data.id);
+                    
+                    alert("✅ Video đã được xóa thành công!");
+                    setIsDeleteOpen(false);
+                    
+                    // Reload page to reflect changes
+                    window.location.reload();
+                  } catch (error) {
+                    console.error("Error deleting:", error);
+                    alert(`❌ ${error.message || "Có lỗi xảy ra khi xóa video"}`);
+                  } finally {
+                    setIsDeleting(false);
+                  }
+                }}
+                disabled={isDeleting}
+                className="flex-1 py-2 rounded-lg font-semibold text-white bg-red-600 hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? "Đang xóa..." : "Xóa"}
               </button>
             </div>
           </div>
