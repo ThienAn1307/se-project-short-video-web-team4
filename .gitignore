@@ -4,11 +4,11 @@ package-lock.json
 yarn.lock
 
 # Environment variables
-# .env
-# .env.local
-# .env.development
-# .env.production
-# .env.test
+.env
+.env.local
+.env.development
+.env.production
+.env.test
 
 # IDE
 .vscode/
@@ -58,3 +58,16 @@ tmp/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+
+# Visual Studio files
+.vs/
+
+# Test scripts
+src/backend/test-*.js
+src/backend/setup-*.js
+src/backend/check-*.js
+src/backend/cleanup-*.js
+
+# Temporary files
+*.txt
+*.json

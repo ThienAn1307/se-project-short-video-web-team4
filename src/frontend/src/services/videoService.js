@@ -1,6 +1,7 @@
 const API_URL = "http://localhost:5000/api";
 const POSTS_URL = "http://localhost:5000/api/posts";
 const INTERACTIONS_URL = "http://localhost:5000/api/interactions";
+const DISCOVER_URL = "http://localhost:5000/api/discover";
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("accessToken");
@@ -86,5 +87,97 @@ export const videoService = {
 
   async incrementView(postId) {
     return fetch(`${POSTS_URL}/${postId}/views`, { method: "POST" });
+  },
+
+  // Lấy video từ những người đã theo dõi
+  async getFollowingFeed(page = 1, limit = 5) {
+    try {
+      const token = localStorage.getItem("accessToken");
+      
+      if (!token) {
+        throw new Error("Authentication required for following feed");
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      };
+
+      const res = await fetch(
+        `${DISCOVER_URL}/following?page=${page}&limit=${limit}`,
+        {
+          method: "GET",
+          headers,
+        }
+      );
+
+      if (!res.ok) {
+        // Nếu là 401, có thể token hết hạn
+        if (res.status === 401) {
+          console.warn("Token expired or invalid");
+          // Không throw error, return empty data để tránh crash
+          return { success: false, data: [], message: "Authentication required" };
+        }
+        
+        const errorText = await res.text();
+        console.error("API Error:", errorText);
+        
+        // Return empty data thay vì throw
+        return { success: false, data: [], message: errorText };
+      }
+
+      const responseData = await res.json();
+      return responseData;
+    } catch (error) {
+      console.error("Error fetching following feed:", error);
+      // Return empty data thay vì throw để không crash app
+      return { success: false, data: [], message: error.message };
+    }
+  },
+
+  // Lấy video từ bạn bè (mutual follows)
+  async getFriendsFeed(page = 1, limit = 5) {
+    try {
+      const token = localStorage.getItem("accessToken");
+      
+      if (!token) {
+        throw new Error("Authentication required for friends feed");
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      };
+
+      const res = await fetch(
+        `${DISCOVER_URL}/friends?page=${page}&limit=${limit}`,
+        {
+          method: "GET",
+          headers,
+        }
+      );
+
+      if (!res.ok) {
+        // Nếu là 401, có thể token hết hạn
+        if (res.status === 401) {
+          console.warn("Token expired or invalid");
+          // Không throw error, return empty data để tránh crash
+          return { success: false, data: [], message: "Authentication required" };
+        }
+        
+        const errorText = await res.text();
+        console.error("API Error:", errorText);
+        
+        // Return empty data thay vì throw
+        return { success: false, data: [], message: errorText };
+      }
+
+      const responseData = await res.json();
+      return responseData;
+    } catch (error) {
+      console.error("Error fetching friends feed:", error);
+      // Return empty data thay vì throw để không crash app
+      return { success: false, data: [], message: error.message };
+    }
   },
 };
