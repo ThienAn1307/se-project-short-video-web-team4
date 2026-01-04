@@ -3,27 +3,46 @@ import { useState } from "react";
 import Sidebar from "../../components/layout/Sidebar";       
 import MobileHeader from "../../components/layout/MobileHeader";
 import { usePathname } from "next/navigation"; 
+import SearchDrawer from "../../components/layout/SearchDrawer";
+import ActivityDrawer from "../../components/layout/ActivityDrawer";
+import { SearchProvider, useSearch } from "../../context/SearchContext";
+import { NotificationProvider, useNotification } from "../../context/NotificationContext";
 
-export default function MainLayout({ children }) {
+function LayoutContent({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const isMessagePage = pathname?.startsWith('/messages');
 
-  // Ở đây chỉ dùng thẻ div bao ngoài, KHÔNG DÙNG html hay body
+  const { isSearchOpen, closeSearch } = useSearch(); 
+  const { isNotificationOpen, closeNotification } = useNotification();
+
+  const isMessagePage = pathname?.startsWith('/messages');
+  
+  // Logic margin: Thu nhỏ khi ở trang Message HOẶC mở Search HOẶC mở Notification
+  const isMiniLayout = isMessagePage || isSearchOpen || isNotificationOpen;
+
+  // Hàm đóng tất cả drawer khi nhấn vào Main content
+  const handleMainClick = () => {
+    if (isSearchOpen) closeSearch();
+    if (isNotificationOpen) closeNotification();
+  };
+
   return (
     <div className="flex min-h-screen bg-white text-black font-sans overflow-hidden">
       
-      {/* Header Mobile */}
       <MobileHeader onMenuClick={() => setIsSidebarOpen(true)} />
       
-      {/* Sidebar */}
+      {/* Sidebar nhận props điều khiển */}
       <Sidebar 
         isOpen={isSidebarOpen} 
         onClose={() => setIsSidebarOpen(false)} 
       />
 
+      <SearchDrawer />
+      <ActivityDrawer />
+
       {/* Main Content */}
       <main 
+        onClick={handleMainClick}
         className={`
           flex-1 
           w-full 
@@ -33,12 +52,24 @@ export default function MainLayout({ children }) {
           no-scrollbar 
           bg-white
           flex flex-col items-center
+          
+          transition-all duration-300 ease-in-out
           md:ml-[72px] 
-          ${isMessagePage ? 'xl:ml-[72px]' : 'xl:ml-[240px]'}
+          ${isMiniLayout ? 'xl:ml-[72px]' : 'xl:ml-[240px]'}
         `}
       >
         {children}
       </main>
     </div>
+  );
+}
+
+export default function MainLayout({ children }) {
+  return (
+    <SearchProvider>
+      <NotificationProvider> 
+         <LayoutContent>{children}</LayoutContent>
+      </NotificationProvider>
+    </SearchProvider>
   );
 }

@@ -3,15 +3,44 @@ import { useState, useEffect } from "react";
 import Link from 'next/link';
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Home, Compass, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
+import { Home, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { userService } from "../../services/userService";
+import { useSearch } from "../../context/SearchContext";
+import { useNotification } from "../../context/NotificationContext";
 
 export default function Sidebar({ isOpen, onClose }) { 
   const router = useRouter();
   const pathname = usePathname();
   const { isLoggedIn, user, logout } = useAuth();
+
+  const { isSearchOpen, openSearch, closeSearch } = useSearch();
+  const { isNotificationOpen, openNotification, closeNotification } = useNotification();
+
   const isMessagePage = pathname?.startsWith('/messages');
+
+  const isMiniSidebar = isMessagePage || isSearchOpen || isNotificationOpen;
+
+  // Xử lý click Search: Đóng Noti nếu đang mở, Toggle Search
+  const handleSearchClick = () => {
+    if (isSearchOpen) {
+      closeSearch();
+    } else {
+      closeNotification(); // Đóng Activity trước khi mở Search
+      openSearch();
+    }
+  };
+
+  // Xử lý click Activity: Đóng Search nếu đang mở, Toggle Noti
+  const handleActivityClick = (e) => {
+    e.preventDefault(); // Chặn chuyển trang
+    if (isNotificationOpen) {
+      closeNotification();
+    } else {
+      closeSearch(); // Đóng Search trước khi mở Activity
+      openNotification();
+    }
+  };
 
   // State cho danh sách following
   const [followingAccounts, setFollowingAccounts] = useState([]);
@@ -45,7 +74,6 @@ export default function Sidebar({ isOpen, onClose }) {
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)
     { name: 'Đề xuất', icon: <Home size={20} />, href: '/' },
-    { name: 'Khám phá', icon: <Compass size={20} />, href: '/explore' },
     
     // Mục Follow (User -> link thật, Guest -> login)
     { name: 'Đã theo dõi', icon: <UserCheck size={20} />, href: isLoggedIn ? '/following' : '/login' },
@@ -54,7 +82,13 @@ export default function Sidebar({ isOpen, onClose }) {
     ...(isLoggedIn ? [
         { name: 'Bạn bè', icon: <Users size={20} />, href: '/friends' },
         { name: 'Tin nhắn', icon: <Send size={20} />, href: '/messages' },
-        { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
+        // { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
+        { 
+          name: 'Hoạt động', 
+          icon: <Bell size={20} />, 
+          href: '/notifications',
+          onClick: handleActivityClick 
+        }
     ] : []),
 
     // Các mục cơ bản (Luôn hiện)
@@ -71,7 +105,9 @@ export default function Sidebar({ isOpen, onClose }) {
     <>
       {/* OVERLAY (Mobile) */}
       <div 
-        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 md:hidden ${isOpen ? "opacity-100 visible" : "opacity-0 invisible"}`}
+        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 md:hidden 
+          ${isOpen && !isSearchOpen && !isNotificationOpen ? "opacity-100 visible" : "opacity-0 invisible"}
+        `}
         onClick={onClose}
       ></div>
 
@@ -80,26 +116,30 @@ export default function Sidebar({ isOpen, onClose }) {
         className={`
           fixed top-0 left-0 h-full bg-white z-50 border-r border-gray-100 flex flex-col transition-all duration-300 ease-in-out
           w-[280px] md:w-[72px]
-          ${isMessagePage ? 'xl:w-[72px]' : 'xl:w-[240px]'} 
-          ${isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+          ${isMiniSidebar ? 'xl:w-[72px]' : 'xl:w-[240px]'} 
+          ${isOpen && !isSearchOpen && !isNotificationOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
           p-2 md:p-1
-          ${isMessagePage ? 'xl:p-1' : 'xl:p-2'}
+          ${isMiniSidebar ? 'xl:p-1' : 'xl:p-2'}
         `}
+        // Nhấn vào khoảng trống Sidebar cũng đóng các Drawer
+        onClick={() => {
+           if(isSearchOpen) closeSearch(); if(isNotificationOpen) closeNotification();
+        }}
       >
         {/* HEADER LOGO */}
         <div className={`
             flex items-center mb-2 py-4 px-3 md:px-0
-            ${isMessagePage ? 'justify-center xl:justify-center xl:px-0' : 'justify-between xl:justify-between xl:px-3 md:justify-center'}
+            ${isMiniSidebar ? 'justify-center xl:justify-center xl:px-0' : 'justify-between xl:justify-between xl:px-3 md:justify-center'}
         `}>
-          <Link href="/" className={`flex items-center justify-center w-full ${isMessagePage ? 'xl:w-auto' : 'xl:w-auto md:w-auto'}`}>
+          <Link href="/" className={`flex items-center justify-center w-full ${isMiniSidebar ? 'xl:w-auto' : 'xl:w-auto md:w-auto'}`}>
             
             {/* 1. Logo to (Hiện ở Mobile và PC) */}
-            <div className={`block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
+            <div className={`block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                <Image src="/images/logo-toptop.svg" alt="Logo" width={150} height={40} className="h-auto object-contain" priority />
             </div>
 
             {/* 2. Logo nhỏ (Chỉ hiện ở màn hình vừa) */}
-            <div className={`hidden md:block animate-bounce-slow ${isMessagePage ? 'xl:block' : 'xl:hidden'}`}>
+            <div className={`hidden md:block animate-bounce-slow ${isMiniSidebar ? 'xl:block' : 'xl:hidden'}`}>
                <Image src="/images/logo-mini.svg" alt="Logo" width={40} height={40} className="h-auto object-contain" priority />
             </div>
           </Link>
@@ -111,52 +151,61 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* THANH TÌM KIẾM */}
-        <div className={`mb-4 px-0 md:px-0 ${isMessagePage ? 'xl:px-0' : 'xl:px-3'}`}>
+        <div className={`mb-4 px-0 md:px-0 ${isMiniSidebar ? 'xl:px-0' : 'xl:px-3'}`}>
           {/* Dạng Full: Hiện Mobile + PC */}
-          <div className={`block md:hidden px-3 ${isMessagePage ? 'xl:hidden' : 'xl:block xl:px-0'}`}>
-              <div className="relative group">
-                <input 
-                  type="text" 
-                  placeholder="Tìm kiếm" 
-                  className="w-full bg-[#F1F1F2] h-10 pl-12 pr-4 rounded-full text-base outline-none focus:bg-white focus:ring-2 focus:ring-gray-200 transition-all font-medium placeholder-gray-400"
-                />
+          <div 
+            className={`block md:hidden px-3 ${isMiniSidebar ? 'xl:hidden' : 'xl:block xl:px-0'}`}
+            onClick={handleSearchClick}
+          >
+              <div className="relative group cursor-pointer">
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-gray-600 transition-colors">
                   <Search size={22} />
-                </div>                
+                </div> 
+                <div className="w-full bg-[#F1F1F2] h-10 pl-10 pr-4 rounded-full flex items-center text-gray-400 group-hover:bg-gray-200 transition-colors">
+                    <span className="text-sm font-medium">Tìm kiếm</span>
+                </div>  
               </div>
           </div>
 
           {/* Dạng Icon: Chỉ hiện màn hình vừa */}
-          <div className={`hidden md:flex justify-center ${isMessagePage ? 'xl:flex' : 'xl:hidden'}`}>
-              <button className="w-10 h-10 bg-[#F1F1F2] hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors">
-                <Search size={22} className="text-gray-600" />
+          <div className={`hidden md:flex justify-center ${isMiniSidebar ? 'xl:flex' : 'xl:hidden'}`}>
+              <button
+                onClick={handleSearchClick} 
+                className="w-10 h-10 bg-[#F1F1F2] hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors"
+              >
+                <Search size={22} className={isSearchOpen ? "text-[#FE2C55]" : "text-gray-800"} />
               </button>
           </div>
         </div>
 
         {/* MENU ITEMS */}
-        <nav className={`flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 flex flex-col ${isMessagePage ? 'xl:px-1' : 'xl:px-2'}`}>
+        <nav className={`flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 flex flex-col ${isMiniSidebar ? 'xl:px-1' : 'xl:px-2'}`}>
           {menuItems.map((item, index) => {
             // Logic kiểm tra Active
             const isActive = item.href === '/' 
               ? pathname === '/' 
               : pathname.startsWith(item.href);
 
+            // Highlight icon Activity
+            const isActivityActive = item.name === 'Hoạt động' && isNotificationOpen;
+            
             return (
               <Link
                 href={item.href}
                 key={index}
+                onClick={item.onClick}
                 className={`
                   flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
                   justify-start px-3 py-3 
                   md:justify-center md:p-3
-                  ${isMessagePage ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
-                  ${isActive ? "text-[#FE2C55] font-bold" : "text-gray-900 font-semibold"}
+                  font-semibold
+                  ${isMiniSidebar ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
+                  ${isActive || isActivityActive ? "text-[#FE2C55]" : "text-gray-900"}
                 `}
               >
                 <div>{item.icon}</div>
                 {/* Text: Hiện Mobile + PC */}
-                <span className={`text-xl leading-none pt-1 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
+                <span className={`text-xl leading-none pt-1 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                   {item.name}
                 </span>
               </Link>
@@ -170,11 +219,11 @@ export default function Sidebar({ isOpen, onClose }) {
               className={`
                 flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors justify-start px-3 py-3 text-gray-900 font-semibold
                 md:justify-center md:p-3
-                ${isMessagePage ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
+                ${isMiniSidebar ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
               `}
             >
               <LogOut size={20} />
-              <span className={`text-xl leading-none pt-1 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>Đăng xuất</span>
+              <span className={`text-xl leading-none pt-1 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>Đăng xuất</span>
             </button>
           )}
           
@@ -182,7 +231,7 @@ export default function Sidebar({ isOpen, onClose }) {
           {isLoggedIn && (
             <div className="mt-4 border-t border-gray-100 pt-4">
               {/* Tiêu đề "Đang follow" - Ẩn ở tablet */}
-              <p className={`text-sm font-semibold text-gray-500 mb-3 px-3 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
+              <p className={`text-sm font-semibold text-gray-500 mb-3 px-3 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                 Các tài khoản đang follow
               </p>
               
@@ -199,7 +248,7 @@ export default function Sidebar({ isOpen, onClose }) {
                       className={`
                         flex items-center gap-3 p-2 hover:bg-gray-100 rounded-lg cursor-pointer transition-colors 
                         md:justify-center 
-                        ${isMessagePage ? 'xl:justify-center' : 'xl:justify-start'}
+                        ${isMiniSidebar ? 'xl:justify-center' : 'xl:justify-start'}
                       `}
                       onClick={() => router.push(`/profile/${account.user_id}`)}
                     >
@@ -213,7 +262,7 @@ export default function Sidebar({ isOpen, onClose }) {
                       </div>
                       
                       {/* Tên và username - Ẩn ở tablet */}
-                      <div className={`hidden overflow-hidden flex-1 ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
+                      <div className={`hidden overflow-hidden flex-1 ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                         <p className="font-semibold text-sm truncate text-gray-900">
                           {account.display_name || account.username}
                         </p>
@@ -229,7 +278,7 @@ export default function Sidebar({ isOpen, onClose }) {
                       className={`
                         w-full text-center text-sm text-[#FE2C55] font-semibold py-2 hover:bg-gray-50 rounded-lg transition-colors 
                         block md:hidden 
-                        ${isMessagePage ? 'xl:hidden' : 'xl:block'}
+                        ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}
                       `}
                     >
                       Xem tất cả
@@ -238,7 +287,7 @@ export default function Sidebar({ isOpen, onClose }) {
                 </div>
               ) : (
                 // Chưa follow ai
-                <p className={`text-xs text-gray-400 text-center py-4 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>
+                <p className={`text-xs text-gray-400 text-center py-4 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                   Bạn chưa follow ai
                 </p>
               )}
@@ -247,7 +296,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
           {/* NÚT ĐĂNG NHẬP - Khi chưa đăng nhập */}
           {!isLoggedIn && (
-            <div className={`mt-4 w-full border-t border-gray-100 pt-4 px-3 md:px-1 ${isMessagePage ? 'xl:px-1' : 'xl:px-2'}`}>          
+            <div className={`mt-4 w-full border-t border-gray-100 pt-4 px-3 md:px-1 ${isMiniSidebar ? 'xl:px-1' : 'xl:px-2'}`}>          
               <button 
                 onClick={() => router.push('/login')}
                 className="
@@ -257,9 +306,9 @@ export default function Sidebar({ isOpen, onClose }) {
                 "
               >
                 {/* Hiện chữ đầy đủ ở Mobile và PC to */}
-                <span className={`block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>Đăng nhập</span>
+                <span className={`block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>Đăng nhập</span>
                 {/* Hiện chữ tắt ở màn hình Tablet/Laptop nhỏ */}
-                <span className={`hidden md:block text-xs ${isMessagePage ? 'xl:block' : 'xl:hidden'}`}>Login</span>
+                <span className={`hidden md:block text-xs ${isMiniSidebar ? 'xl:block' : 'xl:hidden'}`}>Login</span>
               </button>
             </div>
           )}

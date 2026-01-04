@@ -8,8 +8,7 @@ import {
   FileText,
   Flag,
   LogOut,
-  X,
-  Settings
+  X
 } from "lucide-react";
 
 const navSections = [
@@ -22,12 +21,6 @@ const navSections = [
       { label: "Báo cáo", href: "/admin/reports", icon: Flag },
     ],
   },
-  {
-    title: "Hệ thống",
-    items: [
-      { label: "Cài đặt", href: "/admin/settings", icon: Settings },
-    ],
-  }
 ];
 
 export default function AdminSidebar({ isOpen, onClose }) {
