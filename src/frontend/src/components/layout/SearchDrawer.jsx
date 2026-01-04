@@ -33,7 +33,6 @@ export default function SearchDrawer() {
 
   return (
     <>
-      {/* OVERLAY NỀN TỐI (Chỉ hiện ở mobile để che toàn bộ) */}
       <div 
         className={`
           fixed inset-0 bg-white/80 backdrop-blur-sm z-[60] transition-opacity duration-300 md:hidden
@@ -42,23 +41,16 @@ export default function SearchDrawer() {
         onClick={closeSearch}
       ></div>
 
-      {/* DRAWER CHÍNH */}
       <div 
         className={`
           fixed top-0 bg-white z-[70] h-full shadow-lg transition-all duration-300 ease-in-out border-r border-gray-100
-          
-          /* Mobile: Full màn hình */
           w-full left-0 
-          
-          /* Tablet/Desktop: Trượt ra từ bên trái, nằm cạnh Sidebar icon */
-          md:w-[350px] md:left-[72px]
-          
+          md:w-[360px] md:left-[72px]
           ${isSearchOpen ? "translate-x-0" : "-translate-x-full md:-translate-x-[120%]"}
         `}
       >
         <div className="flex flex-col h-full">
           
-          {/* HEADER CỦA SEARCH DRAWER */}
           <div className="flex items-center gap-3 p-4 border-b border-gray-100">
             <div className="relative flex-1 group">
                <input 
@@ -74,7 +66,6 @@ export default function SearchDrawer() {
                  <Search size={18} />
                </div>
                
-               {/* Nút clear text */}
                {searchQuery && (
                  <button 
                    onClick={() => setSearchQuery('')}
@@ -85,13 +76,11 @@ export default function SearchDrawer() {
                )}
             </div>
             
-            {/* Nút đóng Search (Hiện rõ ở mobile) */}
             <button onClick={closeSearch} className="text-gray-900 font-medium hover:bg-gray-100 p-2 rounded-full">
               Hủy
             </button>
           </div>
 
-          {/* CONTENT: Gợi ý hoặc Lịch sử */}
           <div className="flex-1 overflow-y-auto p-4">
             
             {/* Case 1: Đang gõ chữ -> Hiện gợi ý từ khóa */}

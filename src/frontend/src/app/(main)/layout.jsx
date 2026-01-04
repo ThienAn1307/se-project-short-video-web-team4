@@ -4,17 +4,27 @@ import Sidebar from "../../components/layout/Sidebar";
 import MobileHeader from "../../components/layout/MobileHeader";
 import { usePathname } from "next/navigation"; 
 import SearchDrawer from "../../components/layout/SearchDrawer";
+import ActivityDrawer from "../../components/layout/ActivityDrawer";
 import { SearchProvider, useSearch } from "../../context/SearchContext";
+import { NotificationProvider, useNotification } from "../../context/NotificationContext";
 
 function LayoutContent({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const { isSearchOpen } = useSearch(); // Lấy state search
+
+  const { isSearchOpen, closeSearch } = useSearch(); 
+  const { isNotificationOpen, closeNotification } = useNotification();
 
   const isMessagePage = pathname?.startsWith('/messages');
   
-  // Logic margin: Nếu SearchOpen -> Sidebar thu nhỏ -> Margin giống tablet (72px)
-  const isMiniLayout = isMessagePage || isSearchOpen;
+  // Logic margin: Thu nhỏ khi ở trang Message HOẶC mở Search HOẶC mở Notification
+  const isMiniLayout = isMessagePage || isSearchOpen || isNotificationOpen;
+
+  // Hàm đóng tất cả drawer khi nhấn vào Main content
+  const handleMainClick = () => {
+    if (isSearchOpen) closeSearch();
+    if (isNotificationOpen) closeNotification();
+  };
 
   return (
     <div className="flex min-h-screen bg-white text-black font-sans overflow-hidden">
@@ -27,11 +37,12 @@ function LayoutContent({ children }) {
         onClose={() => setIsSidebarOpen(false)} 
       />
 
-      {/* Search Drawer nằm ngang hàng Sidebar */}
       <SearchDrawer />
+      <ActivityDrawer />
 
       {/* Main Content */}
       <main 
+        onClick={handleMainClick}
         className={`
           flex-1 
           w-full 
@@ -56,7 +67,9 @@ function LayoutContent({ children }) {
 export default function MainLayout({ children }) {
   return (
     <SearchProvider>
-       <LayoutContent>{children}</LayoutContent>
+      <NotificationProvider> 
+         <LayoutContent>{children}</LayoutContent>
+      </NotificationProvider>
     </SearchProvider>
   );
 }

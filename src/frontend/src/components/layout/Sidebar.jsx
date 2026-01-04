@@ -3,20 +3,44 @@ import { useState, useEffect } from "react";
 import Link from 'next/link';
 import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
-import { Home,  UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
+import { Home, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { userService } from "../../services/userService";
 import { useSearch } from "../../context/SearchContext";
+import { useNotification } from "../../context/NotificationContext";
 
 export default function Sidebar({ isOpen, onClose }) { 
   const router = useRouter();
   const pathname = usePathname();
   const { isLoggedIn, user, logout } = useAuth();
-  const isMessagePage = pathname?.startsWith('/messages');
-  const { isSearchOpen, openSearch } = useSearch();
 
-  // Logic hiển thị dạng thu nhỏ (Mini)
-  const isMiniSidebar = isMessagePage || isSearchOpen;
+  const { isSearchOpen, openSearch, closeSearch } = useSearch();
+  const { isNotificationOpen, openNotification, closeNotification } = useNotification();
+
+  const isMessagePage = pathname?.startsWith('/messages');
+
+  const isMiniSidebar = isMessagePage || isSearchOpen || isNotificationOpen;
+
+  // Xử lý click Search: Đóng Noti nếu đang mở, Toggle Search
+  const handleSearchClick = () => {
+    if (isSearchOpen) {
+      closeSearch();
+    } else {
+      closeNotification(); // Đóng Activity trước khi mở Search
+      openSearch();
+    }
+  };
+
+  // Xử lý click Activity: Đóng Search nếu đang mở, Toggle Noti
+  const handleActivityClick = (e) => {
+    e.preventDefault(); // Chặn chuyển trang
+    if (isNotificationOpen) {
+      closeNotification();
+    } else {
+      closeSearch(); // Đóng Search trước khi mở Activity
+      openNotification();
+    }
+  };
 
   // State cho danh sách following
   const [followingAccounts, setFollowingAccounts] = useState([]);
@@ -58,7 +82,13 @@ export default function Sidebar({ isOpen, onClose }) {
     ...(isLoggedIn ? [
         { name: 'Bạn bè', icon: <Users size={20} />, href: '/friends' },
         { name: 'Tin nhắn', icon: <Send size={20} />, href: '/messages' },
-        { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
+        // { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
+        { 
+          name: 'Hoạt động', 
+          icon: <Bell size={20} />, 
+          href: '/notifications',
+          onClick: handleActivityClick 
+        }
     ] : []),
 
     // Các mục cơ bản (Luôn hiện)
@@ -76,7 +106,7 @@ export default function Sidebar({ isOpen, onClose }) {
       {/* OVERLAY (Mobile) */}
       <div 
         className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 md:hidden 
-          ${isOpen && !isSearchOpen ? "opacity-100 visible" : "opacity-0 invisible"}
+          ${isOpen && !isSearchOpen && !isNotificationOpen ? "opacity-100 visible" : "opacity-0 invisible"}
         `}
         onClick={onClose}
       ></div>
@@ -86,39 +116,30 @@ export default function Sidebar({ isOpen, onClose }) {
         className={`
           fixed top-0 left-0 h-full bg-white z-50 border-r border-gray-100 flex flex-col transition-all duration-300 ease-in-out
           w-[280px] md:w-[72px]
-          ${isMiniSidebar ? 'xl:w-[72px]' : 'xl:w-[240px]'}
-          ${isOpen && !isSearchOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+          ${isMiniSidebar ? 'xl:w-[72px]' : 'xl:w-[240px]'} 
+          ${isOpen && !isSearchOpen && !isNotificationOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
           p-2 md:p-1
           ${isMiniSidebar ? 'xl:p-1' : 'xl:p-2'}
         `}
+        // Nhấn vào khoảng trống Sidebar cũng đóng các Drawer
+        onClick={() => {
+           if(isSearchOpen) closeSearch(); if(isNotificationOpen) closeNotification();
+        }}
       >
         {/* HEADER LOGO */}
         <div className={`
-            flex items-center mb-2 py-4 
-            justify-between md:justify-center
-            ${isMiniSidebar ? 'xl:justify-center xl:px-0' : 'xl:justify-between xl:px-3'}
-        `}>
-        {/* <div className={`
             flex items-center mb-2 py-4 px-3 md:px-0
-            ${isMessagePage ? 'justify-center xl:justify-center xl:px-0' : 'justify-between xl:justify-between xl:px-3 md:justify-center'}
-        `}> */}
-          <Link href="/" className={`flex items-center justify-center ${isMiniSidebar ? 'w-auto' : 'w-full'}`}>
-          {/* <Link href="/" className={`flex items-center justify-center w-full ${isMessagePage ? 'xl:w-auto' : 'xl:w-auto md:w-auto'}`}> */}
+            ${isMiniSidebar ? 'justify-center xl:justify-center xl:px-0' : 'justify-between xl:justify-between xl:px-3 md:justify-center'}
+        `}>
+          <Link href="/" className={`flex items-center justify-center w-full ${isMiniSidebar ? 'xl:w-auto' : 'xl:w-auto md:w-auto'}`}>
             
             {/* 1. Logo to (Hiện ở Mobile và PC) */}
-            <div className={`
-              ${isMiniSidebar ? 'xl:hidden' : 'xl:block'} 
-              block md:hidden
-            `}>
+            <div className={`block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                <Image src="/images/logo-toptop.svg" alt="Logo" width={150} height={40} className="h-auto object-contain" priority />
             </div>
 
             {/* 2. Logo nhỏ (Chỉ hiện ở màn hình vừa) */}
-            {/* <div className={`hidden md:block animate-bounce-slow ${isMessagePage ? 'xl:block' : 'xl:hidden'}`}> */}
-            <div className={`
-              ${isMiniSidebar ? 'xl:block' : 'xl:hidden'} 
-              hidden md:block
-            `}>
+            <div className={`hidden md:block animate-bounce-slow ${isMiniSidebar ? 'xl:block' : 'xl:hidden'}`}>
                <Image src="/images/logo-mini.svg" alt="Logo" width={40} height={40} className="h-auto object-contain" priority />
             </div>
           </Link>
@@ -130,95 +151,61 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         {/* THANH TÌM KIẾM */}
-        {/* <div className={`mb-4 px-0 md:px-0 ${isMessagePage ? 'xl:px-0' : 'xl:px-3'}`}> */}
-        <div className={`mb-4 ${isMiniSidebar ? 'px-0' : 'px-2'}`}>
+        <div className={`mb-4 px-0 md:px-0 ${isMiniSidebar ? 'xl:px-0' : 'xl:px-3'}`}>
           {/* Dạng Full: Hiện Mobile + PC */}
-          {/* <div className={`block md:hidden px-3 ${isMessagePage ? 'xl:hidden' : 'xl:block xl:px-0'}`}>
-              <div className="relative group">
-                <input 
-                  type="text" 
-                  placeholder="Tìm kiếm" 
-                  className="w-full bg-[#F1F1F2] h-10 pl-12 pr-4 rounded-full text-base outline-none focus:bg-white focus:ring-2 focus:ring-gray-200 transition-all font-medium placeholder-gray-400"
-                />
-                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-gray-600 transition-colors">
-                  <Search size={22} />
-                </div>                
-              </div>
-          </div> */}
           <div 
-             className={`hidden md:hidden ${!isMiniSidebar ? 'xl:block' : ''}`}
-             onClick={openSearch} // Trigger
+            className={`block md:hidden px-3 ${isMiniSidebar ? 'xl:hidden' : 'xl:block xl:px-0'}`}
+            onClick={handleSearchClick}
           >
               <div className="relative group cursor-pointer">
-                <div className="w-full bg-[#F1F1F2] h-10 pl-3 pr-4 rounded-full flex items-center text-gray-400 group-hover:bg-gray-200 transition-colors">
-                   <span className="text-sm">Tìm kiếm</span>
-                </div>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                  <Search size={20} />
-                </div>                
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-hover:text-gray-600 transition-colors">
+                  <Search size={22} />
+                </div> 
+                <div className="w-full bg-[#F1F1F2] h-10 pl-10 pr-4 rounded-full flex items-center text-gray-400 group-hover:bg-gray-200 transition-colors">
+                    <span className="text-sm font-medium">Tìm kiếm</span>
+                </div>  
               </div>
           </div>
 
           {/* Dạng Icon: Chỉ hiện màn hình vừa */}
-          {/* <div className={`hidden md:flex justify-center ${isMessagePage ? 'xl:flex' : 'xl:hidden'}`}>
-              <button className="w-10 h-10 bg-[#F1F1F2] hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors">
-                <Search size={22} className="text-gray-600" />
-              </button>
-          </div> */}
-          <div className={`
-             flex justify-center md:flex 
-             ${!isMiniSidebar ? 'xl:hidden' : 'xl:flex'}
-          `}>
-              <button 
-                onClick={openSearch}
-                className="w-10 h-10 bg-transparent hover:bg-gray-100 rounded-full flex items-center justify-center transition-colors"
+          <div className={`hidden md:flex justify-center ${isMiniSidebar ? 'xl:flex' : 'xl:hidden'}`}>
+              <button
+                onClick={handleSearchClick} 
+                className="w-10 h-10 bg-[#F1F1F2] hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors"
               >
-                <Search size={28} className="text-gray-800" />
+                <Search size={22} className={isSearchOpen ? "text-[#FE2C55]" : "text-gray-800"} />
               </button>
           </div>
         </div>
 
         {/* MENU ITEMS */}
-        {/* <nav className={`flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 flex flex-col ${isMessagePage ? 'xl:px-1' : 'xl:px-2'}`}> */}
-        <nav className={`flex-1 space-y-2 overflow-y-auto no-scrollbar flex flex-col ${isMiniSidebar ? 'px-1 items-center' : 'px-2'}`}>
+        <nav className={`flex-1 space-y-2 overflow-y-auto no-scrollbar px-1 flex flex-col ${isMiniSidebar ? 'xl:px-1' : 'xl:px-2'}`}>
           {menuItems.map((item, index) => {
             // Logic kiểm tra Active
             const isActive = item.href === '/' 
               ? pathname === '/' 
               : pathname.startsWith(item.href);
 
+            // Highlight icon Activity
+            const isActivityActive = item.name === 'Hoạt động' && isNotificationOpen;
+            
             return (
-              // <Link
-              //   href={item.href}
-              //   key={index}
-              //   className={`
-              //     flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
-              //     justify-start px-3 py-3 
-              //     md:justify-center md:p-3
-              //     ${isMessagePage ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
-              //     ${isActive ? "text-[#FE2C55] font-bold" : "text-gray-900 font-semibold"}
-              //   `}
-              // >
               <Link
                 href={item.href}
                 key={index}
+                onClick={item.onClick}
                 className={`
-                  flex items-center gap-3 rounded-lg hover:bg-gray-100 transition-colors
-                  justify-start p-3
-                  md:justify-center
-                  ${isMiniSidebar ? 'xl:justify-center' : 'xl:justify-start xl:w-full'}
-                  ${isActive ? "text-[#FE2C55]" : "text-gray-900"}
+                  flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors
+                  justify-start px-3 py-3 
+                  md:justify-center md:p-3
+                  font-semibold
+                  ${isMiniSidebar ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
+                  ${isActive || isActivityActive ? "text-[#FE2C55]" : "text-gray-900"}
                 `}
-                title={item.name} // Tooltip native khi ở dạng icon
               >
                 <div>{item.icon}</div>
                 {/* Text: Hiện Mobile + PC */}
-                {/* <span className={`text-xl leading-none pt-1 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}> */}
-                <span className={`
-                  text-lg font-bold leading-none pt-1
-                  block md:hidden
-                  ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}
-                `}>
+                <span className={`text-xl leading-none pt-1 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>
                   {item.name}
                 </span>
               </Link>
@@ -227,25 +214,16 @@ export default function Sidebar({ isOpen, onClose }) {
 
           {/* Nút Logout - giữ từ feature/video-feed */}
           {isLoggedIn && (
-            // <button 
-            //   onClick={logout} 
-            //   className={`
-            //     flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors justify-start px-3 py-3 text-gray-900 font-semibold
-            //     md:justify-center md:p-3
-            //     ${isMessagePage ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
-            //   `}
-            // >
             <button 
               onClick={logout} 
               className={`
-                flex items-center gap-3 rounded-lg hover:bg-gray-100 transition-colors justify-start p-3 text-gray-900
-                md:justify-center
-                ${isMiniSidebar ? 'xl:justify-center' : 'xl:justify-start xl:w-full'}
+                flex items-center gap-4 rounded-lg hover:bg-gray-100 transition-colors justify-start px-3 py-3 text-gray-900 font-semibold
+                md:justify-center md:p-3
+                ${isMiniSidebar ? 'xl:justify-center xl:p-3' : 'xl:justify-start xl:px-3 xl:py-3'}
               `}
             >
               <LogOut size={20} />
-              {/* <span className={`text-xl leading-none pt-1 block md:hidden ${isMessagePage ? 'xl:hidden' : 'xl:block'}`}>Đăng xuất</span> */}
-              <span className={`text-lg font-bold leading-none pt-1 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>Đăng xuất</span>
+              <span className={`text-xl leading-none pt-1 block md:hidden ${isMiniSidebar ? 'xl:hidden' : 'xl:block'}`}>Đăng xuất</span>
             </button>
           )}
           
