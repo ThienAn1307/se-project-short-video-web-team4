@@ -232,10 +232,13 @@ export default function ProfilePage() {
 
     try {
       const response = await messageService.createOrGetConversation({
-        participantIds: [currentUser.id, profileId],
+        participantIds: [currentUser.id, profileData.user_id || profileId],
       });
-      const conversationId = response.data._id || response.data.id;
-      router.push(`/messages?conversation=${conversationId}`);
+      // const conversationId = response.data._id || response.data.id;
+      const conversationId = response._id || response.id;
+      if (conversationId) {
+        router.push(`/messages?conversation=${conversationId}`);
+      }
     } catch (error) {
       console.error("Error creating conversation:", error);
       router.push("/messages");
