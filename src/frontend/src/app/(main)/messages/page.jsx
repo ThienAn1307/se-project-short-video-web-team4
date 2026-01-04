@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import ConversationList from '../../../components/messages/ConversationList';
 import ChatWindow from '../../../components/messages/ChatWindow';
@@ -9,7 +9,7 @@ import io from 'socket.io-client';
 
 const SOCKET_URL = "http://localhost:5000"; 
 
-export default function MessagesPage() {
+function MessagesContent() {
     const router = useRouter();
     const searchParams = useSearchParams(); 
     const conversationParam = searchParams.get('conversation');
@@ -215,4 +215,12 @@ export default function MessagesPage() {
         />
         </div>
     );
+}
+
+export default function MessagesPage() {
+    return (
+    <Suspense fallback={<div className="flex w-full h-screen items-center justify-center">Đang tải tin nhắn...</div>}>
+        <MessagesContent />
+    </Suspense>
+  );
 }
