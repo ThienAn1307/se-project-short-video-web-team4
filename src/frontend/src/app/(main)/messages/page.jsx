@@ -1,5 +1,6 @@
 "use client";
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import ConversationList from '../../../components/messages/ConversationList';
 import ChatWindow from '../../../components/messages/ChatWindow';
 import { messageService } from '../../../services/messageService';
@@ -9,16 +10,20 @@ import io from 'socket.io-client';
 const SOCKET_URL = "http://localhost:5000"; 
 
 export default function MessagesPage() {
-  const [selectedChatId, setSelectedChatId] = useState(null);
-  const [showChatOnMobile, setShowChatOnMobile] = useState(false);
-  
-  const [conversations, setConversations] = useState([]);
-  const [messages, setMessages] = useState([]);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [isTyping, setIsTyping] = useState(false);
+    const router = useRouter();
+    const searchParams = useSearchParams(); 
+    const conversationParam = searchParams.get('conversation');
 
-  const socketRef = useRef(null);
-  const userCacheRef = useRef({});
+    const [selectedChatId, setSelectedChatId] = useState(null);
+    const [showChatOnMobile, setShowChatOnMobile] = useState(false);
+    
+    const [conversations, setConversations] = useState([]);
+    const [messages, setMessages] = useState([]);
+    const [currentUser, setCurrentUser] = useState(null);
+    const [isTyping, setIsTyping] = useState(false);
+
+    const socketRef = useRef(null);
+    const userCacheRef = useRef({});
 
   const fetchUserInfo = async (userId) => {
     if (!userId) return { display_name: "Unknown", avatar_url: "/default-avatar.png" };
@@ -64,7 +69,6 @@ export default function MessagesPage() {
         if (!user) return;
         try {
             const res = await messageService.getConversations({ limit: 20 });
-        //   const formatted = res.map(c => {
             const formattedPromises = res.map(async (c) => {
                 const partnerId = c.participants.find(pid => String(pid) !== String(user.user_id || user.id));
                 const partnerInfo = await fetchUserInfo(partnerId);
@@ -76,8 +80,6 @@ export default function MessagesPage() {
 
                 return {
                     id: c._id,
-                    // name: `User ${partnerId}`,
-                    // avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${partnerId}`,
                     name: partnerInfo.display_name || partnerInfo.username || `User ${partnerId}`,
                     avatar: partnerInfo.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${partnerId}`,
                     lastMessage: lastMsg.text || (lastMsg.createdAt ? "Đã gửi một file" : "Bắt đầu trò chuyện"),
@@ -93,9 +95,11 @@ export default function MessagesPage() {
 
     useEffect(() => { if(currentUser) fetchConversations(currentUser); }, [currentUser]);
 
-    const handleSelectChat = (id) => {
+    const loadConversationData = useCallback((id) => {
+        if (!id) return;
+        
         if (socketRef.current) {
-            if (selectedChatId) {
+            if (selectedChatId && selectedChatId !== id) {
                 socketRef.current.emit("conversation:leave", selectedChatId);
                 socketRef.current.emit("typing:stop", { conversationId: selectedChatId }); 
             }
@@ -105,15 +109,25 @@ export default function MessagesPage() {
 
         setSelectedChatId(id);
         setShowChatOnMobile(true);
-        fetchMessages(id);
         setIsTyping(false); 
-    };
+        
+        // Fetch tin nhắn
+        messageService.getMessages(id, { limit: 50 })
+            .then(res => setMessages(res.reverse()))
+            .catch(err => console.error(err));
 
-    const fetchMessages = async (convId) => {
-        try {
-            const res = await messageService.getMessages(convId, { limit: 50 });
-            setMessages(res.reverse());
-        } catch (error) { console.error(error); }
+    }, [selectedChatId]); 
+
+    useEffect(() => {
+        if (conversationParam && conversations.length > 0) {
+            if (conversationParam !== selectedChatId) {
+                loadConversationData(conversationParam);
+            }
+        }
+    }, [conversationParam, conversations, selectedChatId, loadConversationData]);
+
+    const handleConversationClick = (id) => {
+        router.push(`/messages?conversation=${id}`, { scroll: false });
     };
 
     useEffect(() => {
@@ -173,7 +187,6 @@ export default function MessagesPage() {
         if (!selectedChatId || !socketRef.current) return;
         socketRef.current.emit("message:send", { conversationId: selectedChatId, text, attachments: [] });
         socketRef.current.emit("typing:stop", { conversationId: selectedChatId });
-        // fetchConversations(); 
     };
 
     const activeChat = conversations.find(c => c.id === selectedChatId);
@@ -183,8 +196,9 @@ export default function MessagesPage() {
         
         <ConversationList 
             conversations={conversations} 
-            selectedId={selectedChatId} 
-            onSelect={handleSelectChat}
+            selectedId={selectedChatId}
+            onSelect={handleConversationClick} 
+            // onSelect={handleSelectChat}
             isOpen={!showChatOnMobile} 
         />
 
