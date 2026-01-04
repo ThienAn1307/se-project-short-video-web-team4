@@ -8,7 +8,7 @@ export const messageService = {
    * @param {Object} data - { participantIds: [userId1, userId2] }
    */
   createOrGetConversation: async (data) => {
-    const response = await axiosClient.post("/messaging/conversations", data);
+    const response = await axiosClient.post("/messages/conversations", data);
     return response.data;
   },
 
@@ -27,7 +27,7 @@ export const messageService = {
     }
 
     const response = await axiosClient.get(
-      `/messaging/conversations?${queryParams.toString()}`
+      `/messages/conversations?${queryParams.toString()}`
     );
     return response.data;
   },
@@ -48,7 +48,7 @@ export const messageService = {
     }
 
     const response = await axiosClient.get(
-      `/messaging/conversations/${conversationId}/messages?${queryParams.toString()}`
+      `/messages/conversations/${conversationId}/messages?${queryParams.toString()}`
     );
     return response.data;
   },
@@ -60,7 +60,7 @@ export const messageService = {
    */
   sendMessage: async (conversationId, messageData) => {
     const response = await axiosClient.post(
-      `/messaging/conversations/${conversationId}/messages`,
+      `/messages/conversations/${conversationId}/messages`,
       messageData
     );
     return response.data;
@@ -72,7 +72,7 @@ export const messageService = {
    */
   markMessagesAsRead: async (conversationId) => {
     const response = await axiosClient.post(
-      `/messaging/conversations/${conversationId}/read`
+      `/messages/conversations/${conversationId}/read`
     );
     return response.data;
   },
