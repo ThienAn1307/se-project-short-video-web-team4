@@ -1,5 +1,5 @@
 // src/services/searchService.js
-import axiosClient from "../utils/axiosClient"; 
+import axiosClient from "../utils/axiosClient";
 
 export const searchService = {
   // Gọi API search tổng hợp
@@ -24,6 +24,43 @@ export const searchService = {
       return response.data;
     } catch (error) {
       console.error("Trending API Error:", error);
+      throw error;
+    }
+  },
+
+  // Lấy lịch sử tìm kiếm
+  getSearchHistory: async (limit = 10, page = 1) => {
+    try {
+      const response = await axiosClient.get('/search/history', {
+        params: { limit, page },
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Get Search History API Error:", error);
+      throw error;
+    }
+  },
+
+  // Xóa một mục lịch sử tìm kiếm
+  deleteSearchHistory: async (query) => {
+    try {
+      const response = await axiosClient.delete('/search/history', {
+        params: { query },
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Delete Search History API Error:", error);
+      throw error;
+    }
+  },
+
+  // Xóa toàn bộ lịch sử tìm kiếm
+  clearSearchHistory: async () => {
+    try {
+      const response = await axiosClient.delete('/search/history/clear');
+      return response.data;
+    } catch (error) {
+      console.error("Clear Search History API Error:", error);
       throw error;
     }
   }
