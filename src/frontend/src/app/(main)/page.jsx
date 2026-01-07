@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import VideoCard from "../../components/video/VideoCard";
 import { useAuth } from "../../context/AuthContext";
+import { useFollow } from "../../context/FollowContext";
 import { videoService } from "../../services/videoService";
 import { userService } from "../../services/userService";
 import { interactionService } from "../../services/interactionService";
@@ -16,6 +17,7 @@ export default function HomePage() {
   const [isGlobalMuted, setIsGlobalMuted] = useState(true);
   const userCacheRef = useRef({}); // Cache thông tin user (dùng ref để tránh re-render)
   const { isLoggedIn, user } = useAuth();
+  const { setUserFollowStatus } = useFollow();
 
   // Helper function to fetch user info with cache
   const fetchUserInfo = async (userId) => {
@@ -195,6 +197,13 @@ export default function HomePage() {
           const mappedResults = await Promise.all(mappedPromises);
           const mappedVideos = mappedResults.filter((v) => v !== null); // Filter out invalid videos
 
+          // Sync follow status to context
+          mappedVideos.forEach((video) => {
+            if (video.userId && video.isFollowing !== undefined) {
+              setUserFollowStatus(video.userId, video.isFollowing);
+            }
+          });
+
           // Debug mapped videos
           if (mappedVideos.length > 0) {
             console.log(
@@ -239,6 +248,13 @@ export default function HomePage() {
         const mappedPromises = data.data.map((v) => mapVideoData(v));
         const mappedResults = await Promise.all(mappedPromises);
         const mappedVideos = mappedResults.filter((v) => v !== null); // Filter out invalid videos
+
+        // Sync follow status to context
+        mappedVideos.forEach((video) => {
+          if (video.userId && video.isFollowing !== undefined) {
+            setUserFollowStatus(video.userId, video.isFollowing);
+          }
+        });
 
         // Filter out duplicates - chỉ thêm videos chưa có
         setVideos((prev) => {

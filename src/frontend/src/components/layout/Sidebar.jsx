@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { Home, UserCheck, Upload, User, MoreHorizontal, X, Search, Users, Send, Bell, LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useFollow } from "../../context/FollowContext";
 import { userService } from "../../services/userService";
 import { useSearch } from "../../context/SearchContext";
 import { useNotification } from "../../context/NotificationContext";
@@ -13,6 +14,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isLoggedIn, user, logout } = useAuth();
+  const { followStatus } = useFollow();
 
   const { isSearchOpen, openSearch, closeSearch } = useSearch();
   const { isNotificationOpen, openNotification, closeNotification } = useNotification();
@@ -48,7 +50,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const [followingAccounts, setFollowingAccounts] = useState([]);
   const [loadingFollowing, setLoadingFollowing] = useState(false);
 
-  // Fetch danh sách following khi user đăng nhập
+  // Fetch danh sách following khi user đăng nhập hoặc khi followStatus thay đổi
   useEffect(() => {
     const fetchFollowing = async () => {
       if (isLoggedIn && user?.id) {
@@ -56,6 +58,7 @@ export default function Sidebar({ isOpen, onClose }) {
         try {
           const data = await userService.getFollowing(user.id, { page: 1, limit: 5 });
           setFollowingAccounts(data.following || []);
+          console.log('🔄 Sidebar - Refreshed following list:', data.following?.length);
         } catch (error) {
           console.error("Error fetching following:", error);
           // Không hiển thị lỗi cho user, chỉ log
@@ -71,7 +74,7 @@ export default function Sidebar({ isOpen, onClose }) {
     // Delay to avoid immediate error on mount
     const timer = setTimeout(fetchFollowing, 500);
     return () => clearTimeout(timer);
-  }, [isLoggedIn, user?.id]);
+  }, [isLoggedIn, user?.id, followStatus]); // Thêm followStatus vào dependency array
   
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)

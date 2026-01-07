@@ -21,6 +21,7 @@ import {
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
 import { useComments } from "../../context/CommentsContext";
+import { useFollow } from "../../context/FollowContext";
 import ImageCarousel from "../ImageCarousel";
 
 export default function VideoCard({
@@ -37,25 +38,38 @@ export default function VideoCard({
   const playPromiseRef = useRef(null);
   const seekTimeoutRef = useRef(null);
   const { getComments } = useComments();
+  const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
   const [isPlaying, setIsPlaying] = useState(false);
   const [localLikes, setLocalLikes] = useState(data.likes);
   const [isLiked, setIsLiked] = useState(data.isLiked || false);
   const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
   const [localSaves, setLocalSaves] = useState(data.saves || 0);
-  const [isFollowing, setIsFollowing] = useState(data.isFollowing || false);
   const [localShares, setLocalShares] = useState(data.shares);
 
-  // Sync state với props khi data thay đổi (sau reload page)
+  // Get follow status from context
+  const isFollowing = isFollowingFromContext(data.userId);
+
+  // Sync follow status from data to context on mount/update
+  useEffect(() => {
+    if (data.userId && data.isFollowing !== undefined) {
+      console.log('🔄 VideoCard - Syncing follow status to context:', {
+        userId: data.userId,
+        isFollowing: data.isFollowing,
+        videoId: data.id
+      });
+      setUserFollowStatus(data.userId, data.isFollowing);
+    }
+  }, [data.userId, data.isFollowing, setUserFollowStatus]);
+
+  // Sync other state với props khi data thay đổi (sau reload page)
   useEffect(() => {
     setIsLiked(data.isLiked || false);
     setIsSaved(data.isSaved || false);
-    setIsFollowing(data.isFollowing || false);
     setLocalLikes(data.likes);
     setLocalSaves(data.saves || 0);
   }, [
     data.isLiked,
     data.isSaved,
-    data.isFollowing,
     data.likes,
     data.saves,
     data.id,
@@ -251,24 +265,20 @@ export default function VideoCard({
     e.stopPropagation();
     if (!isLoggedIn) return router.push("/login");
 
-    // Optimistic Update
-    const previousFollow = isFollowing;
-    setIsFollowing(!isFollowing);
+    // Use context to toggle follow
+    const targetUserId = data.userId;
+    if (!targetUserId) {
+      console.error("No userId found in video data");
+      return;
+    }
+
+    console.log('👉 VideoCard - Toggling follow for userId:', targetUserId, 'Current status:', isFollowing);
 
     try {
-      // Lưu ý: data.user_id hoặc data.userId tùy vào cách bạn map ở page.jsx
-      // Ở bước trước ta map là `username: user_${v.user_id}` nên ta cần lấy ID gốc.
-      // Tốt nhất ở page.jsx hãy map thêm trường `userId: v.user_id`
-      const targetUserId = data.userId || data.id; // Cần check lại data truyền vào
-
-      if (previousFollow) {
-        await videoService.unfollowUser(targetUserId);
-      } else {
-        await videoService.followUser(targetUserId);
-      }
+      const result = await toggleFollow(targetUserId);
+      console.log('✅ VideoCard - Follow toggled successfully:', result);
     } catch (error) {
       console.error("Lỗi follow:", error);
-      setIsFollowing(previousFollow);
     }
   };
 

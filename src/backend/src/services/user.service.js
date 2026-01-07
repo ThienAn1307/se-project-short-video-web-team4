@@ -418,6 +418,48 @@ const UserService = {
       pages: Math.ceil(total / limit),
     };
   },
+  
+  // Follow hoặc Unfollow một user
+  async followUser(currentUserId, targetUserId) {
+    // 1. Kiểm tra xem User đích có tồn tại không
+    const targetUser = await User.findByPk(targetUserId);
+    if (!targetUser) {
+      throw new Error("Người dùng không tồn tại");
+    }
+
+    // 2. Kiểm tra xem đã follow chưa
+    const existingFollow = await Follow.findOne({
+      where: {
+        follower_id: currentUserId,
+        following_id: targetUserId
+      }
+    });
+
+    if (existingFollow) {
+      // 3a. Nếu đã follow rồi -> Xóa đi (Unfollow)
+      await existingFollow.destroy();
+      return { isFollowing: false };
+    } else {
+      // 3b. Nếu chưa follow -> Tạo mới (Follow)
+      await Follow.create({
+        follower_id: currentUserId,
+        following_id: targetUserId
+      });
+      return { isFollowing: true };
+    }
+  },
+
+  // Check follow status
+  async checkFollowStatus(currentUserId, targetUserId) {
+    const existingFollow = await Follow.findOne({
+      where: {
+        follower_id: currentUserId,
+        following_id: targetUserId,
+      },
+    });
+
+    return !!existingFollow; // Returns true if following, false otherwise
+  },
 };
 
 module.exports = UserService;

@@ -161,6 +161,57 @@ const UserController = {
       res.status(500).json({ message: err.message });
     }
   },
+
+  async followUser(req, res) {
+    try {
+      const { id: targetUserId } = req.params; // ID người mình muốn follow
+      const currentUserId = req.user.id;       // ID của mình (người đang bấm nút)
+
+      // Kiểm tra không cho tự follow chính mình
+      if (currentUserId.toString() === targetUserId.toString()) {
+        return res.status(400).json({ message: "You cannot follow yourself" });
+      }
+
+      // Gọi service để xử lý logic follow (tương tác database)
+      const result = await UserService.followUser(currentUserId, targetUserId);
+
+      res.json({
+        success: true,
+        message: result.isFollowing ? "Followed successfully" : "Unfollowed successfully",
+        data: result // Trả về trạng thái mới (đang follow hay không)
+      });
+    } catch (err) {
+      console.error("FOLLOW USER ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
+  async checkFollowStatus(req, res) {
+    try {
+      const { id: targetUserId } = req.params;
+      const currentUserId = req.user.id;
+
+      if (currentUserId.toString() === targetUserId.toString()) {
+        return res.json({
+          success: true,
+          data: { isFollowing: false }, // Cannot follow yourself
+        });
+      }
+
+      const isFollowing = await UserService.checkFollowStatus(
+        currentUserId,
+        targetUserId
+      );
+
+      res.json({
+        success: true,
+        data: { isFollowing },
+      });
+    } catch (err) {
+      console.error("CHECK FOLLOW STATUS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
 };
 
 module.exports = UserController;

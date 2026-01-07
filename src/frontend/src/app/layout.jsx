@@ -3,6 +3,7 @@ import "./globals.css";
 import { Inter } from "next/font/google";
 import { AuthProvider } from "../context/AuthContext"; 
 import { CommentsProvider } from "../context/CommentsContext";
+import { FollowProvider } from "../context/FollowContext";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -11,9 +12,11 @@ export default function RootLayout({ children }) {
     <html lang="vi">
       <body className={inter.className}>
         <AuthProvider>
-          <CommentsProvider>
-            {children}
-          </CommentsProvider>
+          <FollowProvider>
+            <CommentsProvider>
+              {children}
+            </CommentsProvider>
+          </FollowProvider>
         </AuthProvider>
       </body>
     </html>
