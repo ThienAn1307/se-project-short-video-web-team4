@@ -2,7 +2,7 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, Suspense, useEffect } from "react";
 import { useAuth } from "../../../context/AuthContext";
-import { ArrowLeft, Loader2, PlayCircle } from "lucide-react";
+import { ArrowLeft, Loader2, PlayCircle, Flame } from "lucide-react";
 import { searchService } from "../../../services/searchService";
 import VideoCard from "../../../components/video/VideoCard";
 
@@ -17,6 +17,7 @@ function SearchContent() {
   const [activeTab, setActiveTab] = useState("top"); 
   const [data, setData] = useState({ videos: [], users: [] }); 
   const [loading, setLoading] = useState(false);
+  const [isTrending, setIsTrending] = useState(false);
 
   const [openCommentVideoId, setOpenCommentVideoId] = useState(null);
   const [isGlobalMuted, setIsGlobalMuted] = useState(true);
@@ -30,14 +31,26 @@ function SearchContent() {
       
       setLoading(true);
       try {
-        let type = "all";
-        if (activeTab === "users") type = "user";
-        if (activeTab === "videos") type = "video";
+        if (query) {
+            setIsTrending(false);
+            let type = "all";
+            if (activeTab === "users") type = "user";
+            if (activeTab === "videos") type = "video";
 
-        const res = await searchService.search(query, type);
-        
-        if (res.success) {
-          setData(res.data); 
+            const res = await searchService.search(query, type);
+            if (res.success) {
+                setData(res.data); 
+            }
+        } 
+        else {
+            setIsTrending(true);
+            const res = await searchService.getTrending(20);
+            if (res.success) {
+                setData({ 
+                    videos: res.data || [], 
+                    users: [] 
+                });
+            }
         }
       } catch (error) {
         console.error("Search Page Error:", error);
@@ -73,6 +86,10 @@ function SearchContent() {
       }
     }
 
+    const author = video.user || {};
+    const authorId = author._id || author.id || video.user_id;
+    const authorAvatar = author.avatar_url || author.avatar;
+
     return {
       id: video._id || video.id,
       userId: video.user_id || video.user?._id,
@@ -82,7 +99,6 @@ function SearchContent() {
       imageUrl: thumbnailUrl || (isPhotoMode && video.images[0]?.url) || "",
       images: video.images || [],
       username: video.user?.username || "user", 
-      // Xử lý avatar an toàn
       avatarUrl: video.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.user_id}`,
       caption: video.description || "",
       music: video.music || "Original sound",
@@ -97,11 +113,16 @@ function SearchContent() {
   };
 
   const handleVideoClick = (index) => {
-    router.push(`/search?q=${encodeURIComponent(query)}&view=feed&index=${index}`);
+    const queryParam = query ? `q=${encodeURIComponent(query)}&` : ""; 
+    router.push(`/search?${queryParam}view=feed&index=${index}`);
   };
 
   const handleBackToGrid = () => {
-    router.push(`/search?q=${encodeURIComponent(query)}`);
+    if (query) {
+        router.push(`/search?q=${encodeURIComponent(query)}`);
+    } else {
+        router.push(`/search`);
+    }
   };
 
   // --- RENDER GIAO DIỆN FEED ---
@@ -130,8 +151,12 @@ function SearchContent() {
               <ArrowLeft size={22} />
             </button>
             <div className="flex flex-col">
-                <p className="text-xs text-gray-500">Kết quả tìm kiếm cho</p>
-                <p className="text-sm font-bold text-gray-900 max-w-[200px] truncate">"{query}"</p>
+                <p className="text-xs text-gray-500">
+                    {query ? "Kết quả tìm kiếm cho" : "Đang xem"}
+                </p>
+                <p className="text-sm font-bold text-gray-900 max-w-[200px] truncate">
+                    {query ? `"${query}"` : "Video thịnh hành"}
+                </p>
             </div>
         </div>
 
@@ -170,28 +195,34 @@ function SearchContent() {
             >
               <ArrowLeft size={24} />
             </button>
-            <h1 className="text-lg md:text-xl font-bold truncate">
-               Kết quả cho: <span className="text-gray-500">"{query}"</span>
+            <h1 className="text-lg md:text-xl font-bold truncate flex items-center gap-2">
+               {query ? (
+                 <>Kết quả cho: <span className="text-gray-500">"{query}"</span></>
+               ) : (
+                 <><Flame className="text-red-500" size={24} fill="currentColor" /> Xu hướng</>
+               )}
             </h1>
          </div>
       </header>
 
       <main className="mt-6 px-4 md:px-8 lg:px-10 max-w-7xl mx-auto pb-10">
-        <div className="flex gap-8 border-b border-gray-200 mb-6 text-sm font-semibold">
-           {['top', 'users', 'videos'].map(tab => (
-              <button
-                 key={tab}
-                 onClick={() => setActiveTab(tab)}
-                 className={`pb-2 capitalize transition-colors ${
-                    activeTab === tab 
-                    ? 'border-b-2 border-black text-black' 
-                    : 'text-gray-500 hover:text-gray-800'
-                 }`}
-              >
-                 {tab === 'top' ? 'Tất Cả' : tab === 'users' ? 'Tài khoản' : 'Video'}
-              </button>
-           ))}
-        </div>
+        {query && (
+            <div className="flex gap-8 border-b border-gray-200 mb-6 text-sm font-semibold">
+            {['top', 'users', 'videos'].map(tab => (
+                <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`pb-2 capitalize transition-colors ${
+                        activeTab === tab 
+                        ? 'border-b-2 border-black text-black' 
+                        : 'text-gray-500 hover:text-gray-800'
+                    }`}
+                >
+                    {tab === 'top' ? 'Tất Cả' : tab === 'users' ? 'Tài khoản' : 'Video'}
+                </button>
+            ))}
+            </div>
+        )}
 
         {loading ? (
           <div className="flex justify-center py-10">
@@ -199,7 +230,7 @@ function SearchContent() {
           </div>
         ) : (
           <div className="space-y-8">
-             {(activeTab === 'top' || activeTab === 'users') && data.users && data.users.length > 0 && (
+             {query && (activeTab === 'top' || activeTab === 'users') && data.users && data.users.length > 0 && (
                <div className="space-y-4">
                  {activeTab === 'top' && <h3 className="font-bold text-lg">Tài khoản</h3>}
                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -218,9 +249,9 @@ function SearchContent() {
                </div>
              )}
 
-             {(activeTab === 'top' || activeTab === 'videos') && data.videos && data.videos.length > 0 && (
+             {(activeTab === 'top' || activeTab === 'videos' || isTrending) && data.videos && data.videos.length > 0 && (
                 <div className="space-y-4">
-                  {activeTab === 'top' && <h3 className="font-bold text-lg">Video</h3>}
+                  {(activeTab === 'top' && query) && <h3 className="font-bold text-lg">Video</h3>}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
                     {data.videos.map((video, index) => (
                         <div 
@@ -238,14 +269,21 @@ function SearchContent() {
                              <PlayCircle size={18} />
                              <span className="text-sm font-semibold">{video.views_count || 0}</span>
                           </div>
+                          
+                          {isTrending && (
+                              <div className="absolute bottom-8 left-2 right-2 text-white text-xs font-medium line-clamp-2 drop-shadow-md">
+                                  {video.title}
+                              </div>
+                          )}
                         </div>
                     ))}
                   </div>
                 </div>
              )}
+             
              {(!data.videos?.length && !data.users?.length) && (
                <div className="text-center py-20 text-gray-500">
-                  <p>Không tìm thấy kết quả nào cho "{query}"</p>
+                  <p>{query ? `Không tìm thấy kết quả nào cho "${query}"` : "Chưa có video thịnh hành nào"}</p>
                </div>
              )}
           </div>

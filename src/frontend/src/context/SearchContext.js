@@ -11,6 +11,7 @@ export function SearchProvider({ children }) {
   // Lịch sử tìm kiếm vẫn nên lưu local để nhanh, vì backend chưa có API GET history
   const [recentSearches, setRecentSearches] = useState([]);
   const [suggestions, setSuggestions] = useState([]); 
+  const [youMayLike, setYouMayLike] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
@@ -20,11 +21,32 @@ export function SearchProvider({ children }) {
     if (savedHistory) setRecentSearches(JSON.parse(savedHistory));
   }, []);
 
-  const youMayLike = [
-    { id: 1, text: "trend biến hình", type: "trend" },
-    { id: 2, text: "review phim", type: "normal" },
-    { id: 3, text: "cách tán crush", type: "normal" },
-  ];
+  // Fetch Trending Data khi mount
+  useEffect(() => {
+    const fetchTrendingForSuggestions = async () => {
+      try {
+        // Lấy 5 video trending để làm gợi ý
+        const res = await searchService.getTrending(5);
+        if (res.success && Array.isArray(res.data)) {
+          // Map tiêu đề video thành item gợi ý
+          const trendingItems = res.data.map((video, index) => ({
+             id: video._id || video.id || index,
+             text: video.title || "Video thịnh hành",
+             type: "trend" // Để hiển thị icon TrendingUp
+          }));
+          setYouMayLike(trendingItems);
+        }
+      } catch (error) {
+        console.error("Failed to fetch trending suggestions:", error);
+        // Fallback nếu lỗi
+        setYouMayLike([
+           { id: 1, text: "trend biến hình", type: "trend" },
+           { id: 2, text: "review phim", type: "normal" }
+        ]);
+      }
+    };
+    fetchTrendingForSuggestions();
+  }, []);
 
   // Logic gọi API gợi ý (Debounce)
   useEffect(() => {
