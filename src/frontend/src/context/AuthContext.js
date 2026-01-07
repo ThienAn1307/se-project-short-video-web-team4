@@ -11,15 +11,32 @@ export function AuthProvider({ children }) {
   const router = useRouter();
 
   useEffect(() => {
-    // Khi load trang, kiểm tra localStorage
-    const storedToken = localStorage.getItem("accessToken");
-    const storedUser = localStorage.getItem("user");
+    const loadStoredData = () => {
+      try {
+        const storedToken = localStorage.getItem("accessToken");
+        const storedUser = localStorage.getItem("user");
 
-    if (storedToken && storedUser) {
-      setToken(storedToken);
-      setUser(JSON.parse(storedUser));
-    }
-    setLoading(false);
+        // KIỂM TRA: Chỉ parse khi storedUser có giá trị và không phải chuỗi "undefined"
+        if (storedToken && storedUser && storedUser !== "undefined") {
+          const parsedUser = JSON.parse(storedUser);
+          
+          // Nếu parse ra null hoặc không có dữ liệu thật thì cũng bỏ qua
+          if (parsedUser) {
+            setToken(storedToken);
+            setUser(parsedUser);
+          }
+        }
+      } catch (error) {
+        // Nếu dữ liệu bị hỏng (JSON sai định dạng), xóa sạch để lần sau không lỗi nữa
+        console.error("Lỗi đọc dữ liệu từ LocalStorage:", error);
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("user");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadStoredData();
   }, []);
 
   const login = async ({ username, password }) => {

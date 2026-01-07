@@ -59,8 +59,15 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
+# Visual Studio files
 .vs/
-*.txt
 
-src/backend/check-real-videos.js
-src/backend/cleanup-test-data.js
+# Test scripts
+src/backend/test-*.js
+src/backend/setup-*.js
+src/backend/check-*.js
+src/backend/cleanup-*.js
+
+# Temporary files
+*.txt
+*.json

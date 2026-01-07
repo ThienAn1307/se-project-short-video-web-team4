@@ -76,6 +76,62 @@ const SearchController = {
             res.status(500).json({ message: err.message });
         }
     },
+    
+    // GET /api/discover/following?limit=20&page=1
+    async getFollowing(req, res) {
+        try {
+            const userId = req.user?.id;
+            
+            if (!userId) {
+                return res.status(401).json({
+                    message: "Authentication required to view following feed",
+                });
+            }
+            
+            const { limit = 20, page = 1 } = req.query;
+            
+            const videos = await SearchService.getFollowingVideos(userId, {
+                limit: parseInt(limit),
+                page: parseInt(page),
+            });
+            
+            res.json({
+                success: true,
+                data: videos,
+            });
+        } catch (err) {
+            console.error("GET FOLLOWING ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+    
+    // GET /api/discover/friends?limit=20&page=1
+    async getFriends(req, res) {
+        try {
+            const userId = req.user?.id;
+            
+            if (!userId) {
+                return res.status(401).json({
+                    message: "Authentication required to view friends feed",
+                });
+            }
+            
+            const { limit = 20, page = 1 } = req.query;
+            
+            const videos = await SearchService.getFriendsVideos(userId, {
+                limit: parseInt(limit),
+                page: parseInt(page),
+            });
+            
+            res.json({
+                success: true,
+                data: videos,
+            });
+        } catch (err) {
+            console.error("GET FRIENDS ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
 };
 
 module.exports = SearchController;
