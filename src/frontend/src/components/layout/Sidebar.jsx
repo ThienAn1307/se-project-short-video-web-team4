@@ -27,6 +27,7 @@ export default function Sidebar({ isOpen, onClose }) {
       closeSearch();
     } else {
       closeNotification(); // Đóng Activity trước khi mở Search
+      onClose();
       openSearch();
     }
   };
@@ -38,6 +39,7 @@ export default function Sidebar({ isOpen, onClose }) {
       closeNotification();
     } else {
       closeSearch(); // Đóng Search trước khi mở Activity
+      onClose();
       openNotification();
     }
   };
