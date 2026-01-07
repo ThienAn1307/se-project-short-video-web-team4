@@ -13,7 +13,8 @@ export default function SearchDrawer() {
     recentSearches, 
     youMayLike,
     suggestions,
-    removeHistory
+    removeHistory,
+    clearAllHistory
   } = useSearch();
   
   const inputRef = useRef(null);
@@ -106,7 +107,12 @@ export default function SearchDrawer() {
                   <div>
                     <div className="flex justify-between items-center mb-2">
                       <h3 className="text-sm font-bold text-gray-900">Lịch sử tìm kiếm</h3>
-                      <button className="text-xs text-gray-500 hover:text-red-500">Xóa tất cả</button>
+                      <button 
+                        onClick={clearAllHistory}
+                        className="text-xs text-gray-500 hover:text-red-500 cursor-pointer font-medium"
+                      >
+                        Xóa tất cả
+                      </button>
                     </div>
                     <div className="space-y-1">
                       {recentSearches.map((item, index) => (

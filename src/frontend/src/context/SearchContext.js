@@ -1,21 +1,59 @@
 "use client";
 import { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { searchService } from "../services/searchService";
 
 const SearchContext = createContext();
 
 export function SearchProvider({ children }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [recentSearches, setRecentSearches] = useState(["mèo cute", "nhạc remix", "hướng dẫn code"]); // Mock data
-  const [suggestions, setSuggestions] = useState([]); // Mock data khi gõ
+  // Lịch sử tìm kiếm vẫn nên lưu local để nhanh, vì backend chưa có API GET history
+  const [recentSearches, setRecentSearches] = useState([]);
+  const [suggestions, setSuggestions] = useState([]); 
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+
+  // Load lịch sử từ localStorage khi mount
+  useEffect(() => {
+    const savedHistory = localStorage.getItem("recentSearches");
+    if (savedHistory) setRecentSearches(JSON.parse(savedHistory));
+  }, []);
 
   const youMayLike = [
     { id: 1, text: "trend biến hình", type: "trend" },
     { id: 2, text: "review phim", type: "normal" },
     { id: 3, text: "cách tán crush", type: "normal" },
   ];
+
+  // Logic gọi API gợi ý (Debounce)
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (searchQuery.trim()) {
+        setIsLoading(true);
+        try {
+          const res = await searchService.search(searchQuery, "all", 1, 5);
+          
+          if (res.success && res.data) {
+            const userSuggestions = res.data.users.map(u => u.username || u.display_name);
+            const videoSuggestions = res.data.videos.map(v => v.title);
+            
+            const merged = [...new Set([...userSuggestions, ...videoSuggestions])].slice(0, 8);
+            setSuggestions(merged);
+          }
+        } catch (error) {
+          console.error("Failed to fetch suggestions", error);
+        } finally {
+          setIsLoading(false);
+        }
+      } else {
+        setSuggestions([]);
+      }
+    }, 400); // Debounce 400ms
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
 
   // Logic mở search
   const openSearch = () => setIsSearchOpen(true);
@@ -30,26 +68,25 @@ export function SearchProvider({ children }) {
   const handleSearch = (query) => {
     if (!query.trim()) return;
     
-    // Lưu vào history (Logic đơn giản, sau này nối API)
-    setRecentSearches(prev => [query, ...prev.filter(i => i !== query)].slice(0, 10));
+    // Lưu lịch sử vào LocalStorage (Client side UX)
+    const newHistory = [query, ...recentSearches.filter(i => i !== query)].slice(0, 10);
+    setRecentSearches(newHistory);
+    localStorage.setItem("recentSearches", JSON.stringify(newHistory));
     
     closeSearch();
     router.push(`/search?q=${encodeURIComponent(query)}`);
   };
 
-  // Logic gợi ý khi gõ (Mock)
-  useEffect(() => {
-    if (searchQuery) {
-      // Giả lập API call search suggestion
-      setSuggestions([
-        `${searchQuery} là gì`,
-        `${searchQuery} mới nhất`,
-        `trend ${searchQuery}`
-      ]);
-    } else {
-      setSuggestions([]);
-    }
-  }, [searchQuery]);
+  const removeHistory = (item) => {
+    const newHistory = recentSearches.filter(i => i !== item);
+    setRecentSearches(newHistory);
+    localStorage.setItem("recentSearches", JSON.stringify(newHistory));
+  };
+
+  const clearAllHistory = () => {
+    setRecentSearches([]); 
+    localStorage.removeItem("recentSearches"); 
+  };
 
   return (
     <SearchContext.Provider
@@ -63,8 +100,9 @@ export function SearchProvider({ children }) {
         recentSearches,
         youMayLike,
         suggestions,
-        // Hàm xóa history (tùy chọn)
-        removeHistory: (item) => setRecentSearches(prev => prev.filter(i => i !== item))
+        isLoading,
+        removeHistory,
+        clearAllHistory
       }}
     >
       {children}
