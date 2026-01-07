@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { reportService } from "../../services/reportService";
+import { reportService } from "@/services/reportService";
 
 /**
  * ReportDialog Component
