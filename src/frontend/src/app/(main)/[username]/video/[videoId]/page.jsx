@@ -3,12 +3,14 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import VideoCard from "../../../../../components/video/VideoCard";
 import { useAuth } from "../../../../../context/AuthContext";
+import { useFollow } from "../../../../../context/FollowContext";
 import { videoService } from "../../../../../services/videoService";
 
 export default function VideoDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { isLoggedIn, user } = useAuth();
+  const { setUserFollowStatus } = useFollow();
   const [videos, setVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [openCommentVideoId, setOpenCommentVideoId] = useState(null); // Track video nào đang mở comment
@@ -42,9 +44,17 @@ export default function VideoDetailPage() {
             comments: v.comments_count || 0,
             shares: v.shares_count || 0,
             saves: 0,
-            isLiked: false,
-            isFollowing: false,
+            isLiked: v.is_liked || false,
+            isFollowing: v.is_following || false,
+            isSaved: v.is_saved || false,
           }));
+
+          // Sync follow status to context
+          mappedVideos.forEach((video) => {
+            if (video.userId && video.isFollowing !== undefined) {
+              setUserFollowStatus(video.userId, video.isFollowing);
+            }
+          });
 
           // Tìm vị trí của video hiện tại
           const videoIndex = mappedVideos.findIndex(

@@ -21,6 +21,7 @@ import { interactionService } from "../../../../services/interactionService";
 import { postService } from "../../../../services/postService";
 import { messageService } from "../../../../services/messageService";
 import { useAuth } from "../../../../context/AuthContext";
+import { useFollow } from "../../../../context/FollowContext";
 
 const tabs = [
   { key: "videos", label: "Video", icon: LayoutGrid },
@@ -33,6 +34,7 @@ export default function ProfilePage() {
   const searchParams = useSearchParams();
   const params = useParams();
   const { user: currentUser } = useAuth();
+  const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
 
   const [activeTab, setActiveTab] = useState("videos");
   const [sortKey, setSortKey] = useState("trending");
@@ -40,7 +42,6 @@ export default function ProfilePage() {
   const [userVideos, setUserVideos] = useState([]);
   const [likedVideos, setLikedVideos] = useState([]);
   const [playlists, setPlaylists] = useState([]);
-  const [isFollowing, setIsFollowing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState(null);
   const [followersCount, setFollowersCount] = useState(0);
@@ -67,6 +68,9 @@ export default function ProfilePage() {
     }
     return currentUser.id === numericProfileId;
   }, [currentUser, numericProfileId]);
+
+  // Get follow status from context
+  const isFollowing = isFollowingFromContext(numericProfileId);
 
   // Fetch user profile data
   useEffect(() => {
@@ -100,8 +104,19 @@ export default function ProfilePage() {
 
         // Check if current user is following this profile
         if (currentUser && currentUser.id !== numericId) {
-          // TODO: Add API to check if following
-          setIsFollowing(false);
+          // Check API to get actual follow status
+          try {
+            const followStatus = await interactionService.checkFollowStatus(numericId);
+            // Backend returns { success: true, data: { isFollowing: true/false } }
+            // axiosClient already unwraps to response.data, so we get the outer object
+            const isFollowingUser = followStatus?.data?.isFollowing || followStatus?.isFollowing || false;
+            console.log('🔍 Profile - Follow status from API:', isFollowingUser, 'Full response:', followStatus);
+            setUserFollowStatus(numericId, isFollowingUser);
+          } catch (error) {
+            console.error("Error checking follow status:", error);
+            // Default to false if error
+            setUserFollowStatus(numericId, false);
+          }
         }
       } catch (error) {
         console.error("Error fetching profile:", error);
@@ -205,15 +220,19 @@ export default function ProfilePage() {
       return;
     }
 
+    console.log('👉 Profile - Toggling follow for userId:', numericProfileId, 'Current status:', isFollowing);
+
+    const wasFollowing = isFollowing;
     try {
-      if (isFollowing) {
-        await interactionService.unfollowUser(profileId);
-        setIsFollowing(false);
-        setFollowersCount((prev) => Math.max(0, prev - 1));
-      } else {
-        await interactionService.followUser(profileId);
-        setIsFollowing(true);
-        setFollowersCount((prev) => prev + 1);
+      const result = await toggleFollow(numericProfileId);
+      console.log('✅ Profile - Follow toggled successfully:', result);
+      if (result.success) {
+        // Update followers count
+        if (result.isFollowing) {
+          setFollowersCount((prev) => prev + 1);
+        } else {
+          setFollowersCount((prev) => Math.max(0, prev - 1));
+        }
       }
     } catch (error) {
       console.error("Error toggling follow:", error);
@@ -232,13 +251,10 @@ export default function ProfilePage() {
 
     try {
       const response = await messageService.createOrGetConversation({
-        participantIds: [currentUser.id, profileData.user_id || profileId],
+        participantIds: [currentUser.id, profileId],
       });
-      // const conversationId = response.data._id || response.data.id;
-      const conversationId = response._id || response.id;
-      if (conversationId) {
-        router.push(`/messages?conversation=${conversationId}`);
-      }
+      const conversationId = response.data._id || response.data.id;
+      router.push(`/messages?conversation=${conversationId}`);
     } catch (error) {
       console.error("Error creating conversation:", error);
       router.push("/messages");

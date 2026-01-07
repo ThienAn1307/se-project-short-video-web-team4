@@ -28,4 +28,18 @@ router.get("/users/:id/following", UserController.getUserFollowing);
 // GET /api/users/:id/liked-videos - Danh sách videos đã like (Public)
 router.get("/users/:id/liked-videos", UserController.getUserLikedVideos);
 
+// POST /api/users/:id/follow - Theo dõi hoặc Hủy theo dõi user
+router.post(
+  "/users/:id/follow", 
+  authMiddleware, // Bắt buộc phải đăng nhập mới được follow
+  UserController.followUser 
+);
+
+// GET /api/users/:id/following/check - Kiểm tra trạng thái follow
+router.get(
+  "/users/:id/following/check",
+  authMiddleware,
+  UserController.checkFollowStatus
+);
+
 module.exports = router;
