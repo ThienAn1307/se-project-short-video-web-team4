@@ -33,6 +33,7 @@ export default function VideoCard({
   setIsGlobalMuted,
   isLoggedIn,
   currentUser,
+  onLikeChange,
 }) {
   const router = useRouter();
   const videoRef = useRef(null);
@@ -236,12 +237,20 @@ export default function VideoCard({
     const previousLiked = isLiked;
     const previousCount = localLikes;
 
+    const newLikedState = !isLiked;
+    const likeDelta = newLikedState ? 1 : -1;
+
     if (isLiked) {
       setLocalLikes((prev) => prev - 1);
       setIsLiked(false);
     } else {
       setLocalLikes((prev) => prev + 1);
       setIsLiked(true);
+    }
+
+    // Notify parent component about like change
+    if (onLikeChange) {
+      onLikeChange(data.id, likeDelta);
     }
 
     // Gọi API ngầm
@@ -256,6 +265,10 @@ export default function VideoCard({
       console.error("Lỗi like:", error);
       setIsLiked(previousLiked);
       setLocalLikes(previousCount);
+      // Revert the parent component change too
+      if (onLikeChange) {
+        onLikeChange(data.id, -likeDelta);
+      }
     }
   };
 

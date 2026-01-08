@@ -48,6 +48,11 @@ export default function ProfilePage() {
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [totalLikes, setTotalLikes] = useState(0);
+
+  // Handle like change from VideoCard
+  const handleLikeChange = (videoId, delta) => {
+    setTotalLikes((prev) => Math.max(0, prev + delta));
+  };
   const [showCopyNotification, setShowCopyNotification] = useState(false);
   const [openCommentVideoId, setOpenCommentVideoId] = useState(null);
   const [isGlobalMuted, setIsGlobalMuted] = useState(true);
@@ -164,7 +169,7 @@ export default function ProfilePage() {
 
         // Calculate total likes
         const likes = videos.reduce(
-          (sum, video) => sum + (video.like_count || 0),
+          (sum, video) => sum + (video.likes_count || video.like_count || 0),
           0
         );
         setTotalLikes(likes);
@@ -510,6 +515,7 @@ export default function ProfilePage() {
                           }
                         : null
                     }
+                    onLikeChange={handleLikeChange}
                   />
                 </div>
               );
