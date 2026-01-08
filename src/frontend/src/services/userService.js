@@ -3,6 +3,28 @@
 import axiosClient from "../utils/axiosClient";
 
 export const userService = {
+  // Lưu video vào lịch sử xem
+  addToWatchHistory: async (videoId, duration = 0, percentage = 0) => {
+    return await axiosClient.post('/users/history', { 
+        videoId, 
+        duration, 
+        percentage 
+    });
+  },
+
+  // Lấy lịch sử xem video
+  getWatchHistory: async (page = 1, limit = 20) => {
+    try {
+      const response = await axiosClient.get('/users/me/history', {
+        params: { page, limit }
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Get Watch History Error:", error);
+      throw error;
+    }
+  },
+
   /**
    * Lấy thông tin profile của user
    * @param {number} userId - ID của user

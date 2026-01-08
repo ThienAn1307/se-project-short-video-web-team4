@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { userService } from "../../services/userService";
 import {
   Heart,
   MessageCircle,
@@ -35,12 +36,14 @@ export default function VideoCard({
   currentUser,
 }) {
   const router = useRouter();
+  const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playPromiseRef = useRef(null);
   const seekTimeoutRef = useRef(null);
   const { getComments } = useComments();
   const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isOnScreen, setIsOnScreen] = useState(false);
   const [localLikes, setLocalLikes] = useState(data.likes);
   const [isLiked, setIsLiked] = useState(data.isLiked || false);
   const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
@@ -336,26 +339,27 @@ export default function VideoCard({
     setIsGlobalMuted(!isGlobalMuted);
   };
 
-  // --- LOGIC NÂNG CAO: INTERSECTION OBSERVER ---
-  // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 60%)
-  // Tự động dừng khi video trượt ra ngoài
+  
+  // --- INTERSECTION OBSERVER ---
+  // Theo dõi containerRef thay vì videoRef để hoạt động với cả ẢNH
   useEffect(() => {
-    if (!isVideo || !videoRef.current) return;
     const options = { root: null, rootMargin: "0px", threshold: 0.6 };
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
-        const videoElement = videoRef.current;
         if (entry.isIntersecting) {
-          if (videoElement) {
-            videoElement.currentTime = 0;
-            const playPromise = videoElement.play();
+          // Card đang hiện trên màn hình
+          setIsOnScreen(true);
+
+          // Nếu là video thì tự động play
+          if (isVideo && videoRef.current) {
+            videoRef.current.currentTime = 0;
+            const playPromise = videoRef.current.play();
             if (playPromise !== undefined) {
               playPromise
                 .then(() => {
                   setIsPlaying(true);
-                  // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY
-                  // Dùng setTimeout để tránh spam (ví dụ xem > 2s mới tính view)
+                  // Tăng view sau 2s
                   setTimeout(() => {
                     videoService.incrementView(data.id);
                   }, 2000);
@@ -364,20 +368,56 @@ export default function VideoCard({
             }
           }
         } else {
-          videoElement?.pause();
-          setIsPlaying(false);
+          // Card đã khuất khỏi màn hình
+          setIsOnScreen(false);
+
+          // Nếu là video thì pause
+          if (isVideo && videoRef.current) {
+            videoRef.current.pause();
+            setIsPlaying(false);
+          }
         }
       });
     };
 
     const observer = new IntersectionObserver(handleIntersection, options);
-    if (videoRef.current) observer.observe(videoRef.current);
+    
+    // Quan sát container bao ngoài (div chứa cả video/ảnh)
+    if (containerRef.current) observer.observe(containerRef.current);
+    
     return () => {
-      if (videoRef.current) observer.unobserve(videoRef.current);
+      if (containerRef.current) observer.unobserve(containerRef.current);
     };
-  }, [isVideo]);
+  }, [isVideo, data.id]);
 
+  // --- LOGIC LƯU LỊCH SỬ XEM (WATCH HISTORY) ---
+  useEffect(() => {
+    let historyTimer;
+    
+    // Điều kiện lưu:
+    // 1. User đã đăng nhập và có data ID
+    // 2. VÀ (Video đang phát HOẶC (Là ảnh và đang hiển thị trên màn hình))
+    const isViewing = (isVideo && isPlaying) || (!isVideo && isOnScreen);
 
+    if (isLoggedIn && data?.id && isViewing) {
+      // Đợi 5 giây xem liên tục mới tính là "đã xem"
+      historyTimer = setTimeout(() => {
+        const typeLabel = isVideo ? "video" : "ảnh";
+        
+        if (userService.updateWatchHistory) {
+            userService.updateWatchHistory(data.id, 0, 0)
+                .then(() => console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`))
+                .catch(err => console.error("❌ Lỗi lưu lịch sử:", err));
+        } else if (userService.addToWatchHistory) {
+             userService.addToWatchHistory(data.id, 0, 0)
+                .then(() => console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`))
+                .catch(err => console.error("❌ Lỗi lưu lịch sử:", err));
+        }
+      }, 5000); 
+    }
+
+    return () => clearTimeout(historyTimer);
+  }, [isPlaying, isOnScreen, isLoggedIn, isVideo, data?.id]);
 
   return (
     <div className="w-full h-full flex justify-center items-center bg-white relative border-b border-gray-100">
@@ -393,6 +433,7 @@ export default function VideoCard({
       >
         {/* --- KHUNG VIDEO --- */}
         <div
+          ref={containerRef}
           className={`
                 relative bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-100 transition-all duration-300 cursor-pointer group
                 

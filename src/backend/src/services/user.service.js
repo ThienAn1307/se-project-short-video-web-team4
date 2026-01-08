@@ -3,9 +3,85 @@ const Video = require("../models/Video_mongo");
 const Follow = require("../models/Follow_mysql");
 const Block = require("../models/Block_mysql");
 const Like = require("../models/Like_mongo");
+const WatchHistory = require("../models/WatchHistory_mongo");
 const { Op } = require("sequelize");
 
 const UserService = {
+  // Thêm/Cập nhật lịch sử xem
+  async updateWatchHistory(userId, videoId, duration = 0, percentage = 0) {
+    if (!userId || !videoId) throw new Error("Missing userId or videoId");
+
+    // Tìm xem đã có lịch sử chưa
+    let history = await WatchHistory.findOne({
+      user_id: parseInt(userId),
+      video_id: videoId
+    });
+
+    const isCompleted = percentage >= 90; // Coi như xem xong nếu > 90%
+
+    if (history) {
+      // Update
+      history.watch_duration = duration;
+      history.watch_percentage = percentage;
+      if (isCompleted) history.is_completed = true;
+      // Cập nhật thời gian xem mới nhất (updatedAt sẽ tự đổi)
+      await history.save();
+    } else {
+      // Create new
+      history = await WatchHistory.create({
+        user_id: parseInt(userId),
+        video_id: videoId,
+        watch_duration: duration,
+        watch_percentage: percentage,
+        is_completed: isCompleted
+      });
+    }
+    return history;
+  },
+
+  // Lấy danh sách video đã xem
+  async getWatchHistory(userId, { page = 1, limit = 20 }) {
+    const skip = (page - 1) * limit;
+
+    // Lấy list history sorted theo mới nhất
+    const histories = await WatchHistory.find({ user_id: parseInt(userId) })
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate({
+        path: "video_id",
+        select: "title thumbnail_url video_url duration user_id views_count likes_count", // Chọn các trường cần hiển thị
+        match: { is_deleted: false } // Chỉ lấy video chưa xóa
+      });
+
+    // Filter bỏ các history mà video bị null (do video bị xóa hoặc private k xem dc)
+    const validHistories = histories.filter(h => h.video_id);
+
+    // Format lại data trả về giống cấu trúc video card
+    const videos = validHistories.map(h => {
+        const video = h.video_id.toObject ? h.video_id.toObject() : h.video_id;
+        return {
+            ...video,
+            // Kèm thêm thông tin xem đến đâu nếu cần hiển thị thanh tiến trình
+            watch_progress: {
+                percentage: h.watch_percentage,
+                duration: h.watch_duration,
+                watched_at: h.updatedAt
+            }
+        };
+    });
+
+    const total = await WatchHistory.countDocuments({ user_id: parseInt(userId) });
+
+    return {
+      videos,
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit)
+    };
+  },
+
   // Lấy thông tin user theo ID hoặc username
   async getUserById(userIdOrUsername) {
     let user;
