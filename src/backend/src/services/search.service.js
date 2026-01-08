@@ -303,6 +303,63 @@ const SearchService = {
             { $limit: limit },
         ]);
 
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0 && userId) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+            const Follow = require("../models/Follow_mysql");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                return {
+                    ...video,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
+
         return videos;
     },
 
@@ -335,8 +392,67 @@ const SearchService = {
         // Combine and shuffle
         const combined = [...trending, ...recent];
         const shuffled = combined.sort(() => Math.random() - 0.5);
+        const videos = shuffled.slice(0, limit);
 
-        return shuffled.slice(0, limit);
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0 && userId) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+            const Follow = require("../models/Follow_mysql");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                const videoObj = video.toObject ? video.toObject() : video;
+                return {
+                    ...videoObj,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
+
+        return videos;
     },
 
     // get videos from users that the current user is following
@@ -390,6 +506,64 @@ const SearchService = {
             .limit(limit);
 
         console.log(`🎥 Found ${videos.length} videos from following users`);
+
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows - vì đây là following feed nên tất cả videos đều từ người mà user đang follow
+            // Nhưng vẫn cần check để chắc chắn
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                const videoObj = video.toObject ? video.toObject() : video;
+                return {
+                    ...videoObj,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
 
         return videos;
     },
@@ -462,6 +636,63 @@ const SearchService = {
             .limit(limit);
 
         console.log(`🎥 Found ${videos.length} videos from friends`);
+
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                const videoObj = video.toObject ? video.toObject() : video;
+                return {
+                    ...videoObj,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
 
         return videos;
     },
