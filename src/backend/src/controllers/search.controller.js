@@ -78,25 +78,25 @@ const SearchController = {
             res.status(500).json({ message: err.message });
         }
     },
-    
+
     // GET /api/discover/following?limit=20&page=1
     async getFollowing(req, res) {
         try {
             const userId = req.user?.id;
-            
+
             if (!userId) {
                 return res.status(401).json({
                     message: "Authentication required to view following feed",
                 });
             }
-            
+
             const { limit = 20, page = 1 } = req.query;
-            
+
             const videos = await SearchService.getFollowingVideos(userId, {
                 limit: parseInt(limit),
                 page: parseInt(page),
             });
-            
+
             res.json({
                 success: true,
                 data: videos,
@@ -106,31 +106,113 @@ const SearchController = {
             res.status(500).json({ message: err.message });
         }
     },
-    
+
     // GET /api/discover/friends?limit=20&page=1
     async getFriends(req, res) {
         try {
             const userId = req.user?.id;
-            
+
             if (!userId) {
                 return res.status(401).json({
                     message: "Authentication required to view friends feed",
                 });
             }
-            
+
             const { limit = 20, page = 1 } = req.query;
-            
+
             const videos = await SearchService.getFriendsVideos(userId, {
                 limit: parseInt(limit),
                 page: parseInt(page),
             });
-            
+
             res.json({
                 success: true,
                 data: videos,
             });
         } catch (err) {
             console.error("GET FRIENDS ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+
+    // GET /api/search/history?limit=10&page=1
+    async getHistory(req, res) {
+        try {
+            const userId = req.user?.id;
+
+            if (!userId) {
+                return res.status(401).json({
+                    message: "Authentication required to view search history",
+                });
+            }
+
+            const { limit = 10, page = 1 } = req.query;
+
+            const result = await SearchService.getSearchHistory(userId, {
+                limit: parseInt(limit),
+                page: parseInt(page),
+            });
+
+            res.json({
+                success: true,
+                data: result,
+            });
+        } catch (err) {
+            console.error("GET SEARCH HISTORY ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+
+    // DELETE /api/search/history?query=keyword
+    async deleteHistory(req, res) {
+        try {
+            const userId = req.user?.id;
+
+            if (!userId) {
+                return res.status(401).json({
+                    message: "Authentication required",
+                });
+            }
+
+            const { query } = req.query;
+
+            if (!query) {
+                return res.status(400).json({
+                    message: "Query parameter is required",
+                });
+            }
+
+            await SearchService.deleteSearchHistory(userId, query);
+
+            res.json({
+                success: true,
+                message: "Search history item deleted",
+            });
+        } catch (err) {
+            console.error("DELETE SEARCH HISTORY ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+
+    // DELETE /api/search/history/clear
+    async clearHistory(req, res) {
+        try {
+            const userId = req.user?.id;
+
+            if (!userId) {
+                return res.status(401).json({
+                    message: "Authentication required",
+                });
+            }
+
+            await SearchService.clearSearchHistory(userId);
+
+            res.json({
+                success: true,
+                message: "All search history cleared",
+            });
+        } catch (err) {
+            console.error("CLEAR SEARCH HISTORY ERROR:", err);
             res.status(500).json({ message: err.message });
         }
     },

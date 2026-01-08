@@ -343,25 +343,25 @@ const SearchService = {
     async getFollowingVideos(userId, options = {}) {
         const { limit = 20, page = 1 } = options;
         const skip = (page - 1) * limit;
-        
+
         console.log(`🔍 getFollowingVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
-        
+
         // Import Follow model from MySQL
         const Follow = require("../models/Follow_mysql");
-        
+
         // Get list of user IDs that current user is following
         const followingRecords = await Follow.findAll({
             where: { follower_id: userId },
             attributes: ["following_id"],
             raw: true,
         });
-        
+
         console.log(`📋 Following records found:`, followingRecords);
-        
+
         const followingIds = followingRecords.map(f => f.following_id);
-        
+
         console.log(`👥 Following IDs:`, followingIds);
-        
+
         if (followingIds.length === 0) {
             console.log(`⚠️ User ${userId} is not following anyone`);
             return [];
@@ -376,6 +376,7 @@ const SearchService = {
             return [];
         }
         
+
         // Get videos from those users
         // Include both "public" and "followers" privacy since user is following
         const videos = await Video.find({
@@ -384,41 +385,41 @@ const SearchService = {
             privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
             is_published: true,
         })
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit);
-        
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
         console.log(`🎥 Found ${videos.length} videos from following users`);
-        
+
         return videos;
     },
-    
+
     // get videos from mutual friends (users who follow each other)
     async getFriendsVideos(userId, options = {}) {
         const { limit = 20, page = 1 } = options;
         const skip = (page - 1) * limit;
-        
+
         console.log(`🔍 getFriendsVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
-        
+
         // Import Follow model from MySQL
         const Follow = require("../models/Follow_mysql");
-        
+
         // Get users that current user is following
         const following = await Follow.findAll({
             where: { follower_id: userId },
             attributes: ["following_id"],
             raw: true,
         });
-        
+
         const followingIds = following.map(f => f.following_id);
-        
+
         console.log(`👥 User ${userId} is following:`, followingIds);
-        
+
         if (followingIds.length === 0) {
             console.log(`⚠️ User ${userId} is not following anyone`);
             return [];
         }
-        
+
         // Get users who also follow back (mutual friends)
         const mutualFriends = await Follow.findAll({
             where: {
@@ -428,11 +429,11 @@ const SearchService = {
             attributes: ["follower_id"],
             raw: true,
         });
-        
+
         const friendIds = mutualFriends.map(f => f.follower_id);
-        
+
         console.log(`🤝 Mutual friends (who follow back):`, friendIds);
-        
+
         if (friendIds.length === 0) {
             console.log(`⚠️ User ${userId} has no mutual friends`);
             return [];
@@ -447,6 +448,7 @@ const SearchService = {
             return [];
         }
         
+
         // Get videos from mutual friends
         // Include both "public" and "followers" privacy since they are friends
         const videos = await Video.find({
@@ -455,12 +457,12 @@ const SearchService = {
             privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
             is_published: true,
         })
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit);
-        
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+
         console.log(`🎥 Found ${videos.length} videos from friends`);
-        
+
         return videos;
     },
 
@@ -475,6 +477,75 @@ const SearchService = {
 
         await searchHistory.save();
         return searchHistory;
+    },
+
+    // get search history for a user
+    async getSearchHistory(userId, options = {}) {
+        const { limit = 10, page = 1 } = options;
+        const skip = (page - 1) * limit;
+
+        // Get distinct search queries, ordered by most recent
+        const history = await SearchHistory.aggregate([
+            {
+                $match: { user_id: userId }
+            },
+            {
+                $sort: { createdAt: -1 }
+            },
+            {
+                // Group by search_query to get unique queries with latest timestamp
+                $group: {
+                    _id: "$search_query",
+                    lastSearched: { $first: "$createdAt" },
+                    searchType: { $first: "$search_type" },
+                    resultsCount: { $first: "$results_count" }
+                }
+            },
+            {
+                $sort: { lastSearched: -1 }
+            },
+            {
+                $skip: skip
+            },
+            {
+                $limit: limit
+            },
+            {
+                $project: {
+                    _id: 0,
+                    query: "$_id",
+                    lastSearched: 1,
+                    searchType: 1,
+                    resultsCount: 1
+                }
+            }
+        ]);
+
+        // Get total count of distinct queries
+        const totalCount = await SearchHistory.distinct("search_query", { user_id: userId });
+
+        return {
+            history,
+            total: totalCount.length,
+            page,
+            limit,
+            pages: Math.ceil(totalCount.length / limit)
+        };
+    },
+
+    // delete specific search history item
+    async deleteSearchHistory(userId, query) {
+        await SearchHistory.deleteMany({
+            user_id: userId,
+            search_query: query
+        });
+        return { success: true };
+    },
+
+    // clear all search history for a user
+    async clearSearchHistory(userId) {
+        await SearchHistory.deleteMany({ user_id: userId });
+        return { success: true };
     },
 
     // calculate ranking sort object
