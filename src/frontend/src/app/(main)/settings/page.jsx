@@ -3,9 +3,11 @@ import { useState, useEffect } from "react";
 import { settingsService } from "../../../services/settingsService";
 import { authService } from "../../../services/authService";
 import { useRouter } from "next/navigation";
+import { useAuth } from "../../../context/AuthContext";
 
 export default function Page() {
   const router = useRouter();
+  const { logout } = useAuth();
   const [activeTab, setActiveTab] = useState("account");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
@@ -48,6 +50,21 @@ export default function Page() {
     loadSettings();
   }, []);
 
+  // Reload blocked users when activeTab changes to "blocked"
+  useEffect(() => {
+    if (activeTab === "blocked") {
+      const reloadBlockedUsers = async () => {
+        try {
+          const blockedUsersData = await settingsService.getBlockedUsers();
+          setBlockedUsers(blockedUsersData.data || blockedUsersData.blockedUsers || []);
+        } catch (error) {
+          console.error("Error reloading blocked users:", error);
+        }
+      };
+      reloadBlockedUsers();
+    }
+  }, [activeTab]);
+
   const loadSettings = async () => {
     try {
       const privacySettings = await settingsService.getPrivacySettings();
@@ -57,30 +74,22 @@ export default function Page() {
       // const notificationSettings = await settingsService.getNotificationSettings();
       // setNotifications(notificationSettings.data);
 
-      // const blockedUsersData = await settingsService.getBlockedUsers();
-      // setBlockedUsers(blockedUsersData.data);
+      // Load blocked users từ API
+      try {
+        const blockedUsersData = await settingsService.getBlockedUsers();
+        setBlockedUsers(blockedUsersData.data || blockedUsersData.blockedUsers || []);
+      } catch (error) {
+        console.error("Error loading blocked users:", error);
+        setBlockedUsers([]);
+      }
 
-      // Mock data cho demo notifications và blocked users
+      // Mock data cho demo notifications
       setNotifications({
         likes: true,
         comments: true,
         newFollowers: true,
         mentionsAndTags: false,
       });
-      setBlockedUsers([
-        {
-          id: 1,
-          username: "user123",
-          fullName: "User One Two Three",
-          avatar: "https://via.placeholder.com/40",
-        },
-        {
-          id: 2,
-          username: "blockeduser",
-          fullName: "Blocked User",
-          avatar: "https://via.placeholder.com/40",
-        },
-      ]);
     } catch (error) {
       console.error("Error loading settings:", error);
       // Set default values nếu có lỗi
@@ -204,11 +213,7 @@ export default function Page() {
   // Handle Unblock User
   const handleUnblockUser = async (userId) => {
     try {
-      // TODO: Uncomment khi Backend có endpoint DELETE /api/users/blocked/:userId
-      // await settingsService.unblockUser(userId);
-
-      // Mock success
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await settingsService.unblockUser(userId);
 
       setBlockedUsers(blockedUsers.filter((user) => user.id !== userId));
       setMessage({
@@ -244,6 +249,7 @@ export default function Page() {
 
       // Logout và chuyển về trang đăng nhập
       await authService.logout();
+      logout(); // Also call logout from AuthContext to clear all state
       router.push("/login");
     } catch (error) {
       setMessage({
@@ -714,16 +720,16 @@ export default function Page() {
                       >
                         <div className="flex items-center space-x-3">
                           <img
-                            src={user.avatar}
+                            src={user.avatar_url || "https://via.placeholder.com/40"}
                             alt={user.username}
-                            className="w-10 h-10 rounded-full"
+                            className="w-10 h-10 rounded-full object-cover"
                           />
                           <div>
                             <p className="font-medium text-gray-900">
                               {user.username}
                             </p>
                             <p className="text-sm text-gray-500">
-                              {user.fullName}
+                              {user.display_name}
                             </p>
                           </div>
                         </div>

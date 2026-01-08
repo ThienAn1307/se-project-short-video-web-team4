@@ -1,4 +1,5 @@
 const User = require("../models/User_mysql");
+const Block = require("../models/Block_mysql");
 const bcrypt = require("bcrypt");
 const { Op } = require("sequelize");
 
@@ -132,26 +133,25 @@ const SettingsService = {
             throw new Error("User not found");
         }
 
-        // Get blocked user IDs from user's blocked_users field (JSON array)
-        const blockedIds = user.blocked_users || [];
-
-        if (blockedIds.length === 0) {
-            return [];
-        }
-
-        // Fetch user details for blocked users
-        const blockedUsers = await User.findAll({
+        // Query from blocks table instead of blocked_users field
+        const blocks = await Block.findAll({
             where: {
-                user_id: { [Op.in]: blockedIds },
+                blocker_id: userId,
             },
-            attributes: ["user_id", "username", "display_name", "avatar_url"],
+            include: [
+                {
+                    model: User,
+                    as: "blockedUser",
+                    attributes: ["user_id", "username", "display_name", "avatar_url"],
+                },
+            ],
         });
 
-        return blockedUsers.map((u) => ({
-            id: u.user_id,
-            username: u.username,
-            display_name: u.display_name,
-            avatar_url: u.avatar_url,
+        return blocks.map((block) => ({
+            id: block.blockedUser.user_id,
+            username: block.blockedUser.username,
+            display_name: block.blockedUser.display_name,
+            avatar_url: block.blockedUser.avatar_url,
         }));
     },
 
@@ -178,18 +178,23 @@ const SettingsService = {
             throw new Error("User to block not found");
         }
 
-        // Get current blocked list
-        let blockedUsers = user.blocked_users || [];
+        // Check if already blocked using Block model
+        const existingBlock = await Block.findOne({
+            where: {
+                blocker_id: userId,
+                blocked_id: blockedUserId,
+            },
+        });
 
-        // Check if already blocked
-        if (blockedUsers.includes(blockedUserId)) {
+        if (existingBlock) {
             throw new Error("User already blocked");
         }
 
-        // Add to blocked list
-        blockedUsers.push(blockedUserId);
-
-        await user.update({ blocked_users: blockedUsers });
+        // Create block record
+        await Block.create({
+            blocker_id: userId,
+            blocked_id: blockedUserId,
+        });
 
         return {
             message: "User blocked successfully",
@@ -209,18 +214,20 @@ const SettingsService = {
             throw new Error("User not found");
         }
 
-        // Get current blocked list
-        let blockedUsers = user.blocked_users || [];
+        // Find block record using Block model
+        const existingBlock = await Block.findOne({
+            where: {
+                blocker_id: userId,
+                blocked_id: blockedUserId,
+            },
+        });
 
-        // Check if user is in blocked list
-        if (!blockedUsers.includes(blockedUserId)) {
+        if (!existingBlock) {
             throw new Error("User is not blocked");
         }
 
-        // Remove from blocked list
-        blockedUsers = blockedUsers.filter((id) => id !== blockedUserId);
-
-        await user.update({ blocked_users: blockedUsers });
+        // Delete block record
+        await existingBlock.destroy();
 
         return {
             message: "User unblocked successfully",

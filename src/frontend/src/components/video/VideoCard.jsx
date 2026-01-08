@@ -605,10 +605,9 @@ export default function VideoCard({
                 className="w-full h-full object-cover"
               />
             </div>
-            {/* Nút Follow/Following - Chỉ hiện nếu không phải video của user hiện tại */}
-            {currentUser &&
-              data.userId &&
-              String(currentUser.id) !== String(data.userId) && (
+            {/* Nút Follow/Following - Hiện cho guest và user đã đăng nhập (trừ video của chính mình) */}
+            {data.userId &&
+              (!currentUser || String(currentUser.id) !== String(data.userId)) && (
                 <div
                   onClick={handleFollow}
                   className={`

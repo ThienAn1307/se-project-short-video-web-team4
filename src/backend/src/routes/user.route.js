@@ -42,4 +42,18 @@ router.get(
   UserController.checkFollowStatus
 );
 
+// POST /api/users/:id/block - Block hoặc Unblock user
+router.post(
+  "/users/:id/block",
+  authMiddleware,
+  UserController.blockUser
+);
+
+// GET /api/users/:id/block/check - Kiểm tra trạng thái block
+router.get(
+  "/users/:id/block/check",
+  authMiddleware,
+  UserController.checkBlockStatus
+);
+
 module.exports = router;

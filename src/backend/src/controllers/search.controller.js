@@ -34,10 +34,12 @@ const SearchController = {
     async getTrending(req, res) {
         try {
             const { limit = 20, category_id } = req.query;
+            const userId = req.user?.id || null;
 
             const videos = await SearchService.getTrendingVideos({
                 limit: parseInt(limit),
                 category_id: category_id ? parseInt(category_id) : null,
+                userId,
             });
 
             res.json({

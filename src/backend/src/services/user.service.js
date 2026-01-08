@@ -1,6 +1,7 @@
 const User = require("../models/User_mysql");
 const Video = require("../models/Video_mongo");
 const Follow = require("../models/Follow_mysql");
+const Block = require("../models/Block_mysql");
 const Like = require("../models/Like_mongo");
 const { Op } = require("sequelize");
 
@@ -459,6 +460,59 @@ const UserService = {
     });
 
     return !!existingFollow; // Returns true if following, false otherwise
+  },
+
+  // Block hoặc Unblock một user
+  async blockUser(currentUserId, targetUserId) {
+    // 1. Kiểm tra xem User đích có tồn tại không
+    const targetUser = await User.findByPk(targetUserId);
+    if (!targetUser) {
+      throw new Error("Người dùng không tồn tại");
+    }
+
+    // 2. Kiểm tra xem đã block chưa
+    const existingBlock = await Block.findOne({
+      where: {
+        blocker_id: currentUserId,
+        blocked_id: targetUserId,
+      },
+    });
+
+    if (existingBlock) {
+      // 3a. Nếu đã block rồi -> Xóa đi (Unblock)
+      await existingBlock.destroy();
+      return { isBlocked: false };
+    } else {
+      // 3b. Nếu chưa block -> Tạo mới (Block)
+      await Block.create({
+        blocker_id: currentUserId,
+        blocked_id: targetUserId,
+      });
+
+      // Khi block, cũng xóa follow relationships nếu có
+      await Follow.destroy({
+        where: {
+          [Op.or]: [
+            { follower_id: currentUserId, following_id: targetUserId },
+            { follower_id: targetUserId, following_id: currentUserId },
+          ],
+        },
+      });
+
+      return { isBlocked: true };
+    }
+  },
+
+  // Check block status
+  async checkBlockStatus(currentUserId, targetUserId) {
+    const existingBlock = await Block.findOne({
+      where: {
+        blocker_id: currentUserId,
+        blocked_id: targetUserId,
+      },
+    });
+
+    return !!existingBlock; // Returns true if blocked, false otherwise
   },
 };
 

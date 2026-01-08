@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // Lưu thông tin user
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true); // Trạng thái đang load user từ storage
+  const [clearFollowStatusCallback, setClearFollowStatusCallback] = useState(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -66,6 +67,12 @@ export function AuthProvider({ children }) {
     
     setToken(null);
     setUser(null);
+    
+    // Clear follow status when logout
+    if (clearFollowStatusCallback) {
+      clearFollowStatusCallback();
+    }
+    
     router.push("/"); // Về feed thay vì login
   };
 
@@ -76,8 +83,13 @@ export function AuthProvider({ children }) {
     setUser(newUser);
   };
 
+  // Register clearFollowStatus callback from FollowContext
+  const registerClearFollowStatus = (callback) => {
+    setClearFollowStatusCallback(() => callback);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, updateUser, isLoggedIn: !!user, loading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, updateUser, isLoggedIn: !!user, loading, registerClearFollowStatus }}>
       {children}
     </AuthContext.Provider>
   );

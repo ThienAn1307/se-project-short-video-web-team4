@@ -179,4 +179,22 @@ export const userService = {
       localStorage.removeItem("user");
     }
   },
+
+  /**
+   * Block user (yêu cầu authentication)
+   * @param {number} userId - ID của user cần block
+   */
+  blockUser: async (userId) => {
+    const response = await axiosClient.post(`/users/${userId}/block`);
+    return response.data;
+  },
+
+  /**
+   * Kiểm tra trạng thái block (yêu cầu authentication)
+   * @param {number} userId - ID của user cần kiểm tra
+   */
+  checkBlockStatus: async (userId) => {
+    const response = await axiosClient.get(`/users/${userId}/block/check`);
+    return response.data;
+  },
 };

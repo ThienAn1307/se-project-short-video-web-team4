@@ -14,6 +14,7 @@ import {
   UserCheck,
   Pencil,
   MessageCircle,
+  UserMinus,
 } from "lucide-react";
 import VideoCard from "../../../../components/video/VideoCard";
 import { userService } from "../../../../services/userService";
@@ -50,6 +51,7 @@ export default function ProfilePage() {
   const [showCopyNotification, setShowCopyNotification] = useState(false);
   const [openCommentVideoId, setOpenCommentVideoId] = useState(null);
   const [isGlobalMuted, setIsGlobalMuted] = useState(true);
+  const [isBlocked, setIsBlocked] = useState(false);
 
   const DEFAULT_PROFILE_ID = "concudautrencanhcay";
   const profileId = Array.isArray(params?.id)
@@ -116,6 +118,16 @@ export default function ProfilePage() {
             console.error("Error checking follow status:", error);
             // Default to false if error
             setUserFollowStatus(numericId, false);
+          }
+
+          // Check block status
+          try {
+            const blockStatus = await userService.checkBlockStatus(numericId);
+            const isBlockedUser = blockStatus?.data?.isBlocked || blockStatus?.isBlocked || false;
+            setIsBlocked(isBlockedUser);
+          } catch (error) {
+            console.error("Error checking block status:", error);
+            setIsBlocked(false);
           }
         }
       } catch (error) {
@@ -272,6 +284,35 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Error copying profile link:", error);
       alert(`Link profile: ${window.location.origin}/profile/${profileId}`);
+    }
+  };
+
+  const handleBlock = async () => {
+    if (!currentUser) {
+      router.push("/login");
+      return;
+    }
+
+    const confirmMessage = isBlocked 
+      ? "Bạn có chắc muốn bỏ chặn người dùng này?"
+      : "Bạn có chắc muốn chặn người dùng này? Bạn sẽ không thấy nội dung của họ và họ không thể theo dõi bạn.";
+    
+    if (!window.confirm(confirmMessage)) {
+      return;
+    }
+
+    try {
+      const result = await userService.blockUser(numericProfileId);
+      if (result.success) {
+        setIsBlocked(result.data.isBlocked);
+        // If blocked, also update follow status to false
+        if (result.data.isBlocked) {
+          setUserFollowStatus(numericProfileId, false);
+        }
+      }
+    } catch (error) {
+      console.error("Error blocking/unblocking user:", error);
+      alert("Có lỗi xảy ra. Vui lòng thử lại.");
     }
   };
 
@@ -605,6 +646,18 @@ export default function ProfilePage() {
                       >
                         <MessageCircle size={16} />
                         Tin nhắn
+                      </button>
+                      <button
+                        onClick={handleBlock}
+                        className={`px-6 py-2 rounded-md text-sm font-semibold transition-colors flex items-center gap-2 ${
+                          isBlocked
+                            ? "bg-gray-100 border border-gray-300 text-gray-700 hover:bg-gray-200"
+                            : "bg-white border border-gray-300 text-gray-900 hover:bg-gray-50"
+                        }`}
+                        title={isBlocked ? "Bỏ chặn" : "Chặn người dùng"}
+                      >
+                        <UserMinus size={16} />
+                        {isBlocked ? "Đã chặn" : "Chặn"}
                       </button>
                       <button
                         onClick={handleShareProfile}

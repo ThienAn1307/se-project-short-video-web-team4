@@ -212,6 +212,58 @@ const UserController = {
       res.status(500).json({ message: err.message });
     }
   },
+
+  // POST /api/users/:id/block - Block hoặc Unblock user
+  async blockUser(req, res) {
+    try {
+      const { id: targetUserId } = req.params;
+      const currentUserId = req.user.id;
+
+      // Kiểm tra không cho tự block chính mình
+      if (currentUserId.toString() === targetUserId.toString()) {
+        return res.status(400).json({ message: "You cannot block yourself" });
+      }
+
+      const result = await UserService.blockUser(currentUserId, targetUserId);
+
+      res.json({
+        success: true,
+        message: result.isBlocked ? "Blocked successfully" : "Unblocked successfully",
+        data: result,
+      });
+    } catch (err) {
+      console.error("BLOCK USER ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
+  // GET /api/users/:id/block/check - Kiểm tra trạng thái block
+  async checkBlockStatus(req, res) {
+    try {
+      const { id: targetUserId } = req.params;
+      const currentUserId = req.user.id;
+
+      if (currentUserId.toString() === targetUserId.toString()) {
+        return res.json({
+          success: true,
+          data: { isBlocked: false },
+        });
+      }
+
+      const isBlocked = await UserService.checkBlockStatus(
+        currentUserId,
+        targetUserId
+      );
+
+      res.json({
+        success: true,
+        data: { isBlocked },
+      });
+    } catch (err) {
+      console.error("CHECK BLOCK STATUS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
 };
 
 module.exports = UserController;
