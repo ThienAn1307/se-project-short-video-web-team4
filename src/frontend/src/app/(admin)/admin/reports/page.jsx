@@ -1,209 +1,419 @@
 "use client";
-import { Search, MoreHorizontal, Flag } from "lucide-react";
+import { useState, useEffect } from "react";
+import { reportService } from "@/services/reportService";
 
-const reports = [
-  {
-    id: 1,
-    title: "Đánh nhau tại phố đi bộ",
-    hashtags: "#foodreview #saigon",
-    thumbnail: "https://images.unsplash.com/photo-1550974868-b769668d2f1f?w=150&h=100&fit=crop",
-    violatorName: "Hùng Hổ Báo",
-    violatorHandle: "hung_bao_qua",
-    violatorAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=HungHo",
-    reason: "Bạo lực",
-    reporter: "user_123",
-    otherReporters: 20,
-    time: "5 phút trước",
-    severity: "High",
-    severityText: "Cao"
-  },
-  {
-    id: 2,
-    title: "Tặng iPhone 15 Pro Max Fr...",
-    hashtags: "#minigame #quatang #apple",
-    thumbnail: "https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=150&h=100&fit=crop",
-    violatorName: "Shop Táo \"Xịn\"",
-    violatorHandle: "Lừa đảo/Spam",
-    violatorAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=TaoXin",
-    reason: "Lừa đảo/Spam",
-    reporter: "minh_an",
-    otherReporters: 50,
-    time: "10 phút trước",
-    severity: "High",
-    severityText: "Cao"
-  },
-  {
-    id: 3,
-    title: "Full phim Đào, Phở và Pian...",
-    hashtags: "#phimhay #vietnam #movie",
-    thumbnail: "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=150&h=100&fit=crop",
-    violatorName: "Yêu Phim Việt",
-    violatorHandle: "phim_lau_sub",
-    violatorAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=PhimViet",
-    reason: "Bản quyền",
-    reporter: "cuc_dien_anh",
-    otherReporters: 0,
-    time: "30 phút trước",
-    severity: "Medium",
-    severityText: "Trung bình"
-  },
-  {
-    id: 4,
-    title: "Trend lắc hông cực cháy...",
-    hashtags: "#sexy #dance #trend",
-    thumbnail: "https://images.unsplash.com/photo-1547153760-18fc86324498?w=150&h=100&fit=crop",
-    violatorName: "Baby Girl",
-    violatorHandle: "hung_bao_qua",
-    violatorAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Baby",
-    reason: "Nội dung 18+",
-    reporter: "me_bim_sua",
-    otherReporters: 12,
-    time: "Vừa xong",
-    severity: "High",
-    severityText: "Cao"
-  },
-  {
-    id: 5,
-    title: "Bóc phốt \"trà xanh\" giật bồ",
-    hashtags: "#bocphot #drama #tuesday",
-    thumbnail: "https://images.unsplash.com/photo-1563237023-b1e970526dcb?w=150&h=100&fit=crop",
-    violatorName: "Anti Queen",
-    violatorHandle: "anti_fan_club",
-    violatorAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Anti",
-    reason: "Xúc phạm/Bắt nạt",
-    reporter: "nan_nhan_123",
-    otherReporters: 0,
-    time: "2 giờ trước",
-    severity: "High",
-    severityText: "Cao"
-  },
-  {
-    id: 6,
-    title: "Kèo bóng đá uy tín 1 ăn 10...",
-    hashtags: "#cacuoc #betting #money",
-    thumbnail: "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=150&h=100&fit=crop",
-    violatorName: "Vua Cá Cược",
-    violatorHandle: "bet_uy_tin",
-    violatorAvatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=CaCuoc",
-    reason: "Cờ bạc/Tệ nạn",
-    reporter: "user_clean_bot",
-    otherReporters: 0,
-    time: "1 giờ trước",
-    severity: "High",
-    severityText: "Cao"
-  },
-];
+/**
+ * ReportManagement Component
+ * Admin Dashboard để quản lý các báo cáo vi phạm
+ */
+export default function ReportsPage() {
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    pages: 0,
+  });
 
-export default function ReportManagement() {
-  const renderSeverity = (level, text) => {
-      const color = level === "High" ? "text-rose-500" : "text-yellow-500";
-      return <span className={`text-sm font-medium ${color}`}>{text}</span>
+  // Filters
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterType, setFilterType] = useState("");
+
+  // Selected report for detail view
+  const [selectedReport, setSelectedReport] = useState(null);
+
+  useEffect(() => {
+    loadReports();
+  }, [pagination.page, filterStatus, filterType]);
+
+  const loadReports = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await reportService.getReports({
+        page: pagination.page,
+        limit: pagination.limit,
+        status: filterStatus || undefined,
+        reported_type: filterType || undefined,
+      });
+
+      if (response.success) {
+        setReports(response.data.reports);
+        setPagination({
+          page: response.data.page,
+          limit: response.data.limit,
+          total: response.data.total,
+          pages: response.data.pages,
+        });
+      }
+    } catch (err) {
+      setError(err.message || "Lỗi khi tải danh sách báo cáo");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (reportId, newStatus) => {
+    try {
+      await reportService.updateReportStatus(reportId, { status: newStatus });
+      // Reload reports
+      loadReports();
+    } catch (err) {
+      alert(err.message || "Lỗi khi cập nhật trạng thái");
+    }
+  };
+
+  const getTypeIcon = (type) => {
+    switch (type) {
+      case "video":
+        return "🎥";
+      case "comment":
+        return "💬";
+      case "user":
+        return "👤";
+      default:
+        return "📄";
+    }
   };
 
   return (
-    <div className="w-full">
-      {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-black">Quản lý báo cáo</h1>
-        <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
-             <Flag size={24} className="text-gray-600"/>
+    <div className="container mx-auto p-6">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-gray-800 mb-2">
+          Quản lý báo cáo vi phạm
+        </h1>
+        <p className="text-gray-600">
+          Tổng số báo cáo: <strong>{pagination.total}</strong>
+        </p>
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white rounded-lg shadow-sm p-4 mb-6">
+        <div className="flex flex-wrap gap-4">
+          {/* Status Filter */}
+          <div className="flex-1 min-w-[200px]">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Trạng thái
+            </label>
+            <select
+              value={filterStatus}
+              onChange={(e) => {
+                setFilterStatus(e.target.value);
+                setPagination((prev) => ({ ...prev, page: 1 }));
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Tất cả</option>
+              {reportService.REPORT_STATUSES.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Type Filter */}
+          <div className="flex-1 min-w-[200px]">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Loại báo cáo
+            </label>
+            <select
+              value={filterType}
+              onChange={(e) => {
+                setFilterType(e.target.value);
+                setPagination((prev) => ({ ...prev, page: 1 }));
+              }}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Tất cả</option>
+              <option value="video">Video</option>
+              <option value="comment">Comment</option>
+              <option value="user">User</option>
+            </select>
+          </div>
+
+          {/* Refresh Button */}
+          <div className="flex items-end">
+            <button
+              onClick={loadReports}
+              className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+              disabled={loading}
+            >
+              {loading ? "Đang tải..." : "Làm mới"}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Filter & Search */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-        <div className="flex gap-2">
-            <button className="px-4 py-1.5 bg-white border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                Chờ xử lý (125)
-            </button>
-            <button className="px-4 py-1.5 bg-white border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                Đang xem xét
-            </button>
-            <button className="px-4 py-1.5 bg-white border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                Đã giải quyết
-            </button>
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+          {error}
         </div>
-        <div className="relative w-full md:w-[320px]">
-          <input
-            type="text"
-            placeholder="Tìm kiếm"
-            className="w-full pl-10 pr-4 py-2 bg-gray-200/60 rounded-full text-sm outline-none focus:ring-2 focus:ring-gray-300 transition-all text-gray-800"
-          />
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-        </div>
-      </div>
+      )}
 
-      {/* Table */}
-      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm">
+      {/* Reports Table */}
+      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px]">
-            <thead className="bg-white border-b border-gray-100">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
               <tr>
-                <th className="py-4 px-6 text-left text-sm font-bold text-gray-800 w-[25%]">Đối tượng bị báo cáo</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[20%]">Người vi phạm</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[15%]">Lý do</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[20%]">Người báo cáo</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[10%]">Thời gian</th>
-                <th className="py-4 px-4 text-right text-sm font-bold text-gray-800 w-[5%]">Mức độ</th>
-                <th className="py-4 px-4 w-[5%]"></th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  ID
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Loại
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Lý do
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Người báo cáo
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Trạng thái
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Ngày tạo
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Hành động
+                </th>
               </tr>
             </thead>
-            <tbody>
-              {reports.map((report) => (
-                <tr key={report.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors last:border-none">
-                  {/* Đối tượng bị báo cáo */}
-                  <td className="py-3 px-6">
-                    <div className="flex gap-3">
-                      <div className="w-20 h-14 rounded-md bg-gray-200 overflow-hidden flex-shrink-0 relative">
-                         <img src={report.thumbnail} alt={report.title} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="flex flex-col justify-center">
-                        <span className="text-sm font-bold text-gray-900 line-clamp-1">{report.title}</span>
-                        <span className="text-xs text-blue-500 font-medium line-clamp-1">{report.hashtags}</span>
-                      </div>
-                    </div>
-                  </td>
-                  {/* Người vi phạm */}
-                  <td className="py-3 px-4">
-                     <div className="flex items-center gap-2">
-                        <img src={report.violatorAvatar} alt="" className="w-8 h-8 rounded-full bg-gray-200" />
-                        <div className="flex flex-col">
-                            <span className="text-sm font-bold text-gray-900">{report.violatorName}</span>
-                            <span className="text-xs text-gray-500">@{report.violatorHandle}</span>
-                        </div>
-                     </div>
-                  </td>
-                  {/* Lý do */}
-                  <td className="py-3 px-4">
-                     <span className="text-sm text-gray-700 font-medium">{report.reason}</span>
-                  </td>
-                  {/* Người báo cáo */}
-                  <td className="py-3 px-4">
-                     <div className="text-sm text-gray-700">
-                        <span>{report.reporter}</span>
-                        {report.otherReporters > 0 && (
-                            <span className="text-gray-500 ml-1">+ {report.otherReporters} others</span>
-                        )}
-                     </div>
-                  </td>
-                  {/* Thời gian */}
-                  <td className="py-3 px-4">
-                     <span className="text-sm text-gray-600">{report.time}</span>
-                  </td>
-                  {/* Mức độ */}
-                  <td className="py-3 px-4 text-right">
-                     {renderSeverity(report.severity, report.severityText)}
-                  </td>
-                  {/* Action */}
-                  <td className="py-3 px-4 text-center">
-                    <button className="p-1 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
-                      <MoreHorizontal size={20} />
-                    </button>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
+                    Đang tải dữ liệu...
                   </td>
                 </tr>
-              ))}
+              ) : reports.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
+                    Không có báo cáo nào
+                  </td>
+                </tr>
+              ) : (
+                reports.map((report) => {
+                  const statusInfo = reportService.getStatusInfo(report.status);
+                  return (
+                    <tr key={report.report_id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        #{report.report_id}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <span className="flex items-center gap-2">
+                          {getTypeIcon(report.reported_type)}
+                          <span className="capitalize">{report.reported_type}</span>
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {reportService.getReasonLabel(report.reason)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        User #{report.reporter_id}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <select
+                          value={report.status}
+                          onChange={(e) =>
+                            handleStatusChange(report.report_id, e.target.value)
+                          }
+                          className={`px-3 py-1 rounded-full text-xs font-medium border focus:outline-none focus:ring-2 
+                            ${
+                              statusInfo.color === "yellow"
+                                ? "bg-yellow-100 text-yellow-800 border-yellow-300"
+                                : statusInfo.color === "blue"
+                                ? "bg-blue-100 text-blue-800 border-blue-300"
+                                : statusInfo.color === "green"
+                                ? "bg-green-100 text-green-800 border-green-300"
+                                : "bg-red-100 text-red-800 border-red-300"
+                            }
+                          `}
+                        >
+                          {reportService.REPORT_STATUSES.map((status) => (
+                            <option key={status.value} value={status.value}>
+                              {status.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {new Date(report.created_at).toLocaleDateString("vi-VN")}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <button
+                          onClick={() => setSelectedReport(report)}
+                          className="text-blue-600 hover:text-blue-800 font-medium"
+                        >
+                          Chi tiết
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination */}
+        {pagination.pages > 1 && (
+          <div className="bg-gray-50 px-6 py-4 flex items-center justify-between border-t border-gray-200">
+            <div className="text-sm text-gray-700">
+              Trang {pagination.page} / {pagination.pages}
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() =>
+                  setPagination((prev) => ({ ...prev, page: prev.page - 1 }))
+                }
+                disabled={pagination.page === 1}
+                className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trước
+              </button>
+              <button
+                onClick={() =>
+                  setPagination((prev) => ({ ...prev, page: prev.page + 1 }))
+                }
+                disabled={pagination.page === pagination.pages}
+                className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Sau
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Report Detail Modal */}
+      {selectedReport && (
+        <ReportDetailModal
+          report={selectedReport}
+          onClose={() => setSelectedReport(null)}
+          onStatusUpdate={(newStatus) => {
+            handleStatusChange(selectedReport.report_id, newStatus);
+            setSelectedReport(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Report Detail Modal Component
+ */
+function ReportDetailModal({ report, onClose, onStatusUpdate }) {
+  const statusInfo = reportService.getStatusInfo(report.status);
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          {/* Header */}
+          <div className="flex justify-between items-start mb-6">
+            <h2 className="text-2xl font-bold text-gray-800">
+              Chi tiết báo cáo #{report.report_id}
+            </h2>
+            <button
+              onClick={onClose}
+              className="text-gray-500 hover:text-gray-700 text-2xl"
+            >
+              ×
+            </button>
+          </div>
+
+          {/* Content */}
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium text-gray-600">Loại báo cáo:</label>
+              <p className="text-gray-900 capitalize">{report.reported_type}</p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-600">ID đối tượng:</label>
+              <p className="text-gray-900">{report.reported_id}</p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-600">Lý do:</label>
+              <p className="text-gray-900">
+                {reportService.getReasonLabel(report.reason)}
+              </p>
+            </div>
+
+            {report.description && (
+              <div>
+                <label className="text-sm font-medium text-gray-600">Mô tả chi tiết:</label>
+                <p className="text-gray-900 bg-gray-50 p-3 rounded">
+                  {report.description}
+                </p>
+              </div>
+            )}
+
+            <div>
+              <label className="text-sm font-medium text-gray-600">Người báo cáo:</label>
+              <p className="text-gray-900">User #{report.reporter_id}</p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-600">Trạng thái:</label>
+              <p>
+                <span
+                  className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${
+                    statusInfo.color === "yellow"
+                      ? "bg-yellow-100 text-yellow-800"
+                      : statusInfo.color === "blue"
+                      ? "bg-blue-100 text-blue-800"
+                      : statusInfo.color === "green"
+                      ? "bg-green-100 text-green-800"
+                      : "bg-red-100 text-red-800"
+                  }`}
+                >
+                  {statusInfo.label}
+                </span>
+              </p>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-gray-600">Ngày tạo:</label>
+              <p className="text-gray-900">
+                {new Date(report.created_at).toLocaleString("vi-VN")}
+              </p>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="mt-6 flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+            >
+              Đóng
+            </button>
+            {report.status === "pending" && (
+              <>
+                <button
+                  onClick={() => onStatusUpdate("reviewing")}
+                  className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+                >
+                  Đang xem xét
+                </button>
+                <button
+                  onClick={() => onStatusUpdate("resolved")}
+                  className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600"
+                >
+                  Giải quyết
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

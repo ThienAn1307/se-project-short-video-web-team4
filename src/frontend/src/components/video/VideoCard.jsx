@@ -23,6 +23,7 @@ import { videoService } from "../../services/videoService";
 import { useComments } from "../../context/CommentsContext";
 import { useFollow } from "../../context/FollowContext";
 import ImageCarousel from "../ImageCarousel";
+import ReportButton from "../report/ReportButton";
 
 export default function VideoCard({
   data,
@@ -88,8 +89,6 @@ export default function VideoCard({
   };
 
   const [localComments, setLocalComments] = useState(getTotalCommentCount());
-  const [isReportOpen, setIsReportOpen] = useState(false);
-  const [selectedReason, setSelectedReason] = useState(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(data.title || "");
@@ -312,23 +311,7 @@ export default function VideoCard({
     console.log(newSavedState ? "Đã lưu video" : "Đã bỏ lưu video");
   };
 
-  const handleReport = (e) => {
-    e.stopPropagation(); // Ngăn click vào video
-    if (!isLoggedIn) return router.push("/login");
 
-    setIsReportOpen(true);
-  };
-
-  const handleSubmitReport = () => {
-    if (!selectedReason) return alert("Vui lòng chọn lý do báo cáo.");
-
-    // Giả lập gửi API
-    console.log(`Report video ${data.id} vì lý do: ${selectedReason}`);
-
-    setIsReportOpen(false); // Đóng popup
-    setSelectedReason(null); // Reset lý do
-    alert("Cảm ơn bạn đã báo cáo. Chúng tôi sẽ xem xét video này.");
-  };
 
   // --- LOGIC XỬ LÝ CLICK THỦ CÔNG ---
   const handleGuestAction = (e) => {
@@ -363,7 +346,7 @@ export default function VideoCard({
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
         const videoElement = videoRef.current;
-        if (entry.isIntersecting && !isReportOpen) {
+        if (entry.isIntersecting) {
           if (videoElement) {
             videoElement.currentTime = 0;
             const playPromise = videoElement.play();
@@ -392,16 +375,9 @@ export default function VideoCard({
     return () => {
       if (videoRef.current) observer.unobserve(videoRef.current);
     };
-  }, [isVideo, isReportOpen]);
+  }, [isVideo]);
 
-  const reportReasons = [
-    "Nội dung phản cảm / Khiêu dâm",
-    "Bạo lực hoặc hành vi nguy hiểm",
-    "Quấy rối hoặc bắt nạt",
-    "Thông tin sai lệch",
-    "Spam hoặc lừa đảo",
-    "Vi phạm bản quyền",
-  ];
+
 
   return (
     <div className="w-full h-full flex justify-center items-center bg-white relative border-b border-gray-100">
@@ -691,10 +667,13 @@ export default function VideoCard({
             />
           </div>
 
-          {/* Report: Bắt login */}
-          <div onClick={handleReport}>
-            <ActionButton icon={<Flag size={28} />} />
-          </div>
+          {/* Report Button */}
+          <ReportButton
+            reportedType="video"
+            reportedId={data.id}
+            reportedTitle={data.title || `Video của @${data.username}`}
+            variant="icon"
+          />
 
           {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
           <div
@@ -732,75 +711,7 @@ export default function VideoCard({
         )}
       </div>
 
-      {/* --- POPUP MODAL REPORT --- */}
-      {isReportOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-xl w-full max-w-sm overflow-hidden shadow-2xl relative">
-            {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b border-gray-100">
-              <h3 className="font-bold text-lg text-center w-full">Báo cáo</h3>
-              <button
-                onClick={() => setIsReportOpen(false)}
-                className="absolute right-4 p-1 hover:bg-gray-100 rounded-full"
-              >
-                <X size={20} />
-              </button>
-            </div>
 
-            {/* Body: Danh sách lý do */}
-            <div className="p-2 max-h-[60vh] overflow-y-auto">
-              <p className="text-sm text-gray-500 px-4 py-2">
-                Tại sao bạn báo cáo video này?
-              </p>
-              {reportReasons.map((reason, index) => (
-                <div
-                  key={index}
-                  onClick={() => setSelectedReason(reason)}
-                  className={`
-                                flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50 rounded-lg mx-2 my-1 border
-                                ${
-                                  selectedReason === reason
-                                    ? "border-[#FE2C55] bg-red-50"
-                                    : "border-transparent"
-                                }
-                            `}
-                >
-                  <span
-                    className={`text-sm font-medium ${
-                      selectedReason === reason
-                        ? "text-[#FE2C55]"
-                        : "text-gray-800"
-                    }`}
-                  >
-                    {reason}
-                  </span>
-                  {selectedReason === reason && (
-                    <div className="w-4 h-4 rounded-full bg-[#FE2C55] border-2 border-white shadow-sm"></div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Footer: Button */}
-            <div className="p-4 border-t border-gray-100">
-              <button
-                onClick={handleSubmitReport}
-                disabled={!selectedReason}
-                className={`
-                            w-full py-3 rounded-full font-bold text-white transition-all
-                            ${
-                              selectedReason
-                                ? "bg-[#FE2C55] hover:bg-[#e62a4d]"
-                                : "bg-gray-200 text-gray-400 cursor-not-allowed"
-                            }
-                        `}
-              >
-                Gửi báo cáo
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* --- MODAL EDIT VIDEO --- */}
       {isEditOpen && (
