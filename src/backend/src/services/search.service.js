@@ -1,9 +1,36 @@
 const Video = require("../models/Video_mongo");
 const User = require("../models/User_mysql");
+const Block = require("../models/Block_mysql");
 const SearchHistory = require("../models/SearchHistory_mongo");
 const { Op } = require("sequelize");
 
 const SearchService = {
+    // Helper function to get list of blocked user IDs
+    async getBlockedUserIds(userId) {
+        if (!userId) return [];
+        
+        const blocks = await Block.findAll({
+            where: {
+                [Op.or]: [
+                    { blocker_id: userId }, // Users I blocked
+                    { blocked_id: userId },  // Users who blocked me
+                ],
+            },
+            attributes: ['blocker_id', 'blocked_id'],
+            raw: true,
+        });
+        
+        const blockedIds = new Set();
+        blocks.forEach(block => {
+            if (block.blocker_id === userId) {
+                blockedIds.add(block.blocked_id);
+            } else {
+                blockedIds.add(block.blocker_id);
+            }
+        });
+        
+        return Array.from(blockedIds);
+    },
     // search across videos, users, and hashtags
     async unifiedSearch(query, userId = null, options = {}) {
         const {
@@ -21,7 +48,7 @@ const SearchService = {
 
         // search videos
         if (type === "all" || type === "video") {
-            const videoResults = await this.searchVideos(query, { page, limit });
+            const videoResults = await this.searchVideos(query, { page, limit, userId });
             results.videos = videoResults.videos;
             results.total += videoResults.total;
         }
@@ -50,7 +77,7 @@ const SearchService = {
 
     // search videos with ranking
     async searchVideos(query, options = {}) {
-        const { page = 1, limit = 10 } = options;
+        const { page = 1, limit = 10, userId = null } = options;
         const skip = (page - 1) * limit;
 
         const filter = {
@@ -62,6 +89,14 @@ const SearchService = {
                 { hashtags: { $in: [new RegExp(query, "i")] } },
             ],
         };
+
+        // Filter out videos from blocked users
+        if (userId) {
+            const blockedUserIds = await this.getBlockedUserIds(userId);
+            if (blockedUserIds.length > 0) {
+                filter.user_id = { $nin: blockedUserIds };
+            }
+        }
 
         // get videos with ranking
         const videos = await Video.find(filter)
@@ -178,7 +213,7 @@ const SearchService = {
 
     // get trending videos with ranking algorithm
     async getTrendingVideos(options = {}) {
-        const { limit = 20, category_id = null } = options;
+        const { limit = 20, category_id = null, userId = null } = options;
 
         const filter = {
             is_deleted: false,
@@ -187,6 +222,14 @@ const SearchService = {
 
         if (category_id) {
             filter.category_id = category_id;
+        }
+
+        // Filter out videos from blocked users
+        if (userId) {
+            const blockedUserIds = await this.getBlockedUserIds(userId);
+            if (blockedUserIds.length > 0) {
+                filter.user_id = { $nin: blockedUserIds };
+            }
         }
 
         // calculate trending score based on:
@@ -274,6 +317,12 @@ const SearchService = {
             privacy: "public", is_published: true,
         };
 
+        // Filter out videos from blocked users
+        const blockedUserIds = await this.getBlockedUserIds(userId);
+        if (blockedUserIds.length > 0) {
+            filter.user_id = { $nin: blockedUserIds };
+        }
+
         // for you = trending + recent
         const trending = await Video.find(filter)
             .sort({ views_count: -1, likes_count: -1 })
@@ -317,11 +366,21 @@ const SearchService = {
             console.log(`⚠️ User ${userId} is not following anyone`);
             return [];
         }
+        
+        // Filter out blocked users from following list
+        const blockedUserIds = await this.getBlockedUserIds(userId);
+        const filteredFollowingIds = followingIds.filter(id => !blockedUserIds.includes(id));
+        
+        if (filteredFollowingIds.length === 0) {
+            console.log(`⚠️ All followed users are blocked`);
+            return [];
+        }
+        
 
         // Get videos from those users
         // Include both "public" and "followers" privacy since user is following
         const videos = await Video.find({
-            user_id: { $in: followingIds },
+            user_id: { $in: filteredFollowingIds },
             is_deleted: false,
             privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
             is_published: true,
@@ -379,11 +438,21 @@ const SearchService = {
             console.log(`⚠️ User ${userId} has no mutual friends`);
             return [];
         }
+        
+        // Filter out blocked users from friends list
+        const blockedUserIds = await this.getBlockedUserIds(userId);
+        const filteredFriendIds = friendIds.filter(id => !blockedUserIds.includes(id));
+        
+        if (filteredFriendIds.length === 0) {
+            console.log(`⚠️ All friends are blocked`);
+            return [];
+        }
+        
 
         // Get videos from mutual friends
         // Include both "public" and "followers" privacy since they are friends
         const videos = await Video.find({
-            user_id: { $in: friendIds },
+            user_id: { $in: filteredFriendIds },
             is_deleted: false,
             privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
             is_published: true,

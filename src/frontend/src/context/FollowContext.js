@@ -1,6 +1,7 @@
 "use client";
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { interactionService } from "../services/interactionService";
+import { useAuth } from "./AuthContext";
 
 const FollowContext = createContext();
 
@@ -13,8 +14,22 @@ export const useFollow = () => {
 };
 
 export const FollowProvider = ({ children }) => {
+  const auth = useAuth();
   // Store follow status for each user: { userId: true/false }
   const [followStatus, setFollowStatus] = useState({});
+
+  // Clear all follow status (for logout)
+  const clearFollowStatus = useCallback(() => {
+    console.log('🧹 FollowContext - Clearing all follow status');
+    setFollowStatus({});
+  }, []);
+
+  // Register clearFollowStatus with AuthContext on mount
+  useEffect(() => {
+    if (auth?.registerClearFollowStatus) {
+      auth.registerClearFollowStatus(clearFollowStatus);
+    }
+  }, [auth, clearFollowStatus]);
 
   // Get follow status for a user
   const isFollowing = useCallback(
@@ -129,6 +144,7 @@ export const FollowProvider = ({ children }) => {
     toggleFollow,
     followUser,
     unfollowUser,
+    clearFollowStatus,
   };
 
   return (

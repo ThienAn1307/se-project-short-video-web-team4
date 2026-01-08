@@ -119,7 +119,31 @@ const PostService = {
       is_published: true, // Only show published posts
     };
 
+    let blockedUserIds = [];
     if (userId) {
+      // Filter out blocked users first
+      const Block = require("../models/Block_mysql");
+      const blocks = await Block.findAll({
+        where: {
+          [require("sequelize").Op.or]: [
+            { blocker_id: userId },
+            { blocked_id: userId },
+          ],
+        },
+        attributes: ["blocker_id", "blocked_id"],
+        raw: true,
+      });
+
+      const blockedUserIdsSet = new Set();
+      blocks.forEach((block) => {
+        if (block.blocker_id === userId) {
+          blockedUserIdsSet.add(block.blocked_id);
+        } else {
+          blockedUserIdsSet.add(block.blocker_id);
+        }
+      });
+      blockedUserIds = Array.from(blockedUserIdsSet);
+
       // Logged in users can see: public, their own videos, and followers-only from users they follow
       const Follow = require("../models/Follow_mysql");
       const followingList = await Follow.findAll({
@@ -128,11 +152,14 @@ const PostService = {
       });
       const followingIds = followingList.map((f) => f.following_id);
 
-      filter.$or = [
+      // Build $or conditions
+      const orConditions = [
         { privacy: "public" },
         { user_id: parseInt(userId) }, // Own videos
         { privacy: "followers", user_id: { $in: followingIds } }, // Followers-only from followed users
       ];
+
+      filter.$or = orConditions;
     } else {
       // Not logged in - only public videos
       filter.privacy = "public";
@@ -152,10 +179,15 @@ const PostService = {
     // Thêm _id để đảm bảo sort order ổn định khi có documents cùng giá trị
     sortObj._id = -1;
 
-    const posts = await Video.find(filter)
+    let posts = await Video.find(filter)
       .sort(sortObj)
       .skip(skip)
       .limit(limit);
+
+    // Filter out blocked users from results (post-query filtering)
+    if (blockedUserIds.length > 0) {
+      posts = posts.filter((post) => !blockedUserIds.includes(post.user_id));
+    }
 
     // Filter out videos from private accounts that viewer doesn't follow
     const User = require("../models/User_mysql");

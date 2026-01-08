@@ -1,6 +1,7 @@
 // MySQL Models (Sequelize)
 const User = require("./User_mysql");
 const Follow = require("./Follow_mysql");
+const Block = require("./Block_mysql");
 const Category = require("./Category_mysql");
 const Notification = require("./Notification_mysql");
 const Report = require("./Report_mysql");
@@ -26,6 +27,12 @@ const setupAssociations = () => {
   Follow.belongsTo(User, { as: "follower", foreignKey: "follower_id" });
   Follow.belongsTo(User, { as: "followedUser", foreignKey: "following_id" });
 
+  // User - Block relationships
+  User.hasMany(Block, { as: "blockedUsers", foreignKey: "blocker_id" });
+  User.hasMany(Block, { as: "blockedBy", foreignKey: "blocked_id" });
+  Block.belongsTo(User, { as: "blocker", foreignKey: "blocker_id" });
+  Block.belongsTo(User, { as: "blockedUser", foreignKey: "blocked_id" });
+
   // User - Notification
   User.hasMany(Notification, { foreignKey: "user_id" });
   Notification.belongsTo(User, { foreignKey: "user_id" });
@@ -43,6 +50,7 @@ module.exports = {
   // MySQL Models
   User,
   Follow,
+  Block,
   Category,
   Notification,
   Report,
