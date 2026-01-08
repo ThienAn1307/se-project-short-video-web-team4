@@ -3,15 +3,77 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { X, Send, Heart, MessageCircle } from "lucide-react";
 import { useComments } from "../../context/CommentsContext";
+import { postService } from "../../services/postService";
 
 export default function CommentSection({ onClose, isLoggedIn, videoId, currentUser, onCommentCountChange }) {
   const [commentText, setCommentText] = useState("");
   const [replyingTo, setReplyingTo] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [comments, setComments] = useState([]); // State cho comments từ API
+  const [fetchingComments, setFetchingComments] = useState(true);
   const router = useRouter();
-  const { getComments, addComment, addReply, toggleCommentLike: toggleLike } = useComments();
-  
-  // Lấy comments từ context
-  const comments = getComments(videoId);
+
+  // Fetch comments từ API khi component mount
+  useEffect(() => {
+    const fetchComments = async () => {
+      try {
+        setFetchingComments(true);
+        const response = await postService.getComments(videoId);
+        
+        // response có thể là array hoặc object với data/comments
+        const commentsData = Array.isArray(response) ? response : (response.data?.comments || response.data || []);
+        
+        // Separate parent comments and replies
+        const parentComments = commentsData.filter(comment => !comment.parent_id);
+        const replies = commentsData.filter(comment => comment.parent_id);
+        
+        // Transform parent comments
+        const transformedComments = parentComments.map(comment => {
+          // Find replies for this comment
+          const commentReplies = replies
+            .filter(reply => reply.parent_id.toString() === comment._id.toString())
+            .map(reply => ({
+              id: reply._id,
+              text: reply.content,
+              userId: reply.user_id,
+              username: reply.user?.username || `user_${reply.user_id}`,
+              avatarUrl: reply.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${reply.user_id}`,
+              timestamp: new Date(reply.createdAt).getTime(),
+              likes: reply.likes_count || 0,
+              isLiked: reply.isLiked || false, // Use isLiked from backend
+            }));
+          
+          return {
+            id: comment._id,
+            text: comment.content,
+            userId: comment.user_id,
+            username: comment.user?.username || `user_${comment.user_id}`,
+            avatarUrl: comment.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user_id}`,
+            timestamp: new Date(comment.createdAt).getTime(),
+            likes: comment.likes_count || 0,
+            isLiked: comment.isLiked || false, // Use isLiked from backend
+            replies: commentReplies
+          };
+        });
+        
+        setComments(transformedComments);
+        
+        // Update comment count - count only parent comments
+        if (onCommentCountChange) {
+          onCommentCountChange(transformedComments.length);
+        }
+      } catch (error) {
+        console.error("Error fetching comments:", error);
+        setComments([]);
+      } finally {
+        setFetchingComments(false);
+      }
+    };
+
+    if (videoId) {
+      fetchComments();
+    }
+  }, [videoId, onCommentCountChange]);
 
   // Format thời gian kiểu TikTok
   const formatTimestamp = (timestamp) => {
@@ -34,13 +96,7 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
   };
 
   const getTotalCommentCount = () => {
-    let total = comments.length;
-    comments.forEach(comment => {
-      if (comment.replies) {
-        total += comment.replies.length;
-      }
-    });
-    return total;
+    return comments.length;
   };
 
   // Cập nhật comment count khi comments thay đổi
@@ -48,56 +104,199 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
     if (onCommentCountChange) {
       onCommentCountChange(getTotalCommentCount());
     }
-  }, [comments.length]);
+  }, [comments.length, onCommentCountChange]);
 
-  const handleSendComment = () => {
+  const handleSendComment = async () => {
     if (!commentText.trim()) return;
+    if (loading) return;
+
+    setLoading(true);
     
-    if (replyingTo) {
-      // Gửi reply
-      const newReply = {
-        id: Date.now(),
-        text: commentText,
-        userId: currentUser?.id || currentUser?.user_id,
-        username: currentUser?.username || "Người dùng",
-        avatarUrl: currentUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}`,
-        timestamp: Date.now(), // Lưu timestamp thật
-        likes: 0,
-        isLiked: false
-      };
-      
-      addReply(videoId, replyingTo, newReply);
-      setReplyingTo(null);
-    } else {
-      // Gửi comment mới
-      const newComment = {
-        id: Date.now(),
-        text: commentText,
-        userId: currentUser?.id || currentUser?.user_id,
-        username: currentUser?.username || "Người dùng",
-        avatarUrl: currentUser?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${Date.now()}`,
-        timestamp: Date.now(), // Lưu timestamp thật
-        likes: 0,
-        isLiked: false,
-        replies: []
-      };
-      
-      addComment(videoId, newComment);
+    try {
+      if (replyingTo) {
+        // Gửi reply
+        const replyData = {
+          content: commentText,
+          parent_comment_id: replyingTo
+        };
+        await postService.addComment(videoId, replyData);
+        // Refresh comments list
+        const response = await postService.getComments(videoId);
+        const commentsData = Array.isArray(response) ? response : (response.data?.comments || response.data || []);
+        
+        // Separate parent comments and replies
+        const parentComments = commentsData.filter(comment => !comment.parent_id);
+        const replies = commentsData.filter(comment => comment.parent_id);
+        
+        const transformedComments = parentComments.map(comment => {
+          const commentReplies = replies
+            .filter(reply => reply.parent_id.toString() === comment._id.toString())
+            .map(reply => ({
+              id: reply._id,
+              text: reply.content,
+              userId: reply.user_id,
+              username: reply.user?.username || `user_${reply.user_id}`,
+              avatarUrl: reply.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${reply.user_id}`,
+              timestamp: new Date(reply.createdAt).getTime(),
+              likes: reply.likes_count || 0,
+              isLiked: reply.isLiked || false,
+            }));
+          
+          return {
+            id: comment._id,
+            text: comment.content,
+            userId: comment.user_id,
+            username: comment.user?.username || `user_${comment.user_id}`,
+            avatarUrl: comment.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user_id}`,
+            timestamp: new Date(comment.createdAt).getTime(),
+            likes: comment.likes_count || 0,
+            isLiked: comment.isLiked || false,
+            replies: commentReplies
+          };
+        });
+        
+        setComments(transformedComments);
+        setReplyingTo(null);
+        setCommentText(''); // Clear input after reply
+      } else {
+        // Gửi comment mới
+        const commentData = {
+          content: commentText
+        };
+        await postService.addComment(videoId, commentData);
+        // Refresh comments list
+        const response = await postService.getComments(videoId);
+        const commentsData = Array.isArray(response) ? response : (response.data?.comments || response.data || []);
+        
+        // Separate parent comments and replies
+        const parentComments = commentsData.filter(comment => !comment.parent_id);
+        const replies = commentsData.filter(comment => comment.parent_id);
+        
+        const transformedComments = parentComments.map(comment => {
+          const commentReplies = replies
+            .filter(reply => reply.parent_id.toString() === comment._id.toString())
+            .map(reply => ({
+              id: reply._id,
+              text: reply.content,
+              userId: reply.user_id,
+              username: reply.user?.username || `user_${reply.user_id}`,
+              avatarUrl: reply.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${reply.user_id}`,
+              timestamp: new Date(reply.createdAt).getTime(),
+              likes: reply.likes_count || 0,
+              isLiked: reply.isLiked || false,
+            }));
+          
+          return {
+            id: comment._id,
+            text: comment.content,
+            userId: comment.user_id,
+            username: comment.user?.username || `user_${comment.user_id}`,
+            avatarUrl: comment.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user_id}`,
+            timestamp: new Date(comment.createdAt).getTime(),
+            likes: comment.likes_count || 0,
+            isLiked: comment.isLiked || false,
+            replies: commentReplies
+          };
+        });
+        
+        setComments(transformedComments);
+        setCommentText(''); // Clear input after comment
+      }
+    } catch (error) {
+      alert("Không thể gửi bình luận. Vui lòng thử lại!");
+      console.error("Error sending comment:", error);
+    } finally {
+      setLoading(false);
     }
-    
-    // TODO: Gọi API gửi comment ở đây
-    console.log("Gửi comment:", commentText);
-    
-    // Reset input
-    setCommentText("");
   };
 
   const handleLoginClick = () => {
     router.push("/login");
   };
 
-  const handleToggleCommentLike = (commentId, isReply = false, parentId = null) => {
-    toggleLike(videoId, commentId, isReply, parentId);
+  const handleToggleCommentLike = async (commentId, isReply = false, parentId = null) => {
+    if (!isLoggedIn) return;
+    
+    try {
+      // Optimistic update first
+      const updatedComments = comments.map(comment => {
+        if (comment.id === commentId) {
+          // Toggle main comment like
+          const newIsLiked = !comment.isLiked;
+          return {
+            ...comment,
+            isLiked: newIsLiked,
+            likes: newIsLiked ? comment.likes + 1 : Math.max(0, comment.likes - 1)
+          };
+        }
+        // Check replies
+        if (comment.replies && comment.replies.length > 0) {
+          const updatedReplies = comment.replies.map(reply => {
+            if (reply.id === commentId) {
+              const newIsLiked = !reply.isLiked;
+              return {
+                ...reply,
+                isLiked: newIsLiked,
+                likes: newIsLiked ? reply.likes + 1 : Math.max(0, reply.likes - 1)
+              };
+            }
+            return reply;
+          });
+          return { ...comment, replies: updatedReplies };
+        }
+        return comment;
+      });
+      
+      setComments(updatedComments);
+      
+      // Call API
+      const currentComment = updatedComments
+        .flatMap(c => [c, ...(c.replies || [])])
+        .find(c => c.id === commentId);
+      
+      if (currentComment && currentComment.isLiked) {
+        await postService.likeComment(commentId);
+      } else {
+        await postService.unlikeComment(commentId);
+      }
+    } catch (error) {
+      console.error("Error toggling comment like:", error);
+      // Revert optimistic update on error
+      const response = await postService.getComments(videoId);
+      const commentsData = Array.isArray(response) ? response : (response.data?.comments || response.data || []);
+      
+      const parentComments = commentsData.filter(comment => !comment.parent_id);
+      const replies = commentsData.filter(comment => comment.parent_id);
+      
+      const transformedComments = parentComments.map(comment => {
+        const commentReplies = replies
+          .filter(reply => reply.parent_id.toString() === comment._id.toString())
+          .map(reply => ({
+            id: reply._id,
+            text: reply.content,
+            userId: reply.user_id,
+            username: reply.user?.username || `user_${reply.user_id}`,
+            avatarUrl: reply.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${reply.user_id}`,
+            timestamp: new Date(reply.createdAt).getTime(),
+            likes: reply.likes_count || 0,
+            isLiked: reply.isLiked || false,
+          }));
+        
+        return {
+          id: comment._id,
+          text: comment.content,
+          userId: comment.user_id,
+          username: comment.user?.username || `user_${comment.user_id}`,
+          avatarUrl: comment.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user_id}`,
+          timestamp: new Date(comment.createdAt).getTime(),
+          likes: comment.likes_count || 0,
+          isLiked: comment.isLiked || false,
+          replies: commentReplies
+        };
+      });
+      
+      setComments(transformedComments);
+    }
   };
 
   const handleReply = (commentId, username) => {
