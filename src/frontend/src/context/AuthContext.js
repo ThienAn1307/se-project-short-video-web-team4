@@ -8,7 +8,8 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // Lưu thông tin user
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true); // Trạng thái đang load user từ storage
-  const [clearFollowStatusCallback, setClearFollowStatusCallback] = useState(null);
+  const [clearFollowStatusCallback, setClearFollowStatusCallback] =
+    useState(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -20,7 +21,7 @@ export function AuthProvider({ children }) {
         // KIỂM TRA: Chỉ parse khi storedUser có giá trị và không phải chuỗi "undefined"
         if (storedToken && storedUser && storedUser !== "undefined") {
           const parsedUser = JSON.parse(storedUser);
-          
+
           // Nếu parse ra null hoặc không có dữ liệu thật thì cũng bỏ qua
           if (parsedUser) {
             setToken(storedToken);
@@ -55,7 +56,7 @@ export function AuthProvider({ children }) {
 
     localStorage.setItem("accessToken", data.accessToken);
     localStorage.setItem("user", JSON.stringify(data.user));
-    
+
     setToken(data.accessToken);
     setUser(data.user);
     router.push("/");
@@ -64,15 +65,15 @@ export function AuthProvider({ children }) {
   const logout = () => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("user");
-    
+
     setToken(null);
     setUser(null);
-    
+
     // Clear follow status when logout
     if (clearFollowStatusCallback) {
       clearFollowStatusCallback();
     }
-    
+
     router.push("/"); // Về feed thay vì login
   };
 
@@ -88,8 +89,34 @@ export function AuthProvider({ children }) {
     setClearFollowStatusCallback(() => callback);
   };
 
+  // Google login helper
+  const loginWithGoogle = (userData, accessToken, refreshToken) => {
+    localStorage.setItem("accessToken", accessToken);
+    if (refreshToken) {
+      localStorage.setItem("refreshToken", refreshToken);
+    }
+    localStorage.setItem("user", JSON.stringify(userData));
+
+    setToken(accessToken);
+    setUser(userData);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, updateUser, isLoggedIn: !!user, loading, registerClearFollowStatus }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        login,
+        logout,
+        updateUser,
+        loginWithGoogle,
+        setUser,
+        setToken,
+        isLoggedIn: !!user,
+        loading,
+        registerClearFollowStatus,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

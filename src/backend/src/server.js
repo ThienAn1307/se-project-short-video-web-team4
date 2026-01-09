@@ -40,6 +40,7 @@ const searchRoutes = require("./routes/search.route");
 const discoverRoutes = require("./routes/discover.route");
 const videoProcessingRoutes = require("./routes/video.processing.route");
 const settingsRoutes = require("./routes/settings.route");
+const reportRoutes = require("./routes/report.route");
 const studioRoutes = require("./routes/studio.route");
 
 const app = express();
@@ -67,6 +68,7 @@ app.use("/api/playlists", playlistRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/discover", discoverRoutes);
 app.use("/api/videos", videoProcessingRoutes);
+app.use("/api/reports", reportRoutes);
 app.use("/api", studioRoutes);
 
 // health
@@ -131,16 +133,16 @@ const startServer = async () => {
     });
 
     socket.on("typing:start", ({ conversationId }) => {
-        socket.to(`conversation:${conversationId}`).emit("typing:start", {
-            conversationId,
-            userId: userId
-        });
+      socket.to(`conversation:${conversationId}`).emit("typing:start", {
+        conversationId,
+        userId: userId,
+      });
     });
 
     socket.on("typing:stop", ({ conversationId }) => {
-        socket.to(`conversation:${conversationId}`).emit("typing:stop", {
-            conversationId
-        });
+      socket.to(`conversation:${conversationId}`).emit("typing:stop", {
+        conversationId,
+      });
     });
 
     socket.on("message:send", async (data, ack) => {
