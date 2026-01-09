@@ -5,8 +5,7 @@ const followService = require("../services/interaction.service");
 // like
 exports.likePost = async (req, res) => {
   try {
-    await likeService.likePost(req.user.id, req.params.postId);
-    const io = req.app.get("io");
+    await likeService.likePost(req.user.id, req.params.postId, req.app);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -25,26 +24,58 @@ exports.unlikePost = async (req, res) => {
 // comment
 exports.addComment = async (req, res) => {
   try {
+    const { content, text, parent_comment_id } = req.body;
+    const commentText = content || text; // Support both 'content' and 'text'
+    
+    if (!commentText || !commentText.trim()) {
+      return res.status(400).json({ error: "Comment content is required" });
+    }
+    
     const comment = await commentService.createComment(
       req.user.id,
       req.params.postId,
-      req.body.text
+      commentText,
+      req.app,
+      parent_comment_id
     );
-    // optionally emit notification
+    
     res.status(201).json(comment);
   } catch (err) {
+    console.error("ADD COMMENT ERROR:", err);
     res.status(500).json({ error: err.message });
   }
 };
 
 exports.getComments = async (req, res) => {
   try {
+    const userId = req.user?.id; // Optional - for checking isLiked status
     const list = await commentService.getComments(
       req.params.postId,
       20,
-      req.query.cursor || null
+      req.query.cursor || null,
+      userId
     );
     res.json(list);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// like comment
+exports.likeComment = async (req, res) => {
+  try {
+    await commentService.likeComment(req.user.id, req.params.commentId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// unlike comment
+exports.unlikeComment = async (req, res) => {
+  try {
+    await commentService.unlikeComment(req.user.id, req.params.commentId);
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -53,7 +84,7 @@ exports.getComments = async (req, res) => {
 // follow
 exports.followUser = async (req, res) => {
   try {
-    await followService.followUser(req.user.id, req.params.userId);
+    await followService.followUser(req.user.id, req.params.userId, req.app);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -1,30 +1,11 @@
 "use client";
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState } from "react";
 
 const CommentsContext = createContext();
 
 export function CommentsProvider({ children }) {
   // Structure: { videoId: [comments] }
   const [videoComments, setVideoComments] = useState({});
-
-  // Load từ localStorage khi mount
-  useEffect(() => {
-    const saved = localStorage.getItem("videoComments");
-    if (saved) {
-      try {
-        setVideoComments(JSON.parse(saved));
-      } catch (e) {
-        console.error("Failed to load comments:", e);
-      }
-    }
-  }, []);
-
-  // Save vào localStorage khi thay đổi
-  useEffect(() => {
-    if (Object.keys(videoComments).length > 0) {
-      localStorage.setItem("videoComments", JSON.stringify(videoComments));
-    }
-  }, [videoComments]);
 
   const getComments = (videoId) => {
     return videoComments[videoId] || [];

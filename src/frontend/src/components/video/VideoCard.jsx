@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
+import { playlistService } from "../../services/playlistService";
 import { useComments } from "../../context/CommentsContext";
 import { useFollow } from "../../context/FollowContext";
 import ImageCarousel from "../ImageCarousel";
@@ -34,20 +35,23 @@ export default function VideoCard({
   setIsGlobalMuted,
   isLoggedIn,
   currentUser,
+  onLikeChange,
+  onSaveChange,
 }) {
   const router = useRouter();
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playPromiseRef = useRef(null);
   const seekTimeoutRef = useRef(null);
+  const viewCountedRef = useRef(false); // Use ref to avoid closure issues
   const { getComments } = useComments();
   const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isOnScreen, setIsOnScreen] = useState(false);
-  const [localLikes, setLocalLikes] = useState(data.likes);
+  const [localLikes, setLocalLikes] = useState(data.likes || 0);
   const [isLiked, setIsLiked] = useState(data.isLiked || false);
   const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
-  const [localSaves, setLocalSaves] = useState(data.saves || 0);
+  const [localSaves, setLocalSaves] = useState(data.saves_count || 0);
   const [localShares, setLocalShares] = useState(data.shares);
 
   // Get follow status from context
@@ -56,11 +60,6 @@ export default function VideoCard({
   // Sync follow status from data to context on mount/update
   useEffect(() => {
     if (data.userId && data.isFollowing !== undefined) {
-      console.log('🔄 VideoCard - Syncing follow status to context:', {
-        userId: data.userId,
-        isFollowing: data.isFollowing,
-        videoId: data.id
-      });
       setUserFollowStatus(data.userId, data.isFollowing);
     }
   }, [data.userId, data.isFollowing, setUserFollowStatus]);
@@ -71,27 +70,22 @@ export default function VideoCard({
     setIsSaved(data.isSaved || false);
     setLocalLikes(data.likes);
     setLocalSaves(data.saves || 0);
+    // Use data.comments first (from page mapping), fallback to data.comments_count
+    const commentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+    setLocalComments(commentsCount);
   }, [
     data.isLiked,
     data.isSaved,
     data.likes,
     data.saves,
+    data.comments,
+    data.comments_count,
     data.id,
   ]);
 
-  // Khởi tạo localComments từ CommentsContext thay vì data.comments
-  const getTotalCommentCount = () => {
-    const comments = getComments(data.id);
-    let total = comments.length;
-    comments.forEach((comment) => {
-      if (comment.replies) {
-        total += comment.replies.length;
-      }
-    });
-    return total;
-  };
-
-  const [localComments, setLocalComments] = useState(getTotalCommentCount());
+  // Initialize localComments from backend data instead of localStorage
+  const initialCommentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+  const [localComments, setLocalComments] = useState(initialCommentsCount);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(data.title || "");
@@ -239,12 +233,20 @@ export default function VideoCard({
     const previousLiked = isLiked;
     const previousCount = localLikes;
 
+    const newLikedState = !isLiked;
+    const likeDelta = newLikedState ? 1 : -1;
+
     if (isLiked) {
       setLocalLikes((prev) => prev - 1);
       setIsLiked(false);
     } else {
       setLocalLikes((prev) => prev + 1);
       setIsLiked(true);
+    }
+
+    // Notify parent component about like change
+    if (onLikeChange) {
+      onLikeChange(data.id, likeDelta, newLikedState);
     }
 
     // Gọi API ngầm
@@ -259,6 +261,10 @@ export default function VideoCard({
       console.error("Lỗi like:", error);
       setIsLiked(previousLiked);
       setLocalLikes(previousCount);
+      // Revert the parent component change too
+      if (onLikeChange) {
+        onLikeChange(data.id, -likeDelta, previousLiked);
+      }
     }
   };
 
@@ -274,11 +280,8 @@ export default function VideoCard({
       return;
     }
 
-    console.log('👉 VideoCard - Toggling follow for userId:', targetUserId, 'Current status:', isFollowing);
-
     try {
       const result = await toggleFollow(targetUserId);
-      console.log('✅ VideoCard - Follow toggled successfully:', result);
     } catch (error) {
       console.error("Lỗi follow:", error);
     }
@@ -301,17 +304,40 @@ export default function VideoCard({
     alert("Đã sao chép liên kết.");
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.stopPropagation();
     if (!isLoggedIn) return router.push("/login");
 
-    // Toggle saved state và cập nhật số lượng
+    // Save previous state for rollback on error
+    const previousSaved = isSaved;
+    const previousCount = localSaves;
+
+    // Optimistic update
     const newSavedState = !isSaved;
     setIsSaved(newSavedState);
-    setLocalSaves((prev) => (newSavedState ? prev + 1 : prev - 1));
+    setLocalSaves((prev) => {
+      const newCount = newSavedState ? prev + 1 : prev - 1;
+      return Math.max(0, newCount); // Chặn không cho âm
+    });
 
-    // TODO: Gọi API save/unsave video
-    console.log(newSavedState ? "Đã lưu video" : "Đã bỏ lưu video");
+    // Notify parent component about save change
+    if (onSaveChange) {
+      onSaveChange(data.id, newSavedState);
+    }
+
+    // Call API to save/unsave video
+    try {
+      await playlistService.toggleSaveVideo(data.id);
+    } catch (error) {
+      // Rollback on error
+      console.error("Error toggling save:", error);
+      setIsSaved(previousSaved);
+      setLocalSaves(previousCount);
+      // Revert the parent component change too
+      if (onSaveChange) {
+        onSaveChange(data.id, previousSaved);
+      }
+    }
   };
 
 
@@ -339,14 +365,77 @@ export default function VideoCard({
     setIsGlobalMuted(!isGlobalMuted);
   };
 
-  
-  // --- INTERSECTION OBSERVER ---
-  // Theo dõi containerRef thay vì videoRef để hoạt động với cả ẢNH
+  // Reset viewCounted when video changes
   useEffect(() => {
+    viewCountedRef.current = false;
+  }, [data.id]);
+
+  // Track view for photo posts (images)
+  useEffect(() => {
+    const isPhotoMode = data.images && Array.isArray(data.images) && data.images.length > 0;
+    console.log('🖼️ Photo mode check:', {
+      hasImages: !!data.images,
+      isArray: Array.isArray(data.images),
+      length: data.images?.length,
+      isPhotoMode,
+      dataId: data.id,
+      videoUrl: data.videoUrl,
+      viewCounted: viewCountedRef.current
+    });
+    
+    if (!isPhotoMode || !data.id || viewCountedRef.current) return;
+
+    // Capture videoId to avoid closure issues
+    const videoId = data.id;
+    const videoTitle = data.title;
+    
+    // For photo mode, increment view after 2 seconds of component being visible
+    const timer = setTimeout(() => {
+      if (viewCountedRef.current) return; // Double check
+      console.log('👁️📸 Incrementing view for photo post:', videoId, 'Title:', videoTitle?.substring(0, 30));
+      videoService.incrementView(videoId)
+        .then(result => {
+          if (result) {
+            console.log('✅ View incremented successfully for photo:', videoId, 'Count:', result.data?.views_count);
+            viewCountedRef.current = true;
+          } else {
+            console.warn('⚠️ View increment returned null for photo:', videoId);
+          }
+        })
+        .catch(err => console.error('❌ Error incrementing view for photo:', videoId, err));
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [data.id]);
+
+  // --- LOGIC NÂNG CAO: INTERSECTION OBSERVER ---
+  // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 60%)
+  // Tự động dừng khi video trượt ra ngoài
+  useEffect(() => {
+    console.log('🎬 Video Intersection Observer setup:', {
+      isVideo,
+      hasVideoRef: !!videoRef.current,
+      dataId: data.id,
+      videoUrl: data.videoUrl?.substring(0, 50)
+    });
+    
+    if (!isVideo || !videoRef.current) return;
     const options = { root: null, rootMargin: "0px", threshold: 0.6 };
+    
+    // Capture videoId and title to avoid closure issues
+    const videoId = data.id;
+    const videoTitle = data.title;
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
+        const videoElement = videoRef.current;
+        console.log('🎥 Video intersection:', {
+          isIntersecting: entry.isIntersecting,
+          intersectionRatio: entry.intersectionRatio,
+          videoId: videoId,
+          viewCounted: viewCountedRef.current
+        });
+        
         if (entry.isIntersecting) {
           // Card đang hiện trên màn hình
           setIsOnScreen(true);
@@ -363,6 +452,29 @@ export default function VideoCard({
                   setTimeout(() => {
                     videoService.incrementView(data.id);
                   }, 2000);
+                  // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY - CHỈ MỘT LẦN
+                  // Dùng setTimeout để tránh spam (ví dụ xem > 2s mới tính view)
+                  if (!viewCountedRef.current) {
+                    setTimeout(() => {
+                      // Double check in case of race condition
+                      if (viewCountedRef.current) return;
+                      console.log('👁️ Incrementing view for video:', videoId, 'Title:', videoTitle?.substring(0, 30));
+                      viewCountedRef.current = true; // Set immediately to prevent duplicate calls
+                      videoService.incrementView(videoId)
+                        .then(result => {
+                          if (result) {
+                            console.log('✅ View incremented successfully:', videoId, 'Count:', result.data?.views_count);
+                          } else {
+                            console.warn('⚠️ View increment returned null:', videoId);
+                          }
+                        })
+                        .catch(err => {
+                          console.error('❌ Error incrementing view:', videoId, err);
+                          // Reset on error so it can retry
+                          viewCountedRef.current = false;
+                        });
+                    }, 2000);
+                  }
                 })
                 .catch(() => setIsPlaying(false));
             }

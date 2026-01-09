@@ -86,7 +86,33 @@ export const videoService = {
   },
 
   async incrementView(postId) {
-    return fetch(`${POSTS_URL}/${postId}/views`, { method: "POST" });
+    try {
+      // View counting should work even for non-logged-in users
+      // But still include auth header if available for better tracking
+      const token = localStorage.getItem("accessToken");
+      const headers = {
+        "Content-Type": "application/json",
+      };
+      
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${POSTS_URL}/${postId}/views`, {
+        method: "POST",
+        headers,
+      });
+      
+      if (!response.ok) {
+        console.error(`Failed to increment view for post ${postId}:`, response.status);
+        return null;
+      }
+      
+      return await response.json();
+    } catch (error) {
+      console.error("Error incrementing view:", error);
+      return null;
+    }
   },
 
   // Lấy video từ những người đã theo dõi

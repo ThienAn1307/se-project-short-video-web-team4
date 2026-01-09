@@ -179,4 +179,26 @@ export const postService = {
     );
     return response;
   },
+
+  /**
+   * Like một comment
+   * @param {string} commentId - MongoDB ObjectId của comment
+   */
+  likeComment: async (commentId) => {
+    const response = await axiosClient.post(
+      `/interactions/comments/${commentId}/like`
+    );
+    return response;
+  },
+
+  /**
+   * Unlike một comment
+   * @param {string} commentId - MongoDB ObjectId của comment
+   */
+  unlikeComment: async (commentId) => {
+    const response = await axiosClient.delete(
+      `/interactions/comments/${commentId}/like`
+    );
+    return response;
+  },
 };
