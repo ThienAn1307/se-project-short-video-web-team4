@@ -14,7 +14,38 @@ const adminMiddleware = async (req, res, next) => {
       });
     }
 
-    // Kiểm tra xem user có phải admin không
+    // Kiểm tra xem có role admin trong token không
+    if (req.user.role === "admin") {
+      // Verify admin exists và is_active
+      const admin = await Admin.findByPk(req.user.id);
+
+      if (!admin) {
+        return res.status(403).json({
+          success: false,
+          message: "Forbidden - Admin account not found",
+        });
+      }
+
+      if (!admin.is_active) {
+        return res.status(403).json({
+          success: false,
+          message: "Forbidden - Admin account is deactivated",
+        });
+      }
+
+      // Thêm thông tin admin vào request
+      req.admin = {
+        id: admin.admin_id,
+        username: admin.username,
+        email: admin.email,
+        role: "admin",
+      };
+
+      return next();
+    }
+
+    // Fallback: Kiểm tra bảng Admin bằng user_id (nếu có)
+    // (Để tương thích với cấu trúc cũ nếu có)
     const admin = await Admin.findOne({
       where: { user_id: req.user.id },
     });

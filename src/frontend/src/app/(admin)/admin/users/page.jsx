@@ -1,131 +1,96 @@
 "use client";
+import { useState, useEffect } from "react";
 import { Search, MoreHorizontal, User } from "lucide-react";
+import AdminProtectedRoute from "@/components/AdminProtectedRoute";
+import adminService from "@/services/adminService";
 
-// Mock Data 
-const users = [
-  {
-    id: 1,
-    name: "Linh Bee",
-    username: "linhbee_99",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=LinhBee",
-    email: "linhbee.work@gmail.com",
-    followers: "10.5K",
-    videos: 120,
-    joinDate: "12/01/2023",
-    status: "Active",
-    statusText: "Đang hoạt động",
-  },
-  {
-    id: 2,
-    name: "Tuấn Anh Vlog",
-    username: "tuananh_vlog",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=TuanAnh",
-    email: "tuananh.nguyen@outlook.com",
-    followers: "15.4K",
-    videos: 82,
-    joinDate: "05/03/2024",
-    status: "Active",
-    statusText: "Đang hoạt động",
-  },
-  {
-    id: 3,
-    name: "Shop Giày Giá Rẻ",
-    username: "giaygiare_hcm",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=ShopGiay",
-    email: "contact@shopgiay.vn",
-    followers: "1.2K",
-    videos: "5,002",
-    joinDate: "20/11/2024",
-    status: "Locked",
-    statusText: "Đã khóa",
-    reason: "(Spam)",
-  },
-  {
-    id: 4,
-    name: "Hóng Biến 24h",
-    username: "hongbien_real",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=HongBien",
-    email: "admin@hongbien.net",
-    followers: "560K",
-    videos: "1,200",
-    joinDate: "14/06/2023",
-    status: "Warning",
-    statusText: "Cảnh báo",
-    reason: "(Vi phạm bản quyền)",
-  },
-  {
-    id: 5,
-    name: "Mèo Mập Cute",
-    username: "meomap_2025",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=MeoMap",
-    email: "Không có",
-    followers: "50",
-    videos: 0,
-    joinDate: "24/11/2025",
-    status: "Active",
-    statusText: "Đang hoạt động",
-  },
-  {
-    id: 6,
-    name: "user881239",
-    username: "user881239",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=User88",
-    email: "user881239@yahoo.com",
-    followers: "0",
-    videos: 0,
-    joinDate: "25/11/2025",
-    status: "Active",
-    statusText: "Đang hoạt động",
-  },
-  {
-    id: 7,
-    name: "Cô Ba Miền Tây",
-    username: "cobamientay",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=CoBa",
-    email: "coba.cooking@gmail.com",
-    followers: "89.5K",
-    videos: 315,
-    joinDate: "02/09/2024",
-    status: "Active",
-    statusText: "Đang hoạt động",
-  },
-  {
-    id: 8,
-    name: "Hack Game Free",
-    username: "hacker_lord",
-    avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Hacker",
-    email: "darkweb@protonmail.com",
-    followers: "200",
-    videos: 15,
-    joinDate: "23/11/2025",
-    status: "Locked",
-    statusText: "Đã khóa",
-    reason: "(Lừa đảo)",
-  },
-];
+function UserManagementContent() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 20,
+    total: 0,
+    pages: 0,
+  });
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
-export default function UserManagement() {
-  const renderStatus = (user) => {
-    let colorClass = "";
-    
-    switch (user.status) {
-      case "Active":
-        colorClass = "text-green-500";
-        break;
-      case "Locked":
-        colorClass = "text-rose-500";
-        break;
-      case "Warning":
-        colorClass = "text-yellow-500";
-        break;
-      default:
-        colorClass = "text-gray-500";
+  useEffect(() => {
+    loadUsers();
+  }, [pagination.page, statusFilter]);
+
+  const loadUsers = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await adminService.getUsers({
+        page: pagination.page,
+        limit: pagination.limit,
+        search,
+        status: statusFilter,
+      });
+
+      if (response.success) {
+        setUsers(response.data.users || []);
+        setPagination({
+          page: response.data.page || 1,
+          limit: response.data.limit || 20,
+          total: response.data.total || 0,
+          pages: response.data.pages || 0,
+        });
+      }
+    } catch (err) {
+      setError(err.message || "Lỗi khi tải danh sách người dùng");
+      console.error("Load users error:", err);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    loadUsers();
+  };
+
+  const handleBanUser = async (userId) => {
+    const reason = prompt("Nhập lý do khóa tài khoản:");
+    if (!reason) return;
+
+    try {
+      await adminService.banUser(userId, reason);
+      loadUsers();
+      alert("Đã khóa tài khoản thành công");
+    } catch (err) {
+      alert(err.message || "Lỗi khi khóa tài khoản");
+    }
+  };
+
+  const handleUnbanUser = async (userId) => {
+    if (!confirm("Bạn có chắc muốn mở khóa tài khoản này?")) return;
+
+    try {
+      await adminService.unbanUser(userId);
+      loadUsers();
+      alert("Đã mở khóa tài khoản thành công");
+    } catch (err) {
+      alert(err.message || "Lỗi khi mở khóa tài khoản");
+    }
+  };
+
+  const renderStatus = (user) => {
+    const isActive = user.is_active;
+    const colorClass = isActive ? "text-green-500" : "text-rose-500";
+    const statusText = isActive ? "Đang hoạt động" : "Đã khóa";
 
     return (
-      <div className={`flex flex-col items-end text-sm font-medium ${colorClass}`}>
-        <span>{user.statusText}</span>
-        {user.reason && <span className="text-xs opacity-80">{user.reason}</span>}
+      <div
+        className={`flex flex-col items-end text-sm font-medium ${colorClass}`}
+      >
+        <span>{statusText}</span>
       </div>
     );
   };
@@ -136,34 +101,66 @@ export default function UserManagement() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-black">Quản lý tài khoản</h1>
         <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
-             <User size={24} className="text-gray-600"/>
+          <User size={24} className="text-gray-600" />
         </div>
       </div>
+
+      {error && (
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6">
+          {error}
+        </div>
+      )}
 
       {/* Filter Tabs & Search */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
         {/* Tabs Filter */}
         <div className="flex gap-2">
-          <button className="px-4 py-1.5 bg-white border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+          <button
+            onClick={() => setStatusFilter("all")}
+            className={`px-4 py-1.5 border rounded text-sm font-medium transition-colors ${
+              statusFilter === "all"
+                ? "bg-blue-500 text-white border-blue-500"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            Tất cả
+          </button>
+          <button
+            onClick={() => setStatusFilter("active")}
+            className={`px-4 py-1.5 border rounded text-sm font-medium transition-colors ${
+              statusFilter === "active"
+                ? "bg-blue-500 text-white border-blue-500"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
             Đang hoạt động
           </button>
-          <button className="px-4 py-1.5 bg-white border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+          <button
+            onClick={() => setStatusFilter("inactive")}
+            className={`px-4 py-1.5 border rounded text-sm font-medium transition-colors ${
+              statusFilter === "inactive"
+                ? "bg-blue-500 text-white border-blue-500"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
             Đã khóa
-          </button>
-          <button className="px-4 py-1.5 bg-white border border-gray-300 rounded text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-            Cảnh báo
           </button>
         </div>
 
         {/* Search Bar */}
-        <div className="relative w-full md:w-[320px]">
+        <form onSubmit={handleSearch} className="relative w-full md:w-[320px]">
           <input
             type="text"
-            placeholder="Tìm kiếm"
+            placeholder="Tìm kiếm theo username hoặc email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-gray-200/60 rounded-full text-sm outline-none focus:ring-2 focus:ring-gray-300 transition-all text-gray-800"
           />
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
-        </div>
+          <Search
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500"
+            size={18}
+          />
+        </form>
       </div>
 
       {/* Table Container */}
@@ -173,73 +170,167 @@ export default function UserManagement() {
             {/* Table Header */}
             <thead className="bg-white border-b border-gray-100">
               <tr>
-                <th className="py-4 px-6 text-left text-sm font-bold text-gray-800 w-[30%]">User Profile</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[25%]">Email</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[15%]">Chỉ số</th>
-                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[15%]">Ngày tham gia</th>
-                <th className="py-4 px-6 text-right text-sm font-bold text-gray-800 w-[15%]">Trạng thái</th>
+                <th className="py-4 px-6 text-left text-sm font-bold text-gray-800 w-[30%]">
+                  User Profile
+                </th>
+                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[25%]">
+                  Email
+                </th>
+                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[15%]">
+                  Chỉ số
+                </th>
+                <th className="py-4 px-4 text-left text-sm font-bold text-gray-800 w-[15%]">
+                  Ngày tham gia
+                </th>
+                <th className="py-4 px-6 text-right text-sm font-bold text-gray-800 w-[15%]">
+                  Trạng thái
+                </th>
                 <th className="py-4 px-4 w-[5%]"></th>
               </tr>
             </thead>
 
             {/* Table Body */}
             <tbody>
-              {users.map((user) => (
-                <tr key={user.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors last:border-none">
-                  {/* User Profile */}
-                  <td className="py-3 px-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
-                        <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-bold text-gray-900">{user.name}</span>
-                        <span className="text-xs text-gray-500 font-medium">@{user.username}</span>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Email */}
-                  <td className="py-3 px-4">
-                    <span className="text-sm text-gray-700">{user.email}</span>
-                  </td>
-
-                  {/* Chỉ số */}
-                  <td className="py-3 px-4">
-                    <div className="flex flex-col text-sm">
-                      <div className="flex items-center gap-1">
-                        <span className="font-bold text-gray-800">Followers:</span>
-                        <span className="text-gray-600">{user.followers}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <span className="font-bold text-gray-800">Videos:</span>
-                        <span className="text-gray-600">{user.videos}</span>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Ngày tham gia */}
-                  <td className="py-3 px-4">
-                    <span className="text-sm text-gray-700 font-medium">{user.joinDate}</span>
-                  </td>
-
-                  {/* Trạng thái */}
-                  <td className="py-3 px-6 text-right">
-                    {renderStatus(user)}
-                  </td>
-
-                  {/* Menu Action */}
-                  <td className="py-3 px-4 text-center">
-                    <button className="p-1 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
-                      <MoreHorizontal size={20} />
-                    </button>
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="py-8 text-center text-gray-500">
+                    Đang tải dữ liệu...
                   </td>
                 </tr>
-              ))}
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="py-8 text-center text-gray-500">
+                    Không có người dùng nào
+                  </td>
+                </tr>
+              ) : (
+                users.map((user) => (
+                  <tr
+                    key={user.user_id}
+                    className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors last:border-none"
+                  >
+                    {/* User Profile */}
+                    <td className="py-3 px-6">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
+                          <img
+                            src={
+                              user.avatar_url ||
+                              `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`
+                            }
+                            alt={user.display_name || user.username}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-bold text-gray-900">
+                            {user.display_name || user.username}
+                          </span>
+                          <span className="text-xs text-gray-500 font-medium">
+                            @{user.username}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Email */}
+                    <td className="py-3 px-4">
+                      <span className="text-sm text-gray-700">
+                        {user.email || "Không có"}
+                      </span>
+                    </td>
+
+                    {/* Chỉ số */}
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col text-sm">
+                        <div className="flex items-center gap-1">
+                          <span className="font-bold text-gray-800">
+                            Followers:
+                          </span>
+                          <span className="text-gray-600">
+                            {user.follower_count || 0}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Ngày tham gia */}
+                    <td className="py-3 px-4">
+                      <span className="text-sm text-gray-700 font-medium">
+                        {new Date(user.created_at).toLocaleDateString("vi-VN")}
+                      </span>
+                    </td>
+
+                    {/* Trạng thái */}
+                    <td className="py-3 px-6 text-right">
+                      {renderStatus(user)}
+                    </td>
+
+                    {/* Menu Action */}
+                    <td className="py-3 px-4 text-center">
+                      <div className="relative group">
+                        <button className="p-1 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
+                          <MoreHorizontal size={20} />
+                        </button>
+                        <div className="hidden group-hover:block absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-[150px]">
+                          <button
+                            onClick={() =>
+                              user.is_active
+                                ? handleBanUser(user.user_id)
+                                : handleUnbanUser(user.user_id)
+                            }
+                            className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                          >
+                            {user.is_active ? "Khóa tài khoản" : "Mở khóa"}
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
+        {pagination.pages > 1 && (
+          <div className="bg-gray-50 px-6 py-4 flex items-center justify-between border-t border-gray-200">
+            <div className="text-sm text-gray-700">
+              Trang {pagination.page} / {pagination.pages} - Tổng{" "}
+              {pagination.total} người dùng
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() =>
+                  setPagination((prev) => ({ ...prev, page: prev.page - 1 }))
+                }
+                disabled={pagination.page === 1}
+                className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Trước
+              </button>
+              <button
+                onClick={() =>
+                  setPagination((prev) => ({ ...prev, page: prev.page + 1 }))
+                }
+                disabled={pagination.page === pagination.pages}
+                className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Sau
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+export default function UserManagement() {
+  return (
+    <AdminProtectedRoute>
+      <UserManagementContent />
+    </AdminProtectedRoute>
   );
 }

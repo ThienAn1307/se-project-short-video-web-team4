@@ -114,7 +114,7 @@ export default function Page() {
                 <span className="ml-2">Ghi nhớ tôi</span>
               </label>
 
-              <Link href="#" className="text-gray-700 underline">
+              <Link href="/forgot-password" className="text-gray-700 underline">
                 Quên mật khẩu?
               </Link>
             </div>
@@ -138,12 +138,14 @@ export default function Page() {
             </Link>
           </p>
 
-          <button
-            type="submit"
-            className="w-full text-center text-red-500 font-bold mt-2 hover:underline"
-          >
-            Đăng nhập với tư cách Admin
-          </button>
+          <div className="mt-4 pt-4 border-t border-gray-300">
+            <Link
+              href="/admin-login"
+              className="block w-full text-center text-blue-600 font-semibold hover:text-blue-700 hover:underline transition-colors"
+            >
+              Đăng nhập với tư cách Admin
+            </Link>
+          </div>
         </div>
       </div>
     </div>

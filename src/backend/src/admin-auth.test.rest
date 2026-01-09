@@ -1,0 +1,68 @@
+### Admin Authentication Tests
+
+# Lưu ý: Trước khi test, hãy chạy seed script để tạo admin account:
+# cd src/backend
+# node database/seeders/seed-admin.js
+
+### 1. Admin Login - Success
+POST http://localhost:5000/api/admin/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+### 2. Admin Login - Invalid Username
+POST http://localhost:5000/api/admin/auth/login
+Content-Type: application/json
+
+{
+  "username": "wrongadmin",
+  "password": "Admin@123"
+}
+
+### 3. Admin Login - Invalid Password
+POST http://localhost:5000/api/admin/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrongpassword"
+}
+
+### 4. Admin Login - Missing Fields
+POST http://localhost:5000/api/admin/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin"
+}
+
+### 5. Get Current Admin Info (Cần token từ login response)
+# Thay <ACCESS_TOKEN> bằng token nhận được từ login
+GET http://localhost:5000/api/admin/auth/me
+Authorization: Bearer <ACCESS_TOKEN>
+
+### 6. Get Current Admin Info - Invalid Token
+GET http://localhost:5000/api/admin/auth/me
+Authorization: Bearer invalid_token_here
+
+### 7. Get Current Admin Info - Missing Token
+GET http://localhost:5000/api/admin/auth/me
+
+### 8. Test Admin Dashboard Stats (Protected Route)
+# Cần token admin
+GET http://localhost:5000/api/admin/stats
+Authorization: Bearer <ACCESS_TOKEN>
+
+### 9. Test Get Users (Protected Route)
+# Cần token admin
+GET http://localhost:5000/api/admin/users?page=1&limit=20
+Authorization: Bearer <ACCESS_TOKEN>
+
+### 10. Test with User Token (Should Fail)
+# Login as normal user first, then use user token here
+# This should return 403 Forbidden
+GET http://localhost:5000/api/admin/stats
+Authorization: Bearer <USER_ACCESS_TOKEN>

@@ -42,6 +42,7 @@ const videoProcessingRoutes = require("./routes/video.processing.route");
 const settingsRoutes = require("./routes/settings.route");
 const reportRoutes = require("./routes/report.route");
 const studioRoutes = require("./routes/studio.route");
+const emailVerificationRoutes = require("./routes/email.verification.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -60,6 +61,7 @@ app.use("/api/posts", postRoutes);
 app.use("/api/interactions", interactionRoutes);
 app.use("/api/messages", messagingRoutes);
 app.use("/api", settingsRoutes); // Must be before userRoutes to avoid /users/password matching /users/:id
+app.use("/api/user", emailVerificationRoutes); // Email verification routes
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);

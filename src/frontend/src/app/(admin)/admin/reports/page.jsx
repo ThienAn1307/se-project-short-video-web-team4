@@ -1,12 +1,49 @@
 "use client";
 import { useState, useEffect } from "react";
-import { reportService } from "@/services/reportService";
+import AdminProtectedRoute from "@/components/AdminProtectedRoute";
+import adminService from "@/services/adminService";
+
+// Report statuses and reasons constants
+const REPORT_STATUSES = [
+  { value: "pending", label: "Chờ xử lý" },
+  { value: "reviewing", label: "Đang xem xét" },
+  { value: "resolved", label: "Đã giải quyết" },
+  { value: "dismissed", label: "Đã bỏ qua" },
+];
+
+const REPORT_REASONS = {
+  spam: "Spam",
+  inappropriate: "Nội dung không phù hợp",
+  harassment: "Quấy rối",
+  violence: "Bạo lực",
+  copyright: "Vi phạm bản quyền",
+  other: "Khác",
+};
+
+const getStatusInfo = (status) => {
+  const info = REPORT_STATUSES.find((s) => s.value === status);
+  return {
+    label: info?.label || status,
+    color:
+      status === "pending"
+        ? "yellow"
+        : status === "reviewing"
+        ? "blue"
+        : status === "resolved"
+        ? "green"
+        : "red",
+  };
+};
+
+const getReasonLabel = (reason) => {
+  return REPORT_REASONS[reason] || reason;
+};
 
 /**
  * ReportManagement Component
  * Admin Dashboard để quản lý các báo cáo vi phạm
  */
-export default function ReportsPage() {
+function ReportsPageContent() {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -18,8 +55,8 @@ export default function ReportsPage() {
   });
 
   // Filters
-  const [filterStatus, setFilterStatus] = useState("");
-  const [filterType, setFilterType] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterType, setFilterType] = useState("all");
 
   // Selected report for detail view
   const [selectedReport, setSelectedReport] = useState(null);
@@ -33,24 +70,25 @@ export default function ReportsPage() {
     setError("");
 
     try {
-      const response = await reportService.getReports({
+      const response = await adminService.getReports({
         page: pagination.page,
         limit: pagination.limit,
-        status: filterStatus || undefined,
-        reported_type: filterType || undefined,
+        status: filterStatus,
+        type: filterType,
       });
 
       if (response.success) {
-        setReports(response.data.reports);
+        setReports(response.data.reports || []);
         setPagination({
-          page: response.data.page,
-          limit: response.data.limit,
-          total: response.data.total,
-          pages: response.data.pages,
+          page: response.data.page || 1,
+          limit: response.data.limit || 20,
+          total: response.data.total || 0,
+          pages: response.data.pages || 0,
         });
       }
     } catch (err) {
       setError(err.message || "Lỗi khi tải danh sách báo cáo");
+      console.error("Load reports error:", err);
     } finally {
       setLoading(false);
     }
@@ -58,7 +96,7 @@ export default function ReportsPage() {
 
   const handleStatusChange = async (reportId, newStatus) => {
     try {
-      await reportService.updateReportStatus(reportId, { status: newStatus });
+      await adminService.handleReport(reportId, { status: newStatus });
       // Reload reports
       loadReports();
     } catch (err) {
@@ -106,8 +144,8 @@ export default function ReportsPage() {
               }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">Tất cả</option>
-              {reportService.REPORT_STATUSES.map((status) => (
+              <option value="all">Tất cả</option>
+              {REPORT_STATUSES.map((status) => (
                 <option key={status.value} value={status.value}>
                   {status.label}
                 </option>
@@ -128,7 +166,7 @@ export default function ReportsPage() {
               }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">Tất cả</option>
+              <option value="all">Tất cả</option>
               <option value="video">Video</option>
               <option value="comment">Comment</option>
               <option value="user">User</option>
@@ -187,19 +225,25 @@ export default function ReportsPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
+                  <td
+                    colSpan="7"
+                    className="px-6 py-4 text-center text-gray-500"
+                  >
                     Đang tải dữ liệu...
                   </td>
                 </tr>
               ) : reports.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
+                  <td
+                    colSpan="7"
+                    className="px-6 py-4 text-center text-gray-500"
+                  >
                     Không có báo cáo nào
                   </td>
                 </tr>
               ) : (
                 reports.map((report) => {
-                  const statusInfo = reportService.getStatusInfo(report.status);
+                  const statusInfo = getStatusInfo(report.status);
                   return (
                     <tr key={report.report_id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -208,11 +252,13 @@ export default function ReportsPage() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <span className="flex items-center gap-2">
                           {getTypeIcon(report.reported_type)}
-                          <span className="capitalize">{report.reported_type}</span>
+                          <span className="capitalize">
+                            {report.reported_type}
+                          </span>
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {reportService.getReasonLabel(report.reason)}
+                        {getReasonLabel(report.reason)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         User #{report.reporter_id}
@@ -235,7 +281,7 @@ export default function ReportsPage() {
                             }
                           `}
                         >
-                          {reportService.REPORT_STATUSES.map((status) => (
+                          {REPORT_STATUSES.map((status) => (
                             <option key={status.value} value={status.value}>
                               {status.label}
                             </option>
@@ -243,7 +289,9 @@ export default function ReportsPage() {
                         </select>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {new Date(report.created_at).toLocaleDateString("vi-VN")}
+                        {new Date(report.created_at).toLocaleDateString(
+                          "vi-VN"
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <button
@@ -306,11 +354,19 @@ export default function ReportsPage() {
   );
 }
 
+// Wrap with AdminProtectedRoute
+export default function ReportsPage() {
+  return (
+    <AdminProtectedRoute>
+      <ReportsPageContent />
+    </AdminProtectedRoute>
+  );
+}
 /**
  * Report Detail Modal Component
  */
 function ReportDetailModal({ report, onClose, onStatusUpdate }) {
-  const statusInfo = reportService.getStatusInfo(report.status);
+  const statusInfo = getStatusInfo(report.status);
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -332,25 +388,31 @@ function ReportDetailModal({ report, onClose, onStatusUpdate }) {
           {/* Content */}
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium text-gray-600">Loại báo cáo:</label>
+              <label className="text-sm font-medium text-gray-600">
+                Loại báo cáo:
+              </label>
               <p className="text-gray-900 capitalize">{report.reported_type}</p>
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-600">ID đối tượng:</label>
+              <label className="text-sm font-medium text-gray-600">
+                ID đối tượng:
+              </label>
               <p className="text-gray-900">{report.reported_id}</p>
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-600">Lý do:</label>
-              <p className="text-gray-900">
-                {reportService.getReasonLabel(report.reason)}
-              </p>
+              <label className="text-sm font-medium text-gray-600">
+                Lý do:
+              </label>
+              <p className="text-gray-900">{getReasonLabel(report.reason)}</p>
             </div>
 
             {report.description && (
               <div>
-                <label className="text-sm font-medium text-gray-600">Mô tả chi tiết:</label>
+                <label className="text-sm font-medium text-gray-600">
+                  Mô tả chi tiết:
+                </label>
                 <p className="text-gray-900 bg-gray-50 p-3 rounded">
                   {report.description}
                 </p>
@@ -358,12 +420,16 @@ function ReportDetailModal({ report, onClose, onStatusUpdate }) {
             )}
 
             <div>
-              <label className="text-sm font-medium text-gray-600">Người báo cáo:</label>
+              <label className="text-sm font-medium text-gray-600">
+                Người báo cáo:
+              </label>
               <p className="text-gray-900">User #{report.reporter_id}</p>
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-600">Trạng thái:</label>
+              <label className="text-sm font-medium text-gray-600">
+                Trạng thái:
+              </label>
               <p>
                 <span
                   className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${
@@ -382,7 +448,9 @@ function ReportDetailModal({ report, onClose, onStatusUpdate }) {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-600">Ngày tạo:</label>
+              <label className="text-sm font-medium text-gray-600">
+                Ngày tạo:
+              </label>
               <p className="text-gray-900">
                 {new Date(report.created_at).toLocaleString("vi-VN")}
               </p>
