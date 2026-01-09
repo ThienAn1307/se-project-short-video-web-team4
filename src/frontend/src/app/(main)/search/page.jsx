@@ -104,7 +104,7 @@ function SearchContent() {
       music: video.music || "Original sound",
       likes: video.likes_count || 0,
       comments: video.comments_count || 0,
-      saves: video.saves_count || 0,
+      saves_count: video.saves_count || 0,
       shares: video.shares_count || 0,
       isLiked: video.is_liked || false,
       isSaved: video.is_saved || false,

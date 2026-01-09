@@ -166,7 +166,7 @@ export default function HomePage() {
       likes: v.likes_count || 0,
       comments: v.comments_count || 0,
       shares: v.shares_count || 0,
-      saves: 0,
+      saves_count: v.saves_count || 0,
       isLiked: isLiked,
       isSaved: isSaved,
       isFollowing: isFollowing,

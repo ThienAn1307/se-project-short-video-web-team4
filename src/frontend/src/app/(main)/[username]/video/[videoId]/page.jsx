@@ -43,7 +43,7 @@ export default function VideoDetailPage() {
             likes: v.likes_count || 0,
             comments: v.comments_count || 0,
             shares: v.shares_count || 0,
-            saves: 0,
+            saves_count: v.saves_count || 0,
             isLiked: v.is_liked || false,
             isFollowing: v.is_following || false,
             isSaved: v.is_saved || false,

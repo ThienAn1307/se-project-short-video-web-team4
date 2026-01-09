@@ -28,6 +28,9 @@ router.get("/users/:id/following", UserController.getUserFollowing);
 // GET /api/users/:id/liked-videos - Danh sách videos đã like (Public)
 router.get("/users/:id/liked-videos", UserController.getUserLikedVideos);
 
+// GET /api/users/:id/saved-videos - Danh sách videos đã save vào playlist (Public)
+router.get("/users/:id/saved-videos", UserController.getUserSavedVideos);
+
 // POST /api/users/:id/follow - Theo dõi hoặc Hủy theo dõi user
 router.post(
   "/users/:id/follow", 

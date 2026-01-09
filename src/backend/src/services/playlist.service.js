@@ -128,6 +128,107 @@ const PlaylistService = {
     // get user playlists
     async getUserPlaylists(userId) {
         return await Playlist.find({ user_id: userId }).sort({ createdAt: -1 });
+    },
+
+    // remove video from playlist
+    async removeVideoFromPlaylist(playlistId, userId, videoId) {
+        if (!mongoose.Types.ObjectId.isValid(playlistId)) {
+            throw new Error("Invalid playlist ID");
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(videoId)) {
+            throw new Error("Invalid video ID");
+        }
+
+        const playlist = await Playlist.findOne({
+            _id: playlistId,
+            user_id: userId,
+        });
+
+        if (!playlist) {
+            throw new Error("Playlist not found or you do not have permission");
+        }
+
+        // Remove video from playlist
+        playlist.videos = playlist.videos.filter(
+            (item) => item.video_id.toString() !== videoId
+        );
+
+        return await playlist.save();
+    },
+
+    // toggle save video (auto create "Saved Videos" playlist if needed)
+    async toggleSaveVideo(userId, videoId) {
+        if (!mongoose.Types.ObjectId.isValid(videoId)) {
+            throw new Error("Invalid video ID");
+        }
+
+        // Check if video exists
+        const video = await Video.findById(videoId);
+        if (!video) {
+            throw new Error("Video not found");
+        }
+
+        // Find or create "Saved Videos" playlist
+        let savedPlaylist = await Playlist.findOne({
+            user_id: userId,
+            name: "Saved Videos",
+        });
+
+        if (!savedPlaylist) {
+            // Create default "Saved Videos" playlist
+            savedPlaylist = new Playlist({
+                user_id: userId,
+                name: "Saved Videos",
+                description: "Videos I saved",
+                is_public: false,
+                videos: [],
+            });
+            await savedPlaylist.save();
+        }
+
+        // Check if video already in playlist
+        const videoIndex = savedPlaylist.videos.findIndex(
+            (item) => item.video_id.toString() === videoId
+        );
+
+        let isSaved;
+        if (videoIndex !== -1) {
+            // Video exists, remove it (unsave)
+            savedPlaylist.videos.splice(videoIndex, 1);
+            isSaved = false;
+            
+            // Decrement saves_count in Video - ensure it doesn't go below 0
+            await Video.updateOne(
+                { _id: videoId },
+                { $inc: { saves_count: -1 } }
+            );
+            // Ensure saves_count doesn't go negative
+            await Video.updateOne(
+                { _id: videoId, saves_count: { $lt: 0 } },
+                { $set: { saves_count: 0 } }
+            );
+        } else {
+            // Video doesn't exist, add it (save)
+            savedPlaylist.videos.push({
+                video_id: videoId,
+                added_at: new Date(),
+            });
+            isSaved = true;
+            
+            // Increment saves_count in Video - initialize if undefined
+            await Video.updateOne(
+                { _id: videoId },
+                { $inc: { saves_count: 1 } }
+            );
+        }
+
+        await savedPlaylist.save();
+
+        return {
+            isSaved,
+            playlist: savedPlaylist,
+        };
     }
 };
 
