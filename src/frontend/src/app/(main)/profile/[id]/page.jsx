@@ -952,26 +952,35 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-6 gap-4">
-                    {likedVideos.map((video, idx) => (
-                      <div
-                        key={video._id || video.id}
-                        className="relative rounded-lg overflow-hidden bg-gray-100 cursor-pointer group aspect-[9/16]"
-                        onClick={() => handleVideoClick(idx, "liked")}
-                      >
-                        <img
-                          src={video.thumbnail_url || video.imageUrl}
-                          alt={video.title}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
-                        <div className="absolute bottom-2 left-2 flex items-center gap-2 text-white drop-shadow">
-                          <PlayCircle size={18} />
-                          <span className="text-sm font-semibold">
-                            {video.view_count || 0}
-                          </span>
+                    {likedVideos.map((video, idx) => {
+                      const transformedVideo =
+                        typeof video._id !== "undefined"
+                          ? transformVideoData(video)
+                          : video;
+                      return (
+                        <div
+                          key={transformedVideo.id || idx}
+                          className="relative rounded-lg overflow-hidden bg-gray-100 cursor-pointer group aspect-[9/16]"
+                          onClick={() => handleVideoClick(idx, "liked")}
+                        >
+                          <img
+                            src={
+                              transformedVideo.imageUrl ||
+                              "https://via.placeholder.com/400x600?text=No+Image"
+                            }
+                            alt={transformedVideo.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
+                          <div className="absolute bottom-2 left-2 flex items-center gap-2 text-white drop-shadow">
+                            <PlayCircle size={18} />
+                            <span className="text-sm font-semibold">
+                              {transformedVideo.views || 0}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

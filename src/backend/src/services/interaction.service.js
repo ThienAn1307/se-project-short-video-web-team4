@@ -114,15 +114,15 @@ class InteractionsService {
     
     const comment = await Comment.create([commentData], opts);
 
-    // Only increment video's comments_count for parent comments, not replies
-    if (!parentCommentId) {
-      await Video.updateOne(
-        { _id: postId },
-        { $inc: { comments_count: 1 } },
-        opts
-      );
-    } else {
-      // Increment parent comment's replies_count
+    // Always increment video's comments_count (for both parent and replies)
+    await Video.updateOne(
+      { _id: postId },
+      { $inc: { comments_count: 1 } },
+      opts
+    );
+
+    // If this is a reply, also increment parent comment's replies_count
+    if (parentCommentId) {
       await Comment.updateOne(
         { _id: parentCommentId },
         { $inc: { replies_count: 1 } },

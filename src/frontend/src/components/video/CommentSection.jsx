@@ -67,9 +67,10 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
         
         setComments(transformedComments);
         
-        // Update comment count - count only parent comments
+        // Update comment count - count ALL (parent + replies)
         if (onCommentCountChange) {
-          onCommentCountChange(transformedComments.length);
+          const totalCount = transformedComments.length + replies.length;
+          onCommentCountChange(totalCount);
         }
       } catch (error) {
         console.error("Error fetching comments:", error);
@@ -105,7 +106,14 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
   };
 
   const getTotalCommentCount = () => {
-    return comments.length;
+    // Count parent comments + all replies
+    let total = comments.length; // Parent comments
+    comments.forEach(comment => {
+      if (comment.replies) {
+        total += comment.replies.length; // Add replies
+      }
+    });
+    return total;
   };
 
   // Cập nhật comment count khi comments thay đổi

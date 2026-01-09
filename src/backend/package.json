@@ -17,7 +17,8 @@
     "db:seed:mongo": "node src/database/mongodb-seeder.js",
     "db:setup": "npm run db:migrate && npm run db:seed && npm run db:seed:mongo",
     "db:reset": "node reset-db.js && npm run db:setup",
-    "db:drop": "node reset-db.js"
+    "db:drop": "node reset-db.js",
+    "fix:comments-count": "node fix-comments-count.js"
   },
   "keywords": [],
   "author": "",
