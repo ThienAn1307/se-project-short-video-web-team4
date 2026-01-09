@@ -131,16 +131,16 @@ const startServer = async () => {
     });
 
     socket.on("typing:start", ({ conversationId }) => {
-        socket.to(`conversation:${conversationId}`).emit("typing:start", {
-            conversationId,
-            userId: userId
-        });
+      socket.to(`conversation:${conversationId}`).emit("typing:start", {
+        conversationId,
+        userId: userId,
+      });
     });
 
     socket.on("typing:stop", ({ conversationId }) => {
-        socket.to(`conversation:${conversationId}`).emit("typing:stop", {
-            conversationId
-        });
+      socket.to(`conversation:${conversationId}`).emit("typing:stop", {
+        conversationId,
+      });
     });
 
     socket.on("message:send", async (data, ack) => {
