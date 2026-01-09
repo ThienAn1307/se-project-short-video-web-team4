@@ -1,6 +1,39 @@
 const UserService = require("../services/user.service");
 
 const UserController = {
+  // POST /api/users/history
+  async updateWatchHistory(req, res) {
+    try {
+        const userId = req.user.id; // Lấy từ token
+        const { videoId, duration, percentage } = req.body;
+
+        await UserService.updateWatchHistory(userId, videoId, duration, percentage);
+        
+        res.json({ success: true, message: "History updated" });
+    } catch (err) {
+        console.error("UPDATE HISTORY ERROR:", err);
+        res.status(500).json({ message: err.message });
+    }
+  },
+
+  // GET /api/users/me/history
+  async getMyWatchHistory(req, res) {
+    try {
+        const userId = req.user.id;
+        const { page = 1, limit = 20 } = req.query;
+
+        const result = await UserService.getWatchHistory(userId, { 
+            page: parseInt(page), 
+            limit: parseInt(limit) 
+        });
+
+        res.json({ success: true, data: result });
+    } catch (err) {
+        console.error("GET HISTORY ERROR:", err);
+        res.status(500).json({ message: err.message });
+    }
+  },
+
   // GET /api/users/:id - Xem profile user
   async getUserProfile(req, res) {
     try {
@@ -158,6 +191,26 @@ const UserController = {
       });
     } catch (err) {
       console.error("GET USER LIKED VIDEOS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
+  async getUserSavedVideos(req, res) {
+    try {
+      const { id } = req.params;
+      const { page = 1, limit = 50 } = req.query;
+
+      const result = await UserService.getUserSavedVideos(id, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      console.error("GET USER SAVED VIDEOS ERROR:", err);
       res.status(500).json({ message: err.message });
     }
   },

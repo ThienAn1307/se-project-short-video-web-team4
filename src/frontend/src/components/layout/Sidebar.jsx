@@ -58,7 +58,6 @@ export default function Sidebar({ isOpen, onClose }) {
         try {
           const data = await userService.getFollowing(user.id, { page: 1, limit: 5 });
           setFollowingAccounts(data.following || []);
-          console.log('🔄 Sidebar - Refreshed following list:', data.following?.length);
         } catch (error) {
           console.error("Error fetching following:", error);
           // Không hiển thị lỗi cho user, chỉ log

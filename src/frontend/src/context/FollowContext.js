@@ -20,7 +20,6 @@ export const FollowProvider = ({ children }) => {
 
   // Clear all follow status (for logout)
   const clearFollowStatus = useCallback(() => {
-    console.log('🧹 FollowContext - Clearing all follow status');
     setFollowStatus({});
   }, []);
 
@@ -41,7 +40,6 @@ export const FollowProvider = ({ children }) => {
 
   // Set follow status for a user (for initial load)
   const setUserFollowStatus = useCallback((userId, status) => {
-    console.log('📝 FollowContext - Setting user follow status:', { userId, status });
     setFollowStatus((prev) => ({
       ...prev,
       [userId]: status,
@@ -54,12 +52,9 @@ export const FollowProvider = ({ children }) => {
       const currentStatus = followStatus[userId] || false;
       const newStatus = !currentStatus;
 
-      console.log('🔄 FollowContext - Toggle follow:', { userId, currentStatus, newStatus });
-
       // Optimistic update
       setFollowStatus((prev) => {
         const updated = { ...prev, [userId]: newStatus };
-        console.log('💾 FollowContext - Updated status:', updated);
         return updated;
       });
 
@@ -71,11 +66,9 @@ export const FollowProvider = ({ children }) => {
           // Not following -> follow
           await interactionService.followUser(userId);
         }
-        console.log('✅ FollowContext - API call successful');
         return { success: true, isFollowing: newStatus };
       } catch (error) {
         // Revert on error
-        console.error('❌ FollowContext - API call failed, reverting');
         setFollowStatus((prev) => ({
           ...prev,
           [userId]: currentStatus,

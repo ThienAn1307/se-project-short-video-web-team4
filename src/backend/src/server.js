@@ -41,6 +41,7 @@ const discoverRoutes = require("./routes/discover.route");
 const videoProcessingRoutes = require("./routes/video.processing.route");
 const settingsRoutes = require("./routes/settings.route");
 const reportRoutes = require("./routes/report.route");
+const studioRoutes = require("./routes/studio.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -68,6 +69,7 @@ app.use("/api/search", searchRoutes);
 app.use("/api/discover", discoverRoutes);
 app.use("/api/videos", videoProcessingRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api", studioRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));

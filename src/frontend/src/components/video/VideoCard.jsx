@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { userService } from "../../services/userService";
 import {
   Heart,
   MessageCircle,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
+import { playlistService } from "../../services/playlistService";
 import { useComments } from "../../context/CommentsContext";
 import { useFollow } from "../../context/FollowContext";
 import ImageCarousel from "../ImageCarousel";
@@ -34,18 +36,23 @@ export default function VideoCard({
   isLoggedIn,
   currentUser,
   onLikeChange,
+  onSaveChange,
 }) {
   const router = useRouter();
+  const containerRef = useRef(null);
   const videoRef = useRef(null);
   const playPromiseRef = useRef(null);
   const seekTimeoutRef = useRef(null);
+  const viewCountedRef = useRef(false); // Use ref to avoid closure issues
+  const viewTimeoutRef = useRef(null); // Store timeout ID to cancel if user scrolls away
   const { getComments } = useComments();
   const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
   const [isPlaying, setIsPlaying] = useState(false);
-  const [localLikes, setLocalLikes] = useState(data.likes);
+  const [isOnScreen, setIsOnScreen] = useState(false);
+  const [localLikes, setLocalLikes] = useState(data.likes || 0);
   const [isLiked, setIsLiked] = useState(data.isLiked || false);
   const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
-  const [localSaves, setLocalSaves] = useState(data.saves || 0);
+  const [localSaves, setLocalSaves] = useState(data.saves_count || 0);
   const [localShares, setLocalShares] = useState(data.shares);
 
   // Get follow status from context
@@ -54,11 +61,6 @@ export default function VideoCard({
   // Sync follow status from data to context on mount/update
   useEffect(() => {
     if (data.userId && data.isFollowing !== undefined) {
-      console.log('🔄 VideoCard - Syncing follow status to context:', {
-        userId: data.userId,
-        isFollowing: data.isFollowing,
-        videoId: data.id
-      });
       setUserFollowStatus(data.userId, data.isFollowing);
     }
   }, [data.userId, data.isFollowing, setUserFollowStatus]);
@@ -69,27 +71,22 @@ export default function VideoCard({
     setIsSaved(data.isSaved || false);
     setLocalLikes(data.likes);
     setLocalSaves(data.saves || 0);
+    // Use data.comments first (from page mapping), fallback to data.comments_count
+    const commentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+    setLocalComments(commentsCount);
   }, [
     data.isLiked,
     data.isSaved,
     data.likes,
     data.saves,
+    data.comments,
+    data.comments_count,
     data.id,
   ]);
 
-  // Khởi tạo localComments từ CommentsContext thay vì data.comments
-  const getTotalCommentCount = () => {
-    const comments = getComments(data.id);
-    let total = comments.length;
-    comments.forEach((comment) => {
-      if (comment.replies) {
-        total += comment.replies.length;
-      }
-    });
-    return total;
-  };
-
-  const [localComments, setLocalComments] = useState(getTotalCommentCount());
+  // Initialize localComments from backend data instead of localStorage
+  const initialCommentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+  const [localComments, setLocalComments] = useState(initialCommentsCount);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(data.title || "");
@@ -250,7 +247,7 @@ export default function VideoCard({
 
     // Notify parent component about like change
     if (onLikeChange) {
-      onLikeChange(data.id, likeDelta);
+      onLikeChange(data.id, likeDelta, newLikedState);
     }
 
     // Gọi API ngầm
@@ -267,7 +264,7 @@ export default function VideoCard({
       setLocalLikes(previousCount);
       // Revert the parent component change too
       if (onLikeChange) {
-        onLikeChange(data.id, -likeDelta);
+        onLikeChange(data.id, -likeDelta, previousLiked);
       }
     }
   };
@@ -284,11 +281,8 @@ export default function VideoCard({
       return;
     }
 
-    console.log('👉 VideoCard - Toggling follow for userId:', targetUserId, 'Current status:', isFollowing);
-
     try {
       const result = await toggleFollow(targetUserId);
-      console.log('✅ VideoCard - Follow toggled successfully:', result);
     } catch (error) {
       console.error("Lỗi follow:", error);
     }
@@ -311,17 +305,40 @@ export default function VideoCard({
     alert("Đã sao chép liên kết.");
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.stopPropagation();
     if (!isLoggedIn) return router.push("/login");
 
-    // Toggle saved state và cập nhật số lượng
+    // Save previous state for rollback on error
+    const previousSaved = isSaved;
+    const previousCount = localSaves;
+
+    // Optimistic update
     const newSavedState = !isSaved;
     setIsSaved(newSavedState);
-    setLocalSaves((prev) => (newSavedState ? prev + 1 : prev - 1));
+    setLocalSaves((prev) => {
+      const newCount = newSavedState ? prev + 1 : prev - 1;
+      return Math.max(0, newCount); // Chặn không cho âm
+    });
 
-    // TODO: Gọi API save/unsave video
-    console.log(newSavedState ? "Đã lưu video" : "Đã bỏ lưu video");
+    // Notify parent component about save change
+    if (onSaveChange) {
+      onSaveChange(data.id, newSavedState);
+    }
+
+    // Call API to save/unsave video
+    try {
+      await playlistService.toggleSaveVideo(data.id);
+    } catch (error) {
+      // Rollback on error
+      console.error("Error toggling save:", error);
+      setIsSaved(previousSaved);
+      setLocalSaves(previousCount);
+      // Revert the parent component change too
+      if (onSaveChange) {
+        onSaveChange(data.id, previousSaved);
+      }
+    }
   };
 
 
@@ -349,48 +366,163 @@ export default function VideoCard({
     setIsGlobalMuted(!isGlobalMuted);
   };
 
+  // Reset viewCounted when video changes
+  useEffect(() => {
+    viewCountedRef.current = false;
+    // Clear timeout khi component unmount hoặc video thay đổi
+    return () => {
+      if (viewTimeoutRef.current) {
+        clearTimeout(viewTimeoutRef.current);
+        viewTimeoutRef.current = null;
+      }
+    };
+  }, [data.id]);
+
   // --- LOGIC NÂNG CAO: INTERSECTION OBSERVER ---
-  // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 60%)
+  // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 80%)
   // Tự động dừng khi video trượt ra ngoài
   useEffect(() => {
-    if (!isVideo || !videoRef.current) return;
-    const options = { root: null, rootMargin: "0px", threshold: 0.6 };
+    
+    if (!containerRef.current) return;
+    
+    // Tăng threshold lên 0.8 (80%) để chỉ tính view khi post thực sự ở giữa màn hình
+    const options = { root: null, rootMargin: "0px", threshold: 0.8 };
+    
+    // Capture videoId and title to avoid closure issues
+    const videoId = data.id;
+    const videoTitle = data.title;
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
-        const videoElement = videoRef.current;
+
+        
         if (entry.isIntersecting) {
-          if (videoElement) {
-            videoElement.currentTime = 0;
-            const playPromise = videoElement.play();
+          // Card đang hiện trên màn hình (>80%)
+          setIsOnScreen(true);
+
+          // Nếu là video thì tự động play
+          if (isVideo && videoRef.current) {
+            videoRef.current.currentTime = 0;
+            const playPromise = videoRef.current.play();
             if (playPromise !== undefined) {
               playPromise
                 .then(() => {
                   setIsPlaying(true);
-                  // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY
-                  // Dùng setTimeout để tránh spam (ví dụ xem > 2s mới tính view)
-                  setTimeout(() => {
-                    videoService.incrementView(data.id);
-                  }, 2000);
+                  // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY - CHỈ MỘT LẦN
+                  // Tăng lên 3s để đảm bảo user thực sự xem
+                  if (!viewCountedRef.current) {
+                    // Clear timeout cũ trước khi tạo timeout mới (tránh duplicate)
+                    if (viewTimeoutRef.current) {
+                      clearTimeout(viewTimeoutRef.current);
+                    }
+                    viewTimeoutRef.current = setTimeout(() => {
+                      // Double check in case of race condition
+                      if (viewCountedRef.current) return;
+                      console.log('👁️ Incrementing view for video:', videoId, 'Title:', videoTitle?.substring(0, 30));
+                      viewCountedRef.current = true; // Set immediately to prevent duplicate calls
+                      videoService.incrementView(videoId)
+                        .then(result => {
+                          if (result) {
+                            console.log('✅ View incremented successfully:', videoId, 'Count:', result.data?.views_count);
+                          } else {
+                            console.warn('⚠️ View increment returned null:', videoId);
+                          }
+                        })
+                        .catch(err => {
+                          console.error('❌ Error incrementing view:', videoId, err);
+                          // Reset on error so it can retry
+                          viewCountedRef.current = false;
+                        });
+                      viewTimeoutRef.current = null; // Clear ref after execution
+                    }, 3000); // Tăng từ 2s lên 3s
+                  }
                 })
                 .catch(() => setIsPlaying(false));
             }
+          } else {
+            // Photo mode: tăng view sau 3s khi ảnh hiển thị trên màn hình
+            if (!viewCountedRef.current) {
+              // Clear timeout cũ trước khi tạo timeout mới (tránh duplicate)
+              if (viewTimeoutRef.current) {
+                clearTimeout(viewTimeoutRef.current);
+              }
+              viewTimeoutRef.current = setTimeout(() => {
+                if (viewCountedRef.current) return;
+                console.log('👁️📸 Incrementing view for photo post:', videoId, 'Title:', videoTitle?.substring(0, 30));
+                viewCountedRef.current = true;
+                videoService.incrementView(videoId)
+                  .then(result => {
+                    if (result) {
+                      console.log('✅ View incremented successfully for photo:', videoId, 'Count:', result.data?.views_count);
+                    } else {
+                      console.warn('⚠️ View increment returned null for photo:', videoId);
+                    }
+                  })
+                  .catch(err => {
+                    console.error('❌ Error incrementing view for photo:', videoId, err);
+                    viewCountedRef.current = false;
+                  });
+                viewTimeoutRef.current = null; // Clear ref after execution
+              }, 3000); // 3s cho photo mode
+            }
           }
         } else {
-          videoElement?.pause();
-          setIsPlaying(false);
+          // Card đã khuất khỏi màn hình
+          setIsOnScreen(false);
+
+          // HỦY TIMEOUT NẾU USER SCROLL QUA NHANH (chưa đủ 3s)
+          if (viewTimeoutRef.current) {
+            clearTimeout(viewTimeoutRef.current);
+            viewTimeoutRef.current = null;
+          }
+
+          // Nếu là video thì pause
+          if (isVideo && videoRef.current) {
+            videoRef.current.pause();
+            setIsPlaying(false);
+          }
         }
       });
     };
 
     const observer = new IntersectionObserver(handleIntersection, options);
-    if (videoRef.current) observer.observe(videoRef.current);
+    
+    // Quan sát container bao ngoài (div chứa cả video/ảnh)
+    observer.observe(containerRef.current);
+    
     return () => {
-      if (videoRef.current) observer.unobserve(videoRef.current);
+      if (containerRef.current) observer.unobserve(containerRef.current);
     };
-  }, [isVideo]);
+  }, [isVideo, data.id]);
 
+  // --- LOGIC LƯU LỊCH SỬ XEM (WATCH HISTORY) ---
+  useEffect(() => {
+    let historyTimer;
+    
+    // Điều kiện lưu:
+    // 1. User đã đăng nhập và có data ID
+    // 2. VÀ (Video đang phát HOẶC (Là ảnh và đang hiển thị trên màn hình))
+    const isViewing = (isVideo && isPlaying) || (!isVideo && isOnScreen);
 
+    if (isLoggedIn && data?.id && isViewing) {
+      // Đợi 5 giây xem liên tục mới tính là "đã xem"
+      historyTimer = setTimeout(() => {
+        const typeLabel = isVideo ? "video" : "ảnh";
+        
+        if (userService.updateWatchHistory) {
+            userService.updateWatchHistory(data.id, 0, 0)
+                .then(() => console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`))
+                .catch(err => console.error("❌ Lỗi lưu lịch sử:", err));
+        } else if (userService.addToWatchHistory) {
+             userService.addToWatchHistory(data.id, 0, 0)
+                .then(() => console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`))
+                .catch(err => console.error("❌ Lỗi lưu lịch sử:", err));
+        }
+      }, 5000); 
+    }
+
+    return () => clearTimeout(historyTimer);
+  }, [isPlaying, isOnScreen, isLoggedIn, isVideo, data?.id]);
 
   return (
     <div className="w-full h-full flex justify-center items-center bg-white relative border-b border-gray-100">
@@ -406,6 +538,7 @@ export default function VideoCard({
       >
         {/* --- KHUNG VIDEO --- */}
         <div
+          ref={containerRef}
           className={`
                 relative bg-black rounded-xl overflow-hidden shadow-2xl border border-gray-100 transition-all duration-300 cursor-pointer group
                 

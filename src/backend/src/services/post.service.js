@@ -283,7 +283,7 @@ const PostService = {
         });
       });
 
-      // Enrich mỗi post với is_liked, is_following, và is_saved
+      // Enrich mỗi post với is_liked, is_following, is_saved, và saves_count (from document)
       enrichedPosts = filteredPosts.map((post) => {
         const postObj = post.toObject ? post.toObject() : post;
         return {
@@ -291,10 +291,11 @@ const PostService = {
           is_liked: likedVideoIds.has(post._id.toString()),
           is_following: followingUserIds.has(post.user_id),
           is_saved: savedVideoIds.has(post._id.toString()),
+          saves_count: post.saves_count || 0, // Use saves_count from Video document
         };
       });
     } else {
-      // Không có userId - set default values
+      // Không có userId - set default values and use saves_count from document
       enrichedPosts = filteredPosts.map((post) => {
         const postObj = post.toObject ? post.toObject() : post;
         return {
@@ -302,6 +303,7 @@ const PostService = {
           is_liked: false,
           is_following: false,
           is_saved: false,
+          saves_count: post.saves_count || 0, // Use saves_count from Video document
         };
       });
     }
@@ -552,7 +554,7 @@ const PostService = {
   },
 
   // Increment views count
-  async incrementViews(postId) {
+  async incrementViews(postId, userId = null) {
     if (!mongoose.Types.ObjectId.isValid(postId)) {
       throw new Error("Invalid post ID");
     }
@@ -565,6 +567,18 @@ const PostService = {
 
     if (!updatedPost) {
       throw new Error("Post not found");
+    }
+
+    // Log view to WatchHistory for analytics tracking
+    if (userId) {
+      const WatchHistory = require("../models/WatchHistory_mongo");
+      await WatchHistory.create({
+        user_id: parseInt(userId),
+        video_id: postId,
+        watch_duration: 0,
+        watch_percentage: 0,
+        is_completed: false,
+      });
     }
 
     return updatedPost;
