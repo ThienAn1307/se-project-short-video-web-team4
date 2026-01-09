@@ -162,6 +162,26 @@ const UserController = {
     }
   },
 
+  async getUserSavedVideos(req, res) {
+    try {
+      const { id } = req.params;
+      const { page = 1, limit = 50 } = req.query;
+
+      const result = await UserService.getUserSavedVideos(id, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      console.error("GET USER SAVED VIDEOS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
   async followUser(req, res) {
     try {
       const { id: targetUserId } = req.params; // ID người mình muốn follow
