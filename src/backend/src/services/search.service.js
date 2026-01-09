@@ -788,6 +788,33 @@ const SearchService = {
             createdAt: -1,
         };
     },
+
+    // search users for @mention autocomplete
+    async searchUsersForMention(query, limit = 10) {
+        const { Op } = require("sequelize");
+        const User = require("../models/User_mysql");
+
+        const users = await User.findAll({
+            where: {
+                [Op.or]: [
+                    { username: { [Op.like]: `%${query}%` } },
+                    { display_name: { [Op.like]: `%${query}%` } },
+                ],
+                is_active: true,
+            },
+            attributes: ["user_id", "username", "display_name", "avatar_url", "is_verified"],
+            limit,
+            order: [["follower_count", "DESC"]],
+        });
+
+        return users.map(user => ({
+            user_id: user.user_id,
+            username: user.username,
+            display_name: user.display_name || user.username,
+            avatar_url: user.avatar_url,
+            is_verified: user.is_verified || false
+        }));
+    },
 };
 
 module.exports = SearchService;

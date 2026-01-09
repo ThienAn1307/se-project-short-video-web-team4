@@ -81,11 +81,27 @@ class InteractionsService {
     const video = await Video.findById(postId).lean();
     if (!video) throw new Error("Post not found");
 
+    // Extract mentioned users from @mentions in text
+    const mentionedUsernames = this.extractMentions(text);
+    let mentionedUserIds = [];
+    
+    if (mentionedUsernames.length > 0) {
+      // Find user IDs for mentioned usernames
+      const mentionedUsers = await User.findAll({
+        where: {
+          username: mentionedUsernames
+        },
+        attributes: ['user_id', 'username']
+      });
+      mentionedUserIds = mentionedUsers.map(u => u.user_id);
+    }
+
     // Use correct Comment schema fields
     const commentData = {
       user_id: userId,
       video_id: postId,
       content: text,
+      mentioned_users: mentionedUserIds
     };
     
     // Add parent_id if this is a reply
@@ -125,7 +141,33 @@ class InteractionsService {
       );
     }
 
+    // Notify mentioned users (excluding self and video owner)
+    for (const mentionedUserId of mentionedUserIds) {
+      if (String(mentionedUserId) !== String(userId) && String(mentionedUserId) !== String(video.user_id)) {
+        await NotificationService.notifyMentionInComment(
+          mentionedUserId,
+          userId,
+          video._id,
+          comment[0]._id,
+          app
+        );
+      }
+    }
+
     return comment[0];
+  }
+
+  // Extract @mentions from text
+  static extractMentions(text) {
+    const mentionRegex = /@([a-zA-Z0-9_]+)/g;
+    const mentions = [];
+    let match;
+    
+    while ((match = mentionRegex.exec(text)) !== null) {
+      mentions.push(match[1]);
+    }
+    
+    return [...new Set(mentions)]; // Remove duplicates
   }
 
   static async getComments(postId, limit = 20, cursor = null, userId = null) {
@@ -134,37 +176,51 @@ class InteractionsService {
 
     const comments = await Comment.find(query).sort({ createdAt: -1 }).limit(limit);
 
-    // If user is logged in, check which comments they have liked
+    if (comments.length === 0) {
+      return [];
+    }
+
+    // Get unique user IDs from comments
+    const userIds = [...new Set(comments.map(c => c.user_id))];
+    
+    // Fetch user info from MySQL
+    const users = await User.findAll({
+      where: { user_id: userIds },
+      attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified']
+    });
+    
+    // Create user map for quick lookup
+    const userMap = new Map(users.map(u => [u.user_id, u]));
+
+    // Batch check likes if user is logged in
+    let likedCommentIds = new Set();
     if (userId && comments.length > 0) {
       const commentIds = comments.map(c => c._id);
-      
-      // Batch check likes
       const userLikes = await Like.find({
         user_id: parseInt(userId),
         target_type: "comment",
         target_id: { $in: commentIds }
       });
-      
-      const likedCommentIds = new Set(
+      likedCommentIds = new Set(
         userLikes.map(like => like.target_id.toString())
       );
-      
-      // Enrich comments with isLiked status
-      return comments.map(comment => {
-        const commentObj = comment.toObject ? comment.toObject() : comment;
-        return {
-          ...commentObj,
-          isLiked: likedCommentIds.has(comment._id.toString())
-        };
-      });
     }
     
-    // Not logged in - return comments without isLiked
+    // Enrich comments with user info and isLiked status
     return comments.map(comment => {
       const commentObj = comment.toObject ? comment.toObject() : comment;
+      const user = userMap.get(comment.user_id);
+      
       return {
         ...commentObj,
-        isLiked: false
+        user: user ? {
+          user_id: user.user_id,
+          username: user.username,
+          display_name: user.display_name,
+          avatar_url: user.avatar_url,
+          is_verified: user.is_verified || false
+        } : null,
+        isLiked: likedCommentIds.has(comment._id.toString())
       };
     });
   }

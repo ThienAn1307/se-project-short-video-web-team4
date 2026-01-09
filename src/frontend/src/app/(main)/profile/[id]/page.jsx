@@ -85,17 +85,27 @@ export default function ProfilePage() {
   const refreshParam = searchParams.get("refresh"); // Trigger refresh after upload
   const startIndex = parseInt(searchParams.get("index") || "0"); // Index của video được click
 
-  // Check if viewing own profile - compare with numeric ID
-  const numericProfileId = parseInt(profileId);
+  // Check if viewing own profile - compare with both ID and username
   const isOwnProfile = useMemo(() => {
-    if (!currentUser || isNaN(numericProfileId)) {
-      return false;
+    if (!currentUser) return false;
+    
+    // Compare numeric ID if profileId is numeric
+    const numericProfileId = parseInt(profileId);
+    if (!isNaN(numericProfileId) && currentUser.id === numericProfileId) {
+      return true;
     }
-    return currentUser.id === numericProfileId;
-  }, [currentUser, numericProfileId]);
+    
+    // Compare username if profileId is string
+    if (currentUser.username === profileId) {
+      return true;
+    }
+    
+    return false;
+  }, [currentUser, profileId]);
 
-  // Get follow status from context
-  const isFollowing = isFollowingFromContext(numericProfileId);
+  // Get follow status from context - try numeric ID first
+  const numericProfileId = parseInt(profileId);
+  const isFollowing = !isNaN(numericProfileId) ? isFollowingFromContext(numericProfileId) : false;
 
   // Fetch user profile data
   useEffect(() => {
@@ -104,48 +114,44 @@ export default function ProfilePage() {
         setLoading(true);
         setProfileError(null);
 
-        // Validate profileId is a number (backend only accepts numeric IDs)
-        const numericId = parseInt(profileId);
-        if (isNaN(numericId)) {
-          console.error("Invalid profile ID (must be numeric):", profileId);
-          setProfileError("ID người dùng không hợp lệ");
-          return;
-        }
-
-        const response = await userService.getUserProfile(numericId);
+        // Backend accepts both numeric ID and username
+        const response = await userService.getUserProfile(profileId);
         setProfileData(response.data);
+        
+        // Get the numeric user_id from response for API calls
+        const userId = response.data.user_id;
 
         // Get followers count
-        const followersRes = await userService.getFollowers(numericId, {
+        const followersRes = await userService.getFollowers(userId, {
           limit: 1,
         });
         setFollowersCount(followersRes.total || 0);
 
         // Get following count
-        const followingRes = await userService.getFollowing(numericId, {
+        const followingRes = await userService.getFollowing(userId, {
           limit: 1,
         });
         setFollowingCount(followingRes.total || 0);
 
         // Check if current user is following this profile
-        if (currentUser && currentUser.id !== numericId) {
+        if (currentUser && currentUser.id !== userId) {
           // Check API to get actual follow status
           try {
-            const followStatus = await interactionService.checkFollowStatus(numericId);
+            const followStatus = await interactionService.checkFollowStatus(userId);
             // Backend returns { success: true, data: { isFollowing: true/false } }
             // axiosClient already unwraps to response.data, so we get the outer object
             const isFollowingUser = followStatus?.data?.isFollowing || followStatus?.isFollowing || false;
             console.log('🔍 Profile - Follow status from API:', isFollowingUser, 'Full response:', followStatus);
-            setUserFollowStatus(numericId, isFollowingUser);
+            setUserFollowStatus(userId, isFollowingUser);
           } catch (error) {
             console.error("Error checking follow status:", error);
             // Default to false if error
-            setUserFollowStatus(numericId, false);
+            setUserFollowStatus(userId, false);
           }
 
           // Check block status
           try {
-            const blockStatus = await userService.checkBlockStatus(numericId);
+            const blockStatus = await userService.checkBlockStatus(userId);
             const isBlockedUser = blockStatus?.data?.isBlocked || blockStatus?.isBlocked || false;
             setIsBlocked(isBlockedUser);
           } catch (error) {
@@ -175,10 +181,7 @@ export default function ProfilePage() {
   useEffect(() => {
     const fetchUserVideos = async () => {
       try {
-        const numericId = parseInt(profileId);
-        if (isNaN(numericId)) return;
-
-        const response = await userService.getUserVideos(numericId, {
+        const response = await userService.getUserVideos(profileId, {
           page: 1,
           limit: 50,
         });

@@ -1,9 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X, Send, Heart, MessageCircle } from "lucide-react";
 import { useComments } from "../../context/CommentsContext";
 import { postService } from "../../services/postService";
+import { searchService } from "../../services/searchService";
 
 export default function CommentSection({ onClose, isLoggedIn, videoId, currentUser, onCommentCountChange }) {
   const [commentText, setCommentText] = useState("");
@@ -11,6 +12,14 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
   const [loading, setLoading] = useState(false);
   const [comments, setComments] = useState([]); // State cho comments từ API
   const [fetchingComments, setFetchingComments] = useState(true);
+  const [showMentionSuggestions, setShowMentionSuggestions] = useState(false);
+  const [mentionSuggestions, setMentionSuggestions] = useState([]);
+  const [mentionSearchQuery, setMentionSearchQuery] = useState("");
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const inputRef = useRef(null);
+  const [expandedComments, setExpandedComments] = useState(new Set()); // Track which comments have expanded replies
+  const INITIAL_REPLIES_SHOW = 2; // Show only 2 replies initially
   const router = useRouter();
 
   // Fetch comments từ API khi component mount
@@ -106,11 +115,138 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
     }
   }, [comments.length, onCommentCountChange]);
 
+  // Handle @mention detection and search
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    const detectMention = () => {
+      const textBeforeCursor = commentText.substring(0, cursorPosition);
+      const atIndex = textBeforeCursor.lastIndexOf('@');
+      
+      if (atIndex === -1) {
+        setShowMentionSuggestions(false);
+        return;
+      }
+
+      const textAfterAt = textBeforeCursor.substring(atIndex + 1);
+      
+      // Check if there's a space after @, if so, stop showing suggestions
+      if (textAfterAt.includes(' ')) {
+        setShowMentionSuggestions(false);
+        return;
+      }
+
+      // Only show suggestions if @ is at start or preceded by space
+      if (atIndex > 0 && textBeforeCursor[atIndex - 1] !== ' ') {
+        setShowMentionSuggestions(false);
+        return;
+      }
+
+      setMentionSearchQuery(textAfterAt);
+      setShowMentionSuggestions(true);
+      setSelectedSuggestionIndex(0);
+
+      // Search for users - even if query is empty, show popular users
+      searchUsers(textAfterAt);
+    };
+
+    detectMention();
+  }, [commentText, cursorPosition, isLoggedIn]);
+
+  const searchUsers = async (query) => {
+    try {
+      // If query is empty or very short, search for popular users with single char
+      const searchQuery = query.length === 0 ? 'a' : query;
+      const response = await searchService.searchUsersForMention(searchQuery, 5);
+      if (response.success && response.data) {
+        setMentionSuggestions(response.data);
+      }
+    } catch (error) {
+      console.error("Error searching users:", error);
+      setMentionSuggestions([]);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const value = e.target.value;
+    setCommentText(value);
+    setCursorPosition(e.target.selectionStart);
+  };
+
+  const handleInputKeyDown = (e) => {
+    if (showMentionSuggestions && mentionSuggestions.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedSuggestionIndex((prev) => 
+          prev < mentionSuggestions.length - 1 ? prev + 1 : 0
+        );
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedSuggestionIndex((prev) => 
+          prev > 0 ? prev - 1 : mentionSuggestions.length - 1
+        );
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        selectMentionSuggestion(mentionSuggestions[selectedSuggestionIndex]);
+      } else if (e.key === 'Escape') {
+        setShowMentionSuggestions(false);
+      }
+    } else if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendComment();
+    }
+  };
+
+  const selectMentionSuggestion = (user) => {
+    const textBeforeCursor = commentText.substring(0, cursorPosition);
+    const atIndex = textBeforeCursor.lastIndexOf('@');
+    const textBeforeAt = commentText.substring(0, atIndex);
+    const textAfterCursor = commentText.substring(cursorPosition);
+    
+    const newText = `${textBeforeAt}@${user.username} ${textAfterCursor}`;
+    setCommentText(newText);
+    setShowMentionSuggestions(false);
+    
+    // Set cursor position after the mention
+    setTimeout(() => {
+      if (inputRef.current) {
+        const newCursorPos = atIndex + user.username.length + 2;
+        inputRef.current.focus();
+        inputRef.current.setSelectionRange(newCursorPos, newCursorPos);
+        setCursorPosition(newCursorPos);
+      }
+    }, 0);
+  };
+
+  const renderCommentText = (text) => {
+    // Highlight @mentions in comment text
+    const parts = text.split(/(@[a-zA-Z0-9_]+)/g);
+    return parts.map((part, index) => {
+      if (part.startsWith('@')) {
+        const username = part.substring(1);
+        return (
+          <span
+            key={index}
+            className="text-[#FE2C55] font-semibold cursor-pointer hover:underline"
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(`/profile/${username}`);
+            }}
+          >
+            {part}
+          </span>
+        );
+      }
+      return <span key={index}>{part}</span>;
+    });
+  };
+
   const handleSendComment = async () => {
     if (!commentText.trim()) return;
     if (loading) return;
 
     setLoading(true);
+    setShowMentionSuggestions(false);
     
     try {
       if (replyingTo) {
@@ -299,9 +435,16 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
     }
   };
 
-  const handleReply = (commentId, username) => {
-    setReplyingTo(commentId);
+  const handleReply = (commentId, username, isReplyToReply = false, parentCommentId = null) => {
+    // If replying to a reply, use the parent comment ID instead
+    const targetCommentId = isReplyToReply ? parentCommentId : commentId;
+    setReplyingTo(targetCommentId);
     setCommentText(`@${username} `);
+    
+    // Focus input
+    if (inputRef.current) {
+      setTimeout(() => inputRef.current.focus(), 100);
+    }
   };
 
   const cancelReply = () => {
@@ -313,6 +456,29 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
     // Ưu tiên dùng userId nếu có, không thì dùng username
     const profileId = userId || username;
     router.push(`/profile/${profileId}`);
+  };
+
+  const toggleExpandReplies = (commentId) => {
+    setExpandedComments(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(commentId)) {
+        newSet.delete(commentId);
+      } else {
+        newSet.add(commentId);
+      }
+      return newSet;
+    });
+  };
+
+  const getVisibleReplies = (comment) => {
+    if (!comment.replies || comment.replies.length === 0) return [];
+    
+    const isExpanded = expandedComments.has(comment.id);
+    if (isExpanded || comment.replies.length <= INITIAL_REPLIES_SHOW) {
+      return comment.replies;
+    }
+    
+    return comment.replies.slice(0, INITIAL_REPLIES_SHOW);
   };
 
   return (
@@ -352,7 +518,7 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
                       </span>
                       <span className="text-xs text-gray-400">{formatTimestamp(comment.timestamp)}</span>
                     </div>
-                    <p className="text-sm text-gray-800 mt-1 break-words">{comment.text}</p>
+                    <p className="text-sm text-gray-800 mt-1 break-words">{renderCommentText(comment.text)}</p>
                     <div className="flex items-center gap-4 mt-2">
                       <button 
                         onClick={() => isLoggedIn && handleToggleCommentLike(comment.id)}
@@ -381,41 +547,70 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
 
                 {/* Replies */}
                 {comment.replies && comment.replies.length > 0 && (
-                  <div className="ml-11 space-y-3 border-l-2 border-gray-100 pl-4">
-                    {comment.replies.map((reply) => (
-                      <div key={reply.id} className="flex gap-3 group">
-                        <img 
-                          src={reply.avatarUrl} 
-                          className="w-6 h-6 rounded-full flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity" 
-                          alt={reply.username}
-                          onClick={() => handleProfileClick(reply.userId, reply.username)}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span 
-                              className="font-semibold text-xs cursor-pointer hover:underline"
-                              onClick={() => handleProfileClick(reply.userId, reply.username)}
-                            >
-                              {reply.username}
-                            </span>
-                            <span className="text-xs text-gray-400">{formatTimestamp(reply.timestamp)}</span>
-                          </div>
-                          <p className="text-xs text-gray-800 mt-1 break-words">{reply.text}</p>
-                          <div className="flex items-center gap-4 mt-1">
-                            <button 
-                              onClick={() => isLoggedIn && handleToggleCommentLike(reply.id, true, comment.id)}
-                              className="flex items-center gap-1 text-xs text-gray-500 hover:text-[#FE2C55] transition-colors"
-                            >
-                              <Heart 
-                                size={12} 
-                                className={reply.isLiked ? "fill-[#FE2C55] text-[#FE2C55]" : ""} 
-                              />
-                              {reply.likes > 0 && <span>{reply.likes}</span>}
-                            </button>
+                  <div className="ml-11 space-y-3">
+                    <div className="border-l-2 border-gray-100 pl-4 space-y-3">
+                      {getVisibleReplies(comment).map((reply) => (
+                        <div key={reply.id} className="flex gap-3 group">
+                          <img 
+                            src={reply.avatarUrl} 
+                            className="w-6 h-6 rounded-full flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity" 
+                            alt={reply.username}
+                            onClick={() => handleProfileClick(reply.userId, reply.username)}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span 
+                                className="font-semibold text-xs cursor-pointer hover:underline"
+                                onClick={() => handleProfileClick(reply.userId, reply.username)}
+                              >
+                                {reply.username}
+                              </span>
+                              <span className="text-xs text-gray-400">{formatTimestamp(reply.timestamp)}</span>
+                            </div>
+                            <p className="text-xs text-gray-800 mt-1 break-words">{renderCommentText(reply.text)}</p>
+                            <div className="flex items-center gap-4 mt-1">
+                              <button 
+                                onClick={() => isLoggedIn && handleToggleCommentLike(reply.id, true, comment.id)}
+                                className="flex items-center gap-1 text-xs text-gray-500 hover:text-[#FE2C55] transition-colors"
+                              >
+                                <Heart 
+                                  size={12} 
+                                  className={reply.isLiked ? "fill-[#FE2C55] text-[#FE2C55]" : ""} 
+                                />
+                                {reply.likes > 0 && <span>{reply.likes}</span>}
+                              </button>
+                              <button 
+                                onClick={() => isLoggedIn ? handleReply(reply.id, reply.username, true, comment.id) : handleLoginClick()}
+                                className="text-xs text-gray-500 hover:text-gray-700 transition-colors font-semibold"
+                              >
+                                Trả lời
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                    
+                    {/* Show More/Less Button */}
+                    {comment.replies.length > INITIAL_REPLIES_SHOW && (
+                      <button
+                        onClick={() => toggleExpandReplies(comment.id)}
+                        className="text-xs font-semibold text-gray-600 hover:text-gray-800 transition-colors pl-4 flex items-center gap-1"
+                      >
+                        {expandedComments.has(comment.id) ? (
+                          <>
+                            <span>Ẩn bớt</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Xem thêm {comment.replies.length - INITIAL_REPLIES_SHOW} câu trả lời</span>
+                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -424,9 +619,14 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
         )}
       </div>
 
+                  {commentText.startsWith('@') 
+                    ? `Đang trả lời ${commentText.split(' ')[0]}...`
+                    : 'Đang trả lời bình luận...'
+                  }
+                
       <div className="p-4 border-t">
         {isLoggedIn ? (
-          <div className="space-y-2">
+          <div className="space-y-2 relative">
             {replyingTo && (
               <div className="flex items-center justify-between bg-gray-50 px-3 py-2 rounded-lg">
                 <span className="text-xs text-gray-600">Đang trả lời bình luận...</span>
@@ -438,19 +638,55 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
                 </button>
               </div>
             )}
+            
+            {/* Mention Suggestions Dropdown */}
+            {showMentionSuggestions && mentionSuggestions.length > 0 && (
+              <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto z-50">
+                {mentionSuggestions.map((user, index) => (
+                  <div
+                    key={user.user_id}
+                    className={`flex items-center gap-3 p-3 cursor-pointer transition-colors ${
+                      index === selectedSuggestionIndex ? 'bg-gray-100' : 'hover:bg-gray-50'
+                    }`}
+                    onClick={() => selectMentionSuggestion(user)}
+                    onMouseEnter={() => setSelectedSuggestionIndex(index)}
+                  >
+                    <img
+                      src={user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.user_id}`}
+                      alt={user.username}
+                      className="w-8 h-8 rounded-full"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-sm font-semibold truncate">{user.username}</span>
+                        {user.is_verified && (
+                          <svg className="w-4 h-4 text-blue-500" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                          </svg>
+                        )}
+                      </div>
+                      <span className="text-xs text-gray-500 truncate block">{user.display_name}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            
             <div className="flex items-center gap-2">
-              <input 
+              <input
+                ref={inputRef}
                 placeholder={replyingTo ? "Viết câu trả lời..." : "Thêm bình luận..."}
                 className="flex-1 bg-gray-100 p-3 rounded-full outline-none text-sm focus:ring-2 focus:ring-[#FE2C55] transition-all"
                 value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSendComment()}
+                onChange={handleInputChange}
+                onKeyDown={handleInputKeyDown}
+                onClick={(e) => setCursorPosition(e.target.selectionStart)}
               />
               <button 
                 onClick={handleSendComment}
-                disabled={!commentText.trim()}
+                disabled={!commentText.trim() || loading}
                 className={`p-3 rounded-full transition-all ${
-                  commentText.trim() 
+                  commentText.trim() && !loading
                     ? "bg-[#FE2C55] text-white hover:bg-[#e62a4d]" 
                     : "bg-gray-200 text-gray-400 cursor-not-allowed"
                 }`}
