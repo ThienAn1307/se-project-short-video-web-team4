@@ -63,5 +63,18 @@ export const searchService = {
       console.error("Clear Search History API Error:", error);
       throw error;
     }
+  },
+
+  // Tìm kiếm users cho @mention autocomplete
+  searchUsersForMention: async (query, limit = 10) => {
+    try {
+      const response = await axiosClient.get('/search/users', {
+        params: { q: query, limit },
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Search Users for Mention API Error:", error);
+      throw error;
+    }
   }
 };

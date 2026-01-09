@@ -159,6 +159,30 @@ const SearchController = {
         }
     },
 
+    // GET /api/search/users?q=keyword&limit=10 - Search users for @mention autocomplete
+    async searchUsers(req, res) {
+        try {
+            const { q, limit = 10 } = req.query;
+
+            if (!q || q.trim() === "") {
+                return res.json({
+                    success: true,
+                    data: [],
+                });
+            }
+
+            const users = await SearchService.searchUsersForMention(q, parseInt(limit));
+
+            res.json({
+                success: true,
+                data: users,
+            });
+        } catch (err) {
+            console.error("SEARCH USERS ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+
     // DELETE /api/search/history?search_text=keyword - Delete specific search history item
     async deleteHistory(req, res) {
         try {

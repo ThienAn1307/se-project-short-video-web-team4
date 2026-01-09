@@ -125,6 +125,26 @@ const NotificationService = {
             relatedType: "comment",
             app
         });
+    },
+
+    // notification for mention in comment
+    async notifyMentionInComment(mentionedUserId, mentionerUserId, videoId, commentId, app) {
+        const mentioner = await User.findByPk(mentionerUserId, {
+            attributes: ["username", "display_name"]
+        });
+
+        if (!mentioner) return;
+
+        const displayName = mentioner.display_name || mentioner.username;
+
+        return await this.createNotification({
+            userId: mentionedUserId,
+            type: "mention",
+            content: `${displayName} mentioned you in a comment`,
+            relatedId: commentId,
+            relatedType: "comment",
+            app
+        });
     }
 };
 
