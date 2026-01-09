@@ -554,7 +554,7 @@ const PostService = {
   },
 
   // Increment views count
-  async incrementViews(postId) {
+  async incrementViews(postId, userId = null) {
     if (!mongoose.Types.ObjectId.isValid(postId)) {
       throw new Error("Invalid post ID");
     }
@@ -567,6 +567,18 @@ const PostService = {
 
     if (!updatedPost) {
       throw new Error("Post not found");
+    }
+
+    // Log view to WatchHistory for analytics tracking
+    if (userId) {
+      const WatchHistory = require("../models/WatchHistory_mongo");
+      await WatchHistory.create({
+        user_id: parseInt(userId),
+        video_id: postId,
+        watch_duration: 0,
+        watch_percentage: 0,
+        is_completed: false,
+      });
     }
 
     return updatedPost;

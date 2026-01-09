@@ -16,7 +16,6 @@ export const videoService = {
   async getFeed(page = 1) {
     try {
       const token = localStorage.getItem("accessToken");
-      console.log("🔍 videoService.getFeed - Token present:", !!token);
       const headers = {
         "Content-Type": "application/json",
       };
@@ -24,13 +23,10 @@ export const videoService = {
       // Thêm Authorization header nếu user đã login để backend enrich data với is_liked và is_following
       if (token) {
         headers["Authorization"] = `Bearer ${token}`;
-        console.log(
-          "🔍 videoService.getFeed - Sending with Authorization header"
-        );
       } else {
-        console.log("🔍 videoService.getFeed - No token, sending without auth");
+        // Nếu không có token, backend sẽ trả về video công khai không kèm is_liked/is_following
       }
-
+      
       const res = await fetch(
         `${POSTS_URL}?page=${page}&limit=5&sortBy=-createdAt`,
         {
