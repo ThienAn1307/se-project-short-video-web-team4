@@ -70,7 +70,7 @@ export default function VideoCard({
     setIsLiked(data.isLiked || false);
     setIsSaved(data.isSaved || false);
     setLocalLikes(data.likes);
-    setLocalSaves(data.saves || 0);
+    setLocalSaves(data.saves_count || 0);
     // Use data.comments first (from page mapping), fallback to data.comments_count
     const commentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
     setLocalComments(commentsCount);
@@ -78,7 +78,7 @@ export default function VideoCard({
     data.isLiked,
     data.isSaved,
     data.likes,
-    data.saves,
+    data.saves_count,
     data.comments,
     data.comments_count,
     data.id,
