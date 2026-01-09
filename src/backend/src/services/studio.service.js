@@ -3,6 +3,7 @@ const Like = require("../models/Like_mongo");
 const Comment = require("../models/Comment_mongo");
 const Follow = require("../models/Follow_mysql");
 const User = require("../models/User_mysql");
+const WatchHistory = require("../models/WatchHistory_mongo");
 const mongoose = require("mongoose");
 
 const StudioService = {
@@ -87,13 +88,14 @@ const StudioService = {
           },
         });
 
-        // Get all videos of user and sum their views_count (cumulative)
-        // Note: This shows cumulative views, not daily increment
-        // For true daily views, you'd need a separate tracking collection
-        const dayViews = userVideos.reduce(
-          (sum, video) => sum + (video.views_count || 0),
-          0
-        );
+        // Count views from WatchHistory for this day
+        const dayViews = await WatchHistory.countDocuments({
+          video_id: { $in: videoIds },
+          createdAt: {
+            $gte: date,
+            $lt: nextDate,
+          },
+        });
 
         chartData.push({
           date: date.toLocaleDateString("en-US", {

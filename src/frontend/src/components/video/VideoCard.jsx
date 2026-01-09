@@ -44,6 +44,7 @@ export default function VideoCard({
   const playPromiseRef = useRef(null);
   const seekTimeoutRef = useRef(null);
   const viewCountedRef = useRef(false); // Use ref to avoid closure issues
+  const viewTimeoutRef = useRef(null); // Store timeout ID to cancel if user scrolls away
   const { getComments } = useComments();
   const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
   const [isPlaying, setIsPlaying] = useState(false);
@@ -368,59 +369,24 @@ export default function VideoCard({
   // Reset viewCounted when video changes
   useEffect(() => {
     viewCountedRef.current = false;
-  }, [data.id]);
-
-  // Track view for photo posts (images)
-  useEffect(() => {
-    const isPhotoMode = data.images && Array.isArray(data.images) && data.images.length > 0;
-    console.log('🖼️ Photo mode check:', {
-      hasImages: !!data.images,
-      isArray: Array.isArray(data.images),
-      length: data.images?.length,
-      isPhotoMode,
-      dataId: data.id,
-      videoUrl: data.videoUrl,
-      viewCounted: viewCountedRef.current
-    });
-    
-    if (!isPhotoMode || !data.id || viewCountedRef.current) return;
-
-    // Capture videoId to avoid closure issues
-    const videoId = data.id;
-    const videoTitle = data.title;
-    
-    // For photo mode, increment view after 2 seconds of component being visible
-    const timer = setTimeout(() => {
-      if (viewCountedRef.current) return; // Double check
-      console.log('👁️📸 Incrementing view for photo post:', videoId, 'Title:', videoTitle?.substring(0, 30));
-      videoService.incrementView(videoId)
-        .then(result => {
-          if (result) {
-            console.log('✅ View incremented successfully for photo:', videoId, 'Count:', result.data?.views_count);
-            viewCountedRef.current = true;
-          } else {
-            console.warn('⚠️ View increment returned null for photo:', videoId);
-          }
-        })
-        .catch(err => console.error('❌ Error incrementing view for photo:', videoId, err));
-    }, 2000);
-
-    return () => clearTimeout(timer);
+    // Clear timeout khi component unmount hoặc video thay đổi
+    return () => {
+      if (viewTimeoutRef.current) {
+        clearTimeout(viewTimeoutRef.current);
+        viewTimeoutRef.current = null;
+      }
+    };
   }, [data.id]);
 
   // --- LOGIC NÂNG CAO: INTERSECTION OBSERVER ---
-  // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 60%)
+  // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 80%)
   // Tự động dừng khi video trượt ra ngoài
   useEffect(() => {
-    console.log('🎬 Video Intersection Observer setup:', {
-      isVideo,
-      hasVideoRef: !!videoRef.current,
-      dataId: data.id,
-      videoUrl: data.videoUrl?.substring(0, 50)
-    });
     
-    if (!isVideo || !videoRef.current) return;
-    const options = { root: null, rootMargin: "0px", threshold: 0.6 };
+    if (!containerRef.current) return;
+    
+    // Tăng threshold lên 0.8 (80%) để chỉ tính view khi post thực sự ở giữa màn hình
+    const options = { root: null, rootMargin: "0px", threshold: 0.8 };
     
     // Capture videoId and title to avoid closure issues
     const videoId = data.id;
@@ -428,16 +394,10 @@ export default function VideoCard({
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
-        const videoElement = videoRef.current;
-        console.log('🎥 Video intersection:', {
-          isIntersecting: entry.isIntersecting,
-          intersectionRatio: entry.intersectionRatio,
-          videoId: videoId,
-          viewCounted: viewCountedRef.current
-        });
+
         
         if (entry.isIntersecting) {
-          // Card đang hiện trên màn hình
+          // Card đang hiện trên màn hình (>80%)
           setIsOnScreen(true);
 
           // Nếu là video thì tự động play
@@ -448,14 +408,14 @@ export default function VideoCard({
               playPromise
                 .then(() => {
                   setIsPlaying(true);
-                  // Tăng view sau 2s
-                  setTimeout(() => {
-                    videoService.incrementView(data.id);
-                  }, 2000);
                   // GỌI API TĂNG VIEW KHI VIDEO BẮT ĐẦU CHẠY - CHỈ MỘT LẦN
-                  // Dùng setTimeout để tránh spam (ví dụ xem > 2s mới tính view)
+                  // Tăng lên 3s để đảm bảo user thực sự xem
                   if (!viewCountedRef.current) {
-                    setTimeout(() => {
+                    // Clear timeout cũ trước khi tạo timeout mới (tránh duplicate)
+                    if (viewTimeoutRef.current) {
+                      clearTimeout(viewTimeoutRef.current);
+                    }
+                    viewTimeoutRef.current = setTimeout(() => {
                       // Double check in case of race condition
                       if (viewCountedRef.current) return;
                       console.log('👁️ Incrementing view for video:', videoId, 'Title:', videoTitle?.substring(0, 30));
@@ -473,15 +433,48 @@ export default function VideoCard({
                           // Reset on error so it can retry
                           viewCountedRef.current = false;
                         });
-                    }, 2000);
+                      viewTimeoutRef.current = null; // Clear ref after execution
+                    }, 3000); // Tăng từ 2s lên 3s
                   }
                 })
                 .catch(() => setIsPlaying(false));
+            }
+          } else {
+            // Photo mode: tăng view sau 3s khi ảnh hiển thị trên màn hình
+            if (!viewCountedRef.current) {
+              // Clear timeout cũ trước khi tạo timeout mới (tránh duplicate)
+              if (viewTimeoutRef.current) {
+                clearTimeout(viewTimeoutRef.current);
+              }
+              viewTimeoutRef.current = setTimeout(() => {
+                if (viewCountedRef.current) return;
+                console.log('👁️📸 Incrementing view for photo post:', videoId, 'Title:', videoTitle?.substring(0, 30));
+                viewCountedRef.current = true;
+                videoService.incrementView(videoId)
+                  .then(result => {
+                    if (result) {
+                      console.log('✅ View incremented successfully for photo:', videoId, 'Count:', result.data?.views_count);
+                    } else {
+                      console.warn('⚠️ View increment returned null for photo:', videoId);
+                    }
+                  })
+                  .catch(err => {
+                    console.error('❌ Error incrementing view for photo:', videoId, err);
+                    viewCountedRef.current = false;
+                  });
+                viewTimeoutRef.current = null; // Clear ref after execution
+              }, 3000); // 3s cho photo mode
             }
           }
         } else {
           // Card đã khuất khỏi màn hình
           setIsOnScreen(false);
+
+          // HỦY TIMEOUT NẾU USER SCROLL QUA NHANH (chưa đủ 3s)
+          if (viewTimeoutRef.current) {
+            clearTimeout(viewTimeoutRef.current);
+            viewTimeoutRef.current = null;
+          }
 
           // Nếu là video thì pause
           if (isVideo && videoRef.current) {
@@ -495,7 +488,7 @@ export default function VideoCard({
     const observer = new IntersectionObserver(handleIntersection, options);
     
     // Quan sát container bao ngoài (div chứa cả video/ảnh)
-    if (containerRef.current) observer.observe(containerRef.current);
+    observer.observe(containerRef.current);
     
     return () => {
       if (containerRef.current) observer.unobserve(containerRef.current);

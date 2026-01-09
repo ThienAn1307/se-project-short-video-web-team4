@@ -201,7 +201,8 @@ const PostController = {
   async incrementViews(req, res) {
     try {
       const { postId } = req.params;
-      const updatedPost = await PostService.incrementViews(postId);
+      const userId = req.user?.id; // Get userId from auth middleware if available
+      const updatedPost = await PostService.incrementViews(postId, userId);
       return res.status(200).json({
         message: "Views count updated",
         data: updatedPost,

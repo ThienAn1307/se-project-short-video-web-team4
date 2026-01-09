@@ -33,7 +33,6 @@ export default function HomePage() {
 
     // Kiểm tra cache
     if (userCacheRef.current[userId]) {
-      console.log(`User ${userId} found in cache`);
       return userCacheRef.current[userId];
     }
 
@@ -113,7 +112,6 @@ export default function HomePage() {
         );
         // Try to swap if thumbnail looks like video
         if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
-          console.log("Swapping video and thumbnail URLs");
           [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
         } else {
           // Check if this is actually a valid video URL that our validator is rejecting
@@ -126,12 +124,9 @@ export default function HomePage() {
         }
       }
     } else {
-      console.log(
-        "Photo Mode detected for:",
-        v._id,
-        "images count:",
-        v.images.length
-      );
+      // Photo Mode: No video URL needed
+      videoUrl = null;
+      thumbnailUrl = null;
     }
 
     // Fetch thông tin user thực
