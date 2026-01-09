@@ -1,8 +1,10 @@
-'use client';
-import React, { useState, useEffect } from 'react';
+"use client";
+import React, { useState, useEffect } from "react";
+import AdminProtectedRoute from "../../../../components/AdminProtectedRoute";
+import { useAdminAuth } from "../../../../context/AdminAuthContext";
+import adminService from "../../../../services/adminService";
 
 // ==================== API FUNCTIONS ====================
-// TODO: Thay thế mock data bằng API calls thực tế
 
 /**
  * Fetch dashboard statistics (users, posts, reports)
@@ -10,21 +12,24 @@ import React, { useState, useEffect } from 'react';
  * @returns {Promise<Object>} Stats object
  */
 async function fetchDashboardStats(timeRange) {
-  // TODO: Replace with actual API call
-  // const response = await fetch(`/api/admin/stats?range=${timeRange}`);
-  // const data = await response.json();
-  // return data;
-  
-  // Mock data
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve({
-        users: { total: 1247, change: '+12%' },
-        posts: { total: 3589, change: '+8%' },
-        reports: { total: 23, change: '-5%' },
-      });
-    }, 300);
-  });
+  try {
+    const response = await adminService.getDashboardStats();
+    return (
+      response.data || {
+        users: { total: 0, change: "+0%" },
+        posts: { total: 0, change: "+0%" },
+        reports: { total: 0, change: "+0%" },
+      }
+    );
+  } catch (error) {
+    console.error("Error fetching dashboard stats:", error);
+    // Return default data on error
+    return {
+      users: { total: 0, change: "+0%" },
+      posts: { total: 0, change: "+0%" },
+      reports: { total: 0, change: "+0%" },
+    };
+  }
 }
 
 /**
@@ -33,25 +38,13 @@ async function fetchDashboardStats(timeRange) {
  * @returns {Promise<Array>} Chart data array
  */
 async function fetchChartData(timeRange) {
-  // TODO: Replace with actual API call
-  // const response = await fetch(`/api/admin/chart?range=${timeRange}`);
-  // const data = await response.json();
-  // return data;
-  
-  // Mock data
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve([
-        { day: 'T2', users: 120, posts: 280 },
-        { day: 'T3', users: 150, posts: 320 },
-        { day: 'T4', users: 180, posts: 380 },
-        { day: 'T5', users: 160, posts: 350 },
-        { day: 'T6', users: 200, posts: 420 },
-        { day: 'T7', users: 220, posts: 450 },
-        { day: 'CN', users: 190, posts: 400 },
-      ]);
-    }, 300);
-  });
+  try {
+    const response = await adminService.getChartData(timeRange);
+    return response.data || [];
+  } catch (error) {
+    console.error("Error fetching chart data:", error);
+    return [];
+  }
 }
 
 /**
@@ -60,22 +53,13 @@ async function fetchChartData(timeRange) {
  * @returns {Promise<Array>} Latest posts array
  */
 async function fetchLatestPosts(limit = 4) {
-  // TODO: Replace with actual API call
-  // const response = await fetch(`/api/admin/posts/latest?limit=${limit}`);
-  // const data = await response.json();
-  // return data;
-  
-  // Mock data
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve([
-        { id: 1, title: 'Video du lịch Đà Lạt', author: 'Nguyễn Văn A', date: '2 giờ trước', views: 1234 },
-        { id: 2, title: 'Hướng dẫn nấu ăn', author: 'Trần Thị B', date: '3 giờ trước', views: 987 },
-        { id: 3, title: 'Review sản phẩm công nghệ', author: 'Lê Văn C', date: '5 giờ trước', views: 2341 },
-        { id: 4, title: 'Clip hài hước', author: 'Phạm Thị D', date: '7 giờ trước', views: 5678 },
-      ]);
-    }, 300);
-  });
+  try {
+    const response = await adminService.getLatestPosts(limit);
+    return response.data || [];
+  } catch (error) {
+    console.error("Error fetching latest posts:", error);
+    return [];
+  }
 }
 
 /**
@@ -83,21 +67,13 @@ async function fetchLatestPosts(limit = 4) {
  * @returns {Promise<Array>} Priority alerts array
  */
 async function fetchPriorityAlerts() {
-  // TODO: Replace with actual API call
-  // const response = await fetch('/api/admin/alerts/priority');
-  // const data = await response.json();
-  // return data;
-  
-  // Mock data
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve([
-        { id: 1, type: 'report', message: 'Báo cáo nội dung không phù hợp - Video #4523', time: '10 phút trước', severity: 'high', status: 'pending' },
-        { id: 2, type: 'report', message: 'Nhiều người báo cáo spam - User @user123', time: '25 phút trước', severity: 'high', status: 'pending' },
-        { id: 3, type: 'system', message: 'Tài khoản đăng nhập bất thường - IP: 192.168.1.1', time: '1 giờ trước', severity: 'medium', status: 'pending' },
-      ]);
-    }, 300);
-  });
+  try {
+    const response = await adminService.getPriorityAlerts();
+    return response.data || [];
+  } catch (error) {
+    console.error("Error fetching priority alerts:", error);
+    return [];
+  }
 }
 
 /**
@@ -110,7 +86,7 @@ async function handleAlertAction(alertId) {
   // const response = await fetch(`/api/admin/alerts/${alertId}/process`, { method: 'POST' });
   // const data = await response.json();
   // return data;
-  
+
   // Mock processing
   return new Promise((resolve) => {
     setTimeout(() => {
@@ -121,10 +97,10 @@ async function handleAlertAction(alertId) {
 
 // ==================== COMPONENT ====================
 
-export default function DashboardPage() {
-  const [timeRange, setTimeRange] = useState('24h');
+function DashboardPage() {
+  const [timeRange, setTimeRange] = useState("24h");
   const [loading, setLoading] = useState(true);
-  
+
   // State for data
   const [stats, setStats] = useState(null);
   const [chartData, setChartData] = useState([]);
@@ -139,21 +115,22 @@ export default function DashboardPage() {
   async function loadDashboardData() {
     try {
       setLoading(true);
-      
+
       // Fetch all data in parallel
-      const [statsData, chartDataResult, postsData, alertsData] = await Promise.all([
-        fetchDashboardStats(timeRange),
-        fetchChartData(timeRange),
-        fetchLatestPosts(),
-        fetchPriorityAlerts(),
-      ]);
+      const [statsData, chartDataResult, postsData, alertsData] =
+        await Promise.all([
+          fetchDashboardStats(timeRange),
+          fetchChartData(timeRange),
+          fetchLatestPosts(),
+          fetchPriorityAlerts(),
+        ]);
 
       setStats(statsData);
       setChartData(chartDataResult);
       setLatestPosts(postsData);
       setPriorityAlerts(alertsData);
     } catch (error) {
-      console.error('Error loading dashboard data:', error);
+      console.error("Error loading dashboard data:", error);
       // TODO: Show error notification to user
     } finally {
       setLoading(false);
@@ -169,9 +146,9 @@ export default function DashboardPage() {
   const handleProcessAlert = async (alertId) => {
     try {
       // Update alert status to 'processing'
-      setPriorityAlerts(prevAlerts =>
-        prevAlerts.map(alert =>
-          alert.id === alertId ? { ...alert, status: 'processing' } : alert
+      setPriorityAlerts((prevAlerts) =>
+        prevAlerts.map((alert) =>
+          alert.id === alertId ? { ...alert, status: "processing" } : alert
         )
       );
 
@@ -179,17 +156,17 @@ export default function DashboardPage() {
       await handleAlertAction(alertId);
 
       // Update alert status to 'resolved'
-      setPriorityAlerts(prevAlerts =>
-        prevAlerts.map(alert =>
-          alert.id === alertId ? { ...alert, status: 'resolved' } : alert
+      setPriorityAlerts((prevAlerts) =>
+        prevAlerts.map((alert) =>
+          alert.id === alertId ? { ...alert, status: "resolved" } : alert
         )
       );
     } catch (error) {
-      console.error('Error processing alert:', error);
+      console.error("Error processing alert:", error);
       // Revert status on error
-      setPriorityAlerts(prevAlerts =>
-        prevAlerts.map(alert =>
-          alert.id === alertId ? { ...alert, status: 'pending' } : alert
+      setPriorityAlerts((prevAlerts) =>
+        prevAlerts.map((alert) =>
+          alert.id === alertId ? { ...alert, status: "pending" } : alert
         )
       );
       // TODO: Show error notification
@@ -236,10 +213,12 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-gray-600 text-sm font-medium">Người dùng</p>
-                <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.users?.total || 0}</p>
+                <p className="text-3xl font-bold text-gray-900 mt-2">
+                  {stats?.users?.total || 0}
+                </p>
                 <p className="text-green-600 text-sm mt-2 flex items-center">
                   <span className="mr-1">↗</span>
-                  {stats?.users?.change || '0%'} so với kỳ trước
+                  {stats?.users?.change || "0%"} so với kỳ trước
                 </p>
               </div>
             </div>
@@ -250,10 +229,12 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-gray-600 text-sm font-medium">Bài đăng</p>
-                <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.posts?.total || 0}</p>
+                <p className="text-3xl font-bold text-gray-900 mt-2">
+                  {stats?.posts?.total || 0}
+                </p>
                 <p className="text-green-600 text-sm mt-2 flex items-center">
                   <span className="mr-1">↗</span>
-                  {stats?.posts?.change || '0%'} so với kỳ trước
+                  {stats?.posts?.change || "0%"} so với kỳ trước
                 </p>
               </div>
             </div>
@@ -263,11 +244,15 @@ export default function DashboardPage() {
           <div className="bg-white rounded-xl shadow-sm p-6 border-l-4 border-amber-500 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-600 text-sm font-medium">Báo cáo cần xử lý</p>
-                <p className="text-3xl font-bold text-gray-900 mt-2">{stats?.reports?.total || 0}</p>
+                <p className="text-gray-600 text-sm font-medium">
+                  Báo cáo cần xử lý
+                </p>
+                <p className="text-3xl font-bold text-gray-900 mt-2">
+                  {stats?.reports?.total || 0}
+                </p>
                 <p className="text-green-600 text-sm mt-2 flex items-center">
                   <span className="mr-1">↘</span>
-                  {stats?.reports?.change || '0%'} so với kỳ trước
+                  {stats?.reports?.change || "0%"} so với kỳ trước
                 </p>
               </div>
             </div>
@@ -277,8 +262,10 @@ export default function DashboardPage() {
 
       {/* Chart Section */}
       <div className="bg-white rounded-xl shadow-sm p-6 mb-8">
-        <h2 className="text-xl font-semibold text-gray-800 mb-6">Biểu đồ hoạt động</h2>
-        
+        <h2 className="text-xl font-semibold text-gray-800 mb-6">
+          Biểu đồ hoạt động
+        </h2>
+
         {/* Line Chart */}
         <div className="relative h-80 px-8 py-4">
           {/* Y-axis labels */}
@@ -301,27 +288,34 @@ export default function DashboardPage() {
             </div>
 
             {/* SVG for lines */}
-            <svg className="absolute inset-0 w-full h-full" style={{ height: 'calc(100% - 40px)' }}>
+            <svg
+              className="absolute inset-0 w-full h-full"
+              style={{ height: "calc(100% - 40px)" }}
+            >
               {/* Posts line */}
               <polyline
-                points={chartData.map((data, index) => {
-                  const x = (index / (chartData.length - 1)) * 100;
-                  const y = 100 - (data.posts / 500) * 100;
-                  return `${x}%,${y}%`;
-                }).join(' ')}
+                points={chartData
+                  .map((data, index) => {
+                    const x = (index / (chartData.length - 1)) * 100;
+                    const y = 100 - (data.posts / 500) * 100;
+                    return `${x}%,${y}%`;
+                  })
+                  .join(" ")}
                 fill="none"
                 stroke="#3B82F6"
                 strokeWidth="3"
                 className="transition-all"
               />
-              
+
               {/* Users line */}
               <polyline
-                points={chartData.map((data, index) => {
-                  const x = (index / (chartData.length - 1)) * 100;
-                  const y = 100 - (data.users / 500) * 100;
-                  return `${x}%,${y}%`;
-                }).join(' ')}
+                points={chartData
+                  .map((data, index) => {
+                    const x = (index / (chartData.length - 1)) * 100;
+                    const y = 100 - (data.users / 500) * 100;
+                    return `${x}%,${y}%`;
+                  })
+                  .join(" ")}
                 fill="none"
                 stroke="#EF4444"
                 strokeWidth="3"
@@ -330,30 +324,36 @@ export default function DashboardPage() {
             </svg>
 
             {/* Data points */}
-            <div className="absolute inset-0 flex justify-between items-end" style={{ height: 'calc(100% - 40px)' }}>
+            <div
+              className="absolute inset-0 flex justify-between items-end"
+              style={{ height: "calc(100% - 40px)" }}
+            >
               {chartData.map((data, index) => (
-                <div key={index} className="flex-1 flex flex-col items-center justify-end h-full relative">
+                <div
+                  key={index}
+                  className="flex-1 flex flex-col items-center justify-end h-full relative"
+                >
                   {/* Posts point */}
                   <div
                     className="absolute w-3 h-3 bg-blue-500 rounded-full border-2 border-white shadow-md hover:scale-150 transition-transform cursor-pointer group"
-                    style={{ 
+                    style={{
                       bottom: `${(data.posts / 500) * 100}%`,
-                      left: '50%',
-                      transform: 'translateX(-50%)'
+                      left: "50%",
+                      transform: "translateX(-50%)",
                     }}
                   >
                     <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
                       Bài đăng: {data.posts}
                     </span>
                   </div>
-                  
+
                   {/* Users point */}
                   <div
                     className="absolute w-3 h-3 bg-red-500 rounded-full border-2 border-white shadow-md hover:scale-150 transition-transform cursor-pointer group"
-                    style={{ 
+                    style={{
                       bottom: `${(data.users / 500) * 100}%`,
-                      left: '50%',
-                      transform: 'translateX(-50%)'
+                      left: "50%",
+                      transform: "translateX(-50%)",
                     }}
                   >
                     <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
@@ -388,7 +388,9 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Latest Posts */}
         <div className="bg-white rounded-xl shadow-sm p-6">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">Bài đăng mới nhất</h2>
+          <h2 className="text-xl font-semibold text-gray-800 mb-4">
+            Bài đăng mới nhất
+          </h2>
           <div className="space-y-4">
             {latestPosts.map((post) => (
               <div
@@ -413,80 +415,107 @@ export default function DashboardPage() {
 
         {/* Priority Alerts */}
         <div className="bg-white rounded-xl shadow-sm p-6">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">Cảnh báo ưu tiên</h2>
+          <h2 className="text-xl font-semibold text-gray-800 mb-4">
+            Cảnh báo ưu tiên
+          </h2>
           <div className="space-y-4">
             {priorityAlerts.length === 0 ? (
-              <p className="text-gray-500 text-center py-8">Không có cảnh báo nào</p>
+              <p className="text-gray-500 text-center py-8">
+                Không có cảnh báo nào
+              </p>
             ) : (
               priorityAlerts.map((alert) => (
-              <div
-                key={alert.id}
-                className={`p-4 rounded-lg border-l-4 transition-all ${
-                  alert.status === 'resolved'
-                    ? 'bg-green-50 border-green-500 opacity-60'
-                    : alert.severity === 'high'
-                    ? 'bg-red-50 border-red-500'
-                    : 'bg-yellow-50 border-yellow-500'
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-2">
-                      <span className="text-xl">
-                        {alert.status === 'resolved' ? '✅' : alert.type === 'report' ? '⚠️' : '🔒'}
-                      </span>
-                      <span
-                        className={`text-xs font-semibold px-2 py-1 rounded ${
-                          alert.status === 'resolved'
-                            ? 'bg-green-200 text-green-800'
-                            : alert.severity === 'high'
-                            ? 'bg-red-200 text-red-800'
-                            : 'bg-yellow-200 text-yellow-800'
+                <div
+                  key={alert.id}
+                  className={`p-4 rounded-lg border-l-4 transition-all ${
+                    alert.status === "resolved"
+                      ? "bg-green-50 border-green-500 opacity-60"
+                      : alert.severity === "high"
+                      ? "bg-red-50 border-red-500"
+                      : "bg-yellow-50 border-yellow-500"
+                  }`}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-2 mb-2">
+                        <span className="text-xl">
+                          {alert.status === "resolved"
+                            ? "✅"
+                            : alert.type === "report"
+                            ? "⚠️"
+                            : "🔒"}
+                        </span>
+                        <span
+                          className={`text-xs font-semibold px-2 py-1 rounded ${
+                            alert.status === "resolved"
+                              ? "bg-green-200 text-green-800"
+                              : alert.severity === "high"
+                              ? "bg-red-200 text-red-800"
+                              : "bg-yellow-200 text-yellow-800"
+                          }`}
+                        >
+                          {alert.status === "resolved"
+                            ? "Đã xử lý"
+                            : alert.status === "processing"
+                            ? "Đang xử lý..."
+                            : alert.severity === "high"
+                            ? "Cao"
+                            : "Trung bình"}
+                        </span>
+                      </div>
+                      <p
+                        className={`font-medium ${
+                          alert.status === "resolved"
+                            ? "text-gray-600 line-through"
+                            : "text-gray-900"
                         }`}
                       >
-                        {alert.status === 'resolved' 
-                          ? 'Đã xử lý' 
-                          : alert.status === 'processing'
-                          ? 'Đang xử lý...'
-                          : alert.severity === 'high' 
-                          ? 'Cao' 
-                          : 'Trung bình'}
-                      </span>
+                        {alert.message}
+                      </p>
+                      <p className="text-sm text-gray-600 mt-1">
+                        🕒 {alert.time}
+                      </p>
                     </div>
-                    <p className={`font-medium ${alert.status === 'resolved' ? 'text-gray-600 line-through' : 'text-gray-900'}`}>
-                      {alert.message}
-                    </p>
-                    <p className="text-sm text-gray-600 mt-1">🕒 {alert.time}</p>
+
+                    {(!alert.status || alert.status === "pending") && (
+                      <button
+                        onClick={() => handleProcessAlert(alert.id)}
+                        className="ml-4 px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition-colors font-medium whitespace-nowrap"
+                      >
+                        Xử lý
+                      </button>
+                    )}
+
+                    {alert.status === "processing" && (
+                      <div className="ml-4 px-3 py-1 flex items-center space-x-2">
+                        <div className="animate-spin w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full"></div>
+                        <span className="text-sm text-gray-600 whitespace-nowrap">
+                          Đang xử lý...
+                        </span>
+                      </div>
+                    )}
+
+                    {alert.status === "resolved" && (
+                      <div className="ml-4 px-3 py-1 text-sm text-green-600 font-medium whitespace-nowrap">
+                        ✓ Hoàn tất
+                      </div>
+                    )}
                   </div>
-                  
-                  {(!alert.status || alert.status === 'pending') && (
-                    <button 
-                      onClick={() => handleProcessAlert(alert.id)}
-                      className="ml-4 px-3 py-1 bg-red-500 text-white text-sm rounded hover:bg-red-600 transition-colors font-medium whitespace-nowrap"
-                    >
-                      Xử lý
-                    </button>
-                  )}
-                  
-                  {alert.status === 'processing' && (
-                    <div className="ml-4 px-3 py-1 flex items-center space-x-2">
-                      <div className="animate-spin w-4 h-4 border-2 border-red-500 border-t-transparent rounded-full"></div>
-                      <span className="text-sm text-gray-600 whitespace-nowrap">Đang xử lý...</span>
-                    </div>
-                  )}
-                  
-                  {alert.status === 'resolved' && (
-                    <div className="ml-4 px-3 py-1 text-sm text-green-600 font-medium whitespace-nowrap">
-                      ✓ Hoàn tất
-                    </div>
-                  )}
                 </div>
-              </div>
               ))
             )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+// Wrap the component with AdminProtectedRoute
+export default function ProtectedAdminDashboard() {
+  return (
+    <AdminProtectedRoute>
+      <DashboardPage />
+    </AdminProtectedRoute>
   );
 }
