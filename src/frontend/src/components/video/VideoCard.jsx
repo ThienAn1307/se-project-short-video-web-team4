@@ -57,11 +57,6 @@ export default function VideoCard({
   // Sync follow status from data to context on mount/update
   useEffect(() => {
     if (data.userId && data.isFollowing !== undefined) {
-      console.log('🔄 VideoCard - Syncing follow status to context:', {
-        userId: data.userId,
-        isFollowing: data.isFollowing,
-        videoId: data.id
-      });
       setUserFollowStatus(data.userId, data.isFollowing);
     }
   }, [data.userId, data.isFollowing, setUserFollowStatus]);
@@ -71,28 +66,23 @@ export default function VideoCard({
     setIsLiked(data.isLiked || false);
     setIsSaved(data.isSaved || false);
     setLocalLikes(data.likes);
-    setLocalSaves(data.saves_count || 0);
+    setLocalSaves(data.saves || 0);
+    // Use data.comments first (from page mapping), fallback to data.comments_count
+    const commentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+    setLocalComments(commentsCount);
   }, [
     data.isLiked,
     data.isSaved,
     data.likes,
-    data.saves_count,
+    data.saves,
+    data.comments,
+    data.comments_count,
     data.id,
   ]);
 
-  // Khởi tạo localComments từ CommentsContext thay vì data.comments
-  const getTotalCommentCount = () => {
-    const comments = getComments(data.id);
-    let total = comments.length;
-    comments.forEach((comment) => {
-      if (comment.replies) {
-        total += comment.replies.length;
-      }
-    });
-    return total;
-  };
-
-  const [localComments, setLocalComments] = useState(getTotalCommentCount());
+  // Initialize localComments from backend data instead of localStorage
+  const initialCommentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+  const [localComments, setLocalComments] = useState(initialCommentsCount);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [editTitle, setEditTitle] = useState(data.title || "");
@@ -287,11 +277,8 @@ export default function VideoCard({
       return;
     }
 
-    console.log('👉 VideoCard - Toggling follow for userId:', targetUserId, 'Current status:', isFollowing);
-
     try {
       const result = await toggleFollow(targetUserId);
-      console.log('✅ VideoCard - Follow toggled successfully:', result);
     } catch (error) {
       console.error("Lỗi follow:", error);
     }

@@ -75,29 +75,44 @@ class InteractionsService {
   }
 
   // comment
-  static async createComment(userId, postId, text, app, session = null) {
+  static async createComment(userId, postId, text, app, parentCommentId = null, session = null) {
     const opts = session ? { session } : {};
 
     const video = await Video.findById(postId).lean();
     if (!video) throw new Error("Post not found");
 
     // Use correct Comment schema fields
-    const comment = await Comment.create(
-      [
-        {
-          user_id: userId,
-          video_id: postId,
-          content: text,
-        },
-      ],
-      opts
-    );
+    const commentData = {
+      user_id: userId,
+      video_id: postId,
+      content: text,
+    };
+    
+    // Add parent_id if this is a reply
+    if (parentCommentId) {
+      commentData.parent_id = parentCommentId;
+      console.log('📝 Creating reply with parent_id:', parentCommentId);
+    } else {
+      console.log('📝 Creating parent comment (no parent_id)');
+    }
+    
+    const comment = await Comment.create([commentData], opts);
 
-    await Video.updateOne(
-      { _id: postId },
-      { $inc: { comments_count: 1 } },
-      opts
-    );
+    // Only increment video's comments_count for parent comments, not replies
+    if (!parentCommentId) {
+      await Video.updateOne(
+        { _id: postId },
+        { $inc: { comments_count: 1 } },
+        opts
+      );
+    } else {
+      // Increment parent comment's replies_count
+      await Comment.updateOne(
+        { _id: parentCommentId },
+        { $inc: { replies_count: 1 } },
+        opts
+      );
+    }
 
     // do not notify self
     if (String(video.user_id) !== String(userId)) {
@@ -113,11 +128,103 @@ class InteractionsService {
     return comment[0];
   }
 
-  static async getComments(postId, limit = 20, cursor = null) {
+  static async getComments(postId, limit = 20, cursor = null, userId = null) {
     const query = { video_id: postId, is_deleted: false };
     if (cursor) query.createdAt = { $lt: cursor };
 
-    return Comment.find(query).sort({ createdAt: -1 }).limit(limit);
+    const comments = await Comment.find(query).sort({ createdAt: -1 }).limit(limit);
+
+    // If user is logged in, check which comments they have liked
+    if (userId && comments.length > 0) {
+      const commentIds = comments.map(c => c._id);
+      
+      // Batch check likes
+      const userLikes = await Like.find({
+        user_id: parseInt(userId),
+        target_type: "comment",
+        target_id: { $in: commentIds }
+      });
+      
+      const likedCommentIds = new Set(
+        userLikes.map(like => like.target_id.toString())
+      );
+      
+      // Enrich comments with isLiked status
+      return comments.map(comment => {
+        const commentObj = comment.toObject ? comment.toObject() : comment;
+        return {
+          ...commentObj,
+          isLiked: likedCommentIds.has(comment._id.toString())
+        };
+      });
+    }
+    
+    // Not logged in - return comments without isLiked
+    return comments.map(comment => {
+      const commentObj = comment.toObject ? comment.toObject() : comment;
+      return {
+        ...commentObj,
+        isLiked: false
+      };
+    });
+  }
+
+  // like comment
+  static async likeComment(userId, commentId, session = null) {
+    const opts = session ? { session } : {};
+
+    try {
+      const comment = await Comment.findById(commentId);
+      if (!comment) throw new Error("Comment not found");
+
+      // Create like record
+      await Like.create(
+        [
+          {
+            user_id: userId,
+            target_type: "comment",
+            target_id: commentId,
+          },
+        ],
+        opts
+      );
+
+      // Increment comment's likes_count
+      await Comment.updateOne(
+        { _id: commentId },
+        { $inc: { likes_count: 1 } },
+        opts
+      );
+
+      return true;
+    } catch (err) {
+      if (err.code === 11000) return false; // already liked
+      throw err;
+    }
+  }
+
+  // unlike comment
+  static async unlikeComment(userId, commentId, session = null) {
+    const opts = session ? { session } : {};
+    
+    const removed = await Like.findOneAndDelete(
+      {
+        user_id: userId,
+        target_type: "comment",
+        target_id: commentId,
+      },
+      opts
+    );
+
+    if (removed) {
+      await Comment.updateOne(
+        { _id: commentId },
+        { $inc: { likes_count: -1 } },
+        opts
+      );
+    }
+
+    return !!removed;
   }
 
   // follow
