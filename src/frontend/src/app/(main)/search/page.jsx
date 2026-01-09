@@ -2,8 +2,9 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, Suspense, useEffect } from "react";
 import { useAuth } from "../../../context/AuthContext";
-import { ArrowLeft, Loader2, PlayCircle, Flame } from "lucide-react";
+import { ArrowLeft, Loader2, PlayCircle, Flame, History, Lock } from "lucide-react";
 import { searchService } from "../../../services/searchService";
+import { userService } from "../../../services/userService";
 import VideoCard from "../../../components/video/VideoCard";
 
 function SearchContent() {
@@ -24,14 +25,23 @@ function SearchContent() {
 
   // --- FETCH DATA ---
   useEffect(() => {
-    if (!query) return;
+    if (activeTab === 'watched' && !user) return;
 
     const fetchData = async () => {
       if (viewMode === 'feed' && data.videos.length > 0) return;
       
       setLoading(true);
       try {
-        if (query) {
+        // CASE 1: Lấy lịch sử xem (Tab Đã xem)
+        if (activeTab === 'watched') {
+            setIsTrending(false);
+            const res = await userService.getWatchHistory(1, 20);
+            if (res.success) {
+                setData({ videos: res.data.videos || [], users: [] });
+            }
+        }
+        // CASE 2: Có từ khóa tìm kiếm
+        else if (query) {
             setIsTrending(false);
             let type = "all";
             if (activeTab === "users") type = "user";
@@ -42,6 +52,7 @@ function SearchContent() {
                 setData(res.data); 
             }
         } 
+        // CASE 3: Mặc định (Trending)
         else {
             setIsTrending(true);
             const res = await searchService.getTrending(20);
@@ -60,7 +71,7 @@ function SearchContent() {
     };
 
     fetchData();
-  }, [query, activeTab, viewMode]);
+  }, [query, activeTab, viewMode, user]);
 
   // --- HÀM HELPER XỬ LÝ DATA ---
   const transformVideoData = (video) => {
@@ -92,14 +103,14 @@ function SearchContent() {
 
     return {
       id: video._id || video.id,
-      userId: video.user_id || video.user?._id,
+      userId: authorId,
       title: video.title || "Untitled Video",
-      views: video.views_count || video.view_count || 0,
+      views: video.views_count || video.view_count || video.views || 0,
       videoUrl: videoUrl,
       imageUrl: thumbnailUrl || (isPhotoMode && video.images[0]?.url) || "",
       images: video.images || [],
-      username: video.user?.username || "user", 
-      avatarUrl: video.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.user_id}`,
+      username: author.username || "User", 
+      avatarUrl: authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${authorId || 'guest'}`,
       caption: video.description || "",
       music: video.music || "Original sound",
       likes: video.likes_count || 0,
@@ -109,12 +120,14 @@ function SearchContent() {
       isLiked: video.is_liked || false,
       isSaved: video.is_saved || false,
       isFollowing: false,
+      watchProgress: video.watch_progress || null 
     };
   };
 
   const handleVideoClick = (index) => {
+    const contextParam = activeTab === 'watched' ? '&context=history' : '';
     const queryParam = query ? `q=${encodeURIComponent(query)}&` : ""; 
-    router.push(`/search?${queryParam}view=feed&index=${index}`);
+    router.push(`/search?${queryParam}view=feed&index=${index}${contextParam}`);
   };
 
   const handleBackToGrid = () => {
@@ -152,10 +165,10 @@ function SearchContent() {
             </button>
             <div className="flex flex-col">
                 <p className="text-xs text-gray-500">
-                    {query ? "Kết quả tìm kiếm cho" : "Đang xem"}
+                    {activeTab === 'watched' ? "Lịch sử xem" : (query ? "Kết quả tìm kiếm cho" : "Đang xem")}
                 </p>
                 <p className="text-sm font-bold text-gray-900 max-w-[200px] truncate">
-                    {query ? `"${query}"` : "Video thịnh hành"}
+                    {activeTab === 'watched' ? "Video đã xem" : (query ? `"${query}"` : "Video thịnh hành")}
                 </p>
             </div>
         </div>
@@ -196,7 +209,9 @@ function SearchContent() {
               <ArrowLeft size={24} />
             </button>
             <h1 className="text-lg md:text-xl font-bold truncate flex items-center gap-2">
-               {query ? (
+               {activeTab === 'watched' ? (
+                 <><History className="text-gray-700" size={24} /> Đã xem</>
+               ) : query ? (
                  <>Kết quả cho: <span className="text-gray-500">"{query}"</span></>
                ) : (
                  <><Flame className="text-red-500" size={24} fill="currentColor" /> Xu hướng</>
@@ -206,23 +221,33 @@ function SearchContent() {
       </header>
 
       <main className="mt-6 px-4 md:px-8 lg:px-10 max-w-7xl mx-auto pb-10">
-        {query && (
-            <div className="flex gap-8 border-b border-gray-200 mb-6 text-sm font-semibold">
-            {['top', 'users', 'videos'].map(tab => (
-                <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`pb-2 capitalize transition-colors ${
-                        activeTab === tab 
-                        ? 'border-b-2 border-black text-black' 
-                        : 'text-gray-500 hover:text-gray-800'
-                    }`}
-                >
-                    {tab === 'top' ? 'Tất Cả' : tab === 'users' ? 'Tài khoản' : 'Video'}
-                </button>
-            ))}
-            </div>
-        )}
+        <div className="flex gap-8 border-b border-gray-200 mb-6 text-sm font-semibold overflow-x-auto no-scrollbar">
+            {['top', 'users', 'videos', 'watched'].map(tab => {
+                let label = "Tất Cả";
+                if(tab === 'users') label = "Tài khoản";
+                if(tab === 'videos') label = "Video";
+                if(tab === 'watched') label = "Đã xem";
+
+                if (!query && (tab === 'users' || tab === 'videos' || tab === 'top')) {
+                   if (tab === 'top') label = "Xu hướng"; 
+                   else return null; 
+                }
+
+                return (
+                    <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        className={`pb-2 capitalize transition-colors whitespace-nowrap ${
+                            activeTab === tab 
+                            ? 'border-b-2 border-black text-black' 
+                            : 'text-gray-500 hover:text-gray-800'
+                        }`}
+                    >
+                        {label}
+                    </button>
+                )
+            })}
+        </div>
 
         {loading ? (
           <div className="flex justify-center py-10">
@@ -230,7 +255,71 @@ function SearchContent() {
           </div>
         ) : (
           <div className="space-y-8">
-             {query && (activeTab === 'top' || activeTab === 'users') && data.users && data.users.length > 0 && (
+             
+             {/* --- VIEW: WATCH HISTORY (YÊU CẦU ĐĂNG NHẬP) --- */}
+             {activeTab === 'watched' && (
+                !user ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-500 bg-gray-50 rounded-lg border border-dashed border-gray-200">
+                        <Lock size={48} className="mb-4 text-gray-300" />
+                        <p className="font-semibold text-lg text-gray-700">Đăng nhập để xem lịch sử</p>
+                        <p className="text-sm mb-6">Quản lý và xem lại các video bạn đã xem</p>
+                        <button 
+                            onClick={() => router.push('/login')}
+                            className="px-6 py-2 bg-[#FE2C55] text-white rounded-md font-semibold hover:bg-[#e62a4d] transition-colors"
+                        >
+                            Đăng nhập ngay
+                        </button>
+                    </div>
+                ) : data.videos.length === 0 ? (
+                    <div className="text-center py-20 text-gray-500">
+                        <History size={48} className="mx-auto mb-4 opacity-50" />
+                        <p>Bạn chưa xem video nào gần đây</p>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+                        {data.videos.map((video, index) => (
+                            <div 
+                              key={video._id || index} 
+                              className="relative aspect-[9/16] bg-gray-200 rounded-lg overflow-hidden cursor-pointer group"
+                              onClick={() => handleVideoClick(index)}
+                            >
+                              {video.thumbnail_url ? (
+                                <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                              ) : (
+                                 <video src={video.video_url} className="w-full h-full object-cover" />
+                              )}
+                              
+                              {/* Overlay Gradient */}
+                              <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors" />
+                              
+                              {/* Play Count */}
+                              <div className="absolute bottom-2 left-2 flex items-center gap-2 text-white drop-shadow">
+                                 <PlayCircle size={18} />
+                                 <span className="text-sm font-semibold">{video.views_count || 0}</span>
+                              </div>
+
+                              {/* [NEW] Watch Progress Bar (nếu có) */}
+                              {video.watch_progress && (
+                                  <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-600/50">
+                                      <div 
+                                        className="h-full bg-red-500" 
+                                        style={{ width: `${Math.min(video.watch_progress.percentage || 0, 100)}%` }} 
+                                      />
+                                  </div>
+                              )}
+                              
+                              {/* Title overlay cho History */}
+                              <div className="absolute bottom-8 left-2 right-2 text-white text-xs font-medium line-clamp-2 drop-shadow-md">
+                                  {video.title}
+                              </div>
+                            </div>
+                        ))}
+                    </div>
+                )
+             )}
+
+             {/* --- VIEW: SEARCH RESULTS - USERS --- */}
+             {query && (activeTab === 'top' || activeTab === 'users') && activeTab !== 'watched' && data.users && data.users.length > 0 && (
                <div className="space-y-4">
                  {activeTab === 'top' && <h3 className="font-bold text-lg">Tài khoản</h3>}
                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -249,7 +338,8 @@ function SearchContent() {
                </div>
              )}
 
-             {(activeTab === 'top' || activeTab === 'videos' || isTrending) && data.videos && data.videos.length > 0 && (
+             {/* --- VIEW: SEARCH RESULTS - VIDEOS & TRENDING --- */}
+             {(activeTab === 'top' || activeTab === 'videos' || isTrending) && activeTab !== 'watched' && data.videos && data.videos.length > 0 && (
                 <div className="space-y-4">
                   {(activeTab === 'top' && query) && <h3 className="font-bold text-lg">Video</h3>}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
@@ -270,6 +360,7 @@ function SearchContent() {
                              <span className="text-sm font-semibold">{video.views_count || 0}</span>
                           </div>
                           
+                          {/* Chỉ hiện tiêu đề khi là Trending để kích thích click */}
                           {isTrending && (
                               <div className="absolute bottom-8 left-2 right-2 text-white text-xs font-medium line-clamp-2 drop-shadow-md">
                                   {video.title}
@@ -281,7 +372,8 @@ function SearchContent() {
                 </div>
              )}
              
-             {(!data.videos?.length && !data.users?.length) && (
+             {/* EMPTY STATE */}
+             {activeTab !== 'watched' && (!data.videos?.length && !data.users?.length) && (
                <div className="text-center py-20 text-gray-500">
                   <p>{query ? `Không tìm thấy kết quả nào cho "${query}"` : "Chưa có video thịnh hành nào"}</p>
                </div>

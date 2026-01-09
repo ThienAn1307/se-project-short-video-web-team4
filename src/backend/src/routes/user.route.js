@@ -3,6 +3,12 @@ const router = express.Router();
 const UserController = require("../controllers/user.controller");
 const authMiddleware = require("../middlewares/auth.middleware");
 
+// GET /api/users/me/history - Xem lịch sử của chính mình (Protected)
+router.get("/users/me/history", authMiddleware, UserController.getMyWatchHistory);
+
+// POST /api/users/history - Lưu lịch sử xem (Protected)
+router.post("/users/history", authMiddleware, UserController.updateWatchHistory);
+
 // GET /api/users/search - Tìm kiếm user (Public)
 router.get("/users/search", UserController.searchUsers);
 
