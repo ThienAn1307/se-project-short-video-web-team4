@@ -69,7 +69,7 @@ const PostService = {
       throw new Error("Invalid post ID");
     }
 
-    const post = await Video.findById(postId);
+    const post = await Video.findById(postId).lean();
     if (!post) {
       return null;
     }
@@ -100,7 +100,64 @@ const PostService = {
     }
     // public videos can be viewed by anyone
 
-    return post;
+    // Enrich with user info
+    const User = require("../models/User_mysql");
+    const user = await User.findByPk(post.user_id, {
+      attributes: ["user_id", "username", "display_name", "avatar_url"],
+    });
+
+    // Enrich with likes, comments, shares count
+    const Like = require("../models/Like_mongo");
+    const Comment = require("../models/Comment_mongo");
+    
+    const [likesCount, commentsCount] = await Promise.all([
+      Like.countDocuments({
+        target_type: "video",
+        target_id: post._id,
+      }),
+      Comment.countDocuments({
+        video_id: post._id,
+        parent_id: null,
+        is_deleted: false,
+      }),
+    ]);
+
+    // Check if viewer has liked or saved this post
+    let isLiked = false;
+    let isSaved = false;
+    
+    if (viewerId) {
+      const [likeStatus, savedStatus] = await Promise.all([
+        Like.findOne({
+          target_type: "video",
+          target_id: post._id,
+          user_id: parseInt(viewerId),
+        }),
+        require("../models/Playlist_mongo").findOne({
+          user_id: parseInt(viewerId),
+          name: "Saved",
+          videos: post._id,
+        }),
+      ]);
+      
+      isLiked = !!likeStatus;
+      isSaved = !!savedStatus;
+    }
+
+    return {
+      ...post,
+      user: user ? {
+        id: user.user_id,
+        username: user.username,
+        full_name: user.display_name,
+        avatar: user.avatar_url,
+      } : null,
+      likes_count: likesCount,
+      comments_count: commentsCount,
+      shares_count: post.shares_count || 0,
+      is_liked: isLiked,
+      is_saved: isSaved,
+    };
   },
 
   // READ - Lấy tất cả bài đăng với phân trang
