@@ -249,6 +249,136 @@ const StudioService = {
       throw err;
     }
   },
+
+  /**
+   * Lấy tất cả bài đăng của user với filtering, search và pagination
+   * @param {number} userId - ID của user hiện tại
+   * @param {object} options - Filter và pagination options
+   */
+  async getPosts(userId, options = {}) {
+    try {
+      const {
+        page = 1,
+        limit = 20,
+        status,
+        privacy,
+        search = '',
+        sortBy = 'createdAt',
+        sortOrder = 'desc',
+      } = options;
+
+      // Build filter query
+      const filter = {
+        user_id: parseInt(userId),
+      };
+
+      // Filter by status
+      if (status) {
+        if (status === 'published') {
+          filter.is_published = true;
+          filter.is_deleted = false;
+          filter.$or = [
+            { scheduled_at: null },
+            { scheduled_at: { $lte: new Date() } },
+          ];
+        } else if (status === 'draft') {
+          filter.is_published = false;
+          filter.is_deleted = false;
+          filter.$or = [
+            { scheduled_at: null },
+            { scheduled_at: { $lte: new Date() } },
+          ];
+        } else if (status === 'scheduled') {
+          filter.is_published = false;
+          filter.scheduled_at = { $gt: new Date() };
+          filter.is_deleted = false;
+        } else if (status === 'deleted') {
+          filter.is_deleted = true;
+        }
+      } else {
+        // Default: show all including deleted ones
+        // We show everything for the user to manage
+      }
+
+      // Filter by privacy
+      if (privacy) {
+        filter.privacy = privacy;
+      }
+
+      // Search by title or description
+      if (search && search.trim()) {
+        filter.$or = [
+          { title: { $regex: search.trim(), $options: 'i' } },
+          { description: { $regex: search.trim(), $options: 'i' } },
+        ];
+      }
+
+      // Build sort object
+      const sortObject = {};
+      if (sortBy === 'views') {
+        sortObject.views_count = sortOrder === 'asc' ? 1 : -1;
+      } else if (sortBy === 'likes') {
+        sortObject.likes_count = sortOrder === 'asc' ? 1 : -1;
+      } else {
+        sortObject.createdAt = sortOrder === 'asc' ? 1 : -1;
+      }
+
+      // Execute query with pagination
+      const skip = (page - 1) * limit;
+      const [posts, total] = await Promise.all([
+        Video.find(filter)
+          .sort(sortObject)
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Video.countDocuments(filter),
+      ]);
+
+      // Enrich posts với thông tin likes và comments count
+      const enrichedPosts = await Promise.all(
+        posts.map(async (post) => {
+          const [likesCount, commentsCount] = await Promise.all([
+            Like.countDocuments({
+              target_type: 'video',
+              target_id: post._id,
+            }),
+            Comment.countDocuments({
+              video_id: post._id,
+              parent_id: null,
+              is_deleted: false,
+            }),
+          ]);
+
+          return {
+            ...post,
+            likes_count: likesCount,
+            comments_count: commentsCount,
+            // Determine status for frontend
+            status: post.is_deleted
+              ? 'deleted'
+              : post.scheduled_at && post.scheduled_at > new Date()
+              ? 'scheduled'
+              : post.is_published
+              ? 'published'
+              : 'draft',
+          };
+        })
+      );
+
+      return {
+        posts: enrichedPosts,
+        pagination: {
+          currentPage: page,
+          totalPages: Math.ceil(total / limit),
+          totalItems: total,
+          itemsPerPage: limit,
+        },
+      };
+    } catch (err) {
+      console.error("GET STUDIO POSTS ERROR:", err);
+      throw err;
+    }
+  },
 };
 
 module.exports = StudioService;

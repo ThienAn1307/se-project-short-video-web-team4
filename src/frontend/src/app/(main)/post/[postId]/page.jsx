@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { postService } from "../../../../services/postService";
 import { useAuth } from "../../../../context/AuthContext";
-import { Heart, MessageCircle, Share2, ArrowLeft, Edit } from "lucide-react";
+import { Heart, MessageCircle, Share2, ArrowLeft, Edit, X, AlertCircle } from "lucide-react";
 import ImageCarousel from "../../../../components/ImageCarousel";
 
 export default function PostDetailPage() {
@@ -13,18 +13,22 @@ export default function PostDetailPage() {
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // Edit modal state
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editFormData, setEditFormData] = useState({ title: "", description: "", privacy: "public" });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
 
   useEffect(() => {
     const fetchPost = async () => {
       try {
         setLoading(true);
         setError(null);
-        console.log("Fetching post:", params.postId);
         
         const response = await postService.getPostById(params.postId);
-        console.log("Post data:", response);
         
-        setPost(response.data);
+        setPost(response.data.data);
       } catch (err) {
         console.error("Error fetching post:", err);
         setError(err.response?.data?.message || err.message || "Lỗi tải bài đăng");
@@ -80,7 +84,14 @@ export default function PostDetailPage() {
       <header className="sticky top-0 bg-white z-20 border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
           <button
-            onClick={() => router.back()}
+            onClick={() => {
+              // If user owns this post, go to studio posts, otherwise go back
+              if (user && user.id === post?.user_id) {
+                router.push('/posts');
+              } else {
+                router.back();
+              }
+            }}
             className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
           >
             <ArrowLeft size={20} />
@@ -97,12 +108,12 @@ export default function PostDetailPage() {
             <div className="bg-black rounded-lg overflow-hidden aspect-[9/16] max-h-[80vh]">
               {/* Photo Mode: Nếu có images array, hiển thị carousel (hoặc single nếu chỉ 1 ảnh) */}
               {post.images && post.images.length > 0 ? (
-                <ImageCarousel images={post.images} alt={post.title} />
-              ) : post.video_url ? (
-                // Video Mode hoặc single image từ video_url
-                post.video_url.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
+                <ImageCarousel images={post.images.map(img => img.url)} alt={post.title} />
+              ) : post.video_url || post.thumbnail_url ? (
+                // Video Mode hoặc single image từ video_url/thumbnail_url
+                (post.video_url && post.video_url.match(/\.(jpg|jpeg|png|gif|webp)$/i)) || !post.video_url ? (
                   <img
-                    src={post.video_url}
+                    src={post.thumbnail_url || post.video_url}
                     alt={post.title}
                     className="w-full h-full object-contain"
                   />
@@ -124,7 +135,10 @@ export default function PostDetailPage() {
             {/* User Info */}
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-gray-200 rounded-full overflow-hidden">
+                <div 
+                  className="w-12 h-12 bg-gray-200 rounded-full overflow-hidden cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={() => post.user?.id && router.push(`/profile/${post.user.id}`)}
+                >
                   <img
                     src={post.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.user?.username || 'user'}`}
                     alt={post.user?.username}
@@ -132,13 +146,25 @@ export default function PostDetailPage() {
                   />
                 </div>
                 <div>
-                  <p className="font-bold text-gray-900">{post.user?.username || 'Unknown'}</p>
+                  <p 
+                    className="font-bold text-gray-900 cursor-pointer hover:underline"
+                    onClick={() => post.user?.id && router.push(`/profile/${post.user.id}`)}
+                  >
+                    {post.user?.username || 'Unknown'}
+                  </p>
                   <p className="text-sm text-gray-500">{post.user?.full_name || ''}</p>
                 </div>
               </div>
               {user && user.id === post.user_id ? (
                 <button 
-                  onClick={() => router.push(`/post/${post._id}/edit`)}
+                  onClick={() => {
+                    setEditFormData({
+                      title: post.title || "",
+                      description: post.description || "",
+                      privacy: post.privacy || "public"
+                    });
+                    setShowEditModal(true);
+                  }}
                   className="px-6 py-2 border border-gray-300 text-gray-700 font-semibold rounded hover:bg-gray-50 transition-colors flex items-center gap-2"
                 >
                   <Edit size={18} />
@@ -189,7 +215,7 @@ export default function PostDetailPage() {
             {/* Meta Info */}
             <div className="space-y-2 text-sm text-gray-600">
               <p>
-                <span className="font-medium">Danh mục:</span> {post.category_id || 'Không xác định'}
+                <span className="font-medium">Lượt xem:</span> {(post.views_count || 0).toLocaleString()}
               </p>
               {post.duration > 0 && (
                 <p>
@@ -197,23 +223,235 @@ export default function PostDetailPage() {
                 </p>
               )}
               <p>
-                <span className="font-medium">Trạng thái:</span> {post.is_public ? 'Công khai' : 'Riêng tư'}
+                <span className="font-medium">Quyền riêng tư:</span> {
+                  post.privacy === 'public' ? 'Công khai' : 
+                  post.privacy === 'followers' ? 'Người theo dõi' : 
+                  'Riêng tư'
+                }
               </p>
               <p>
-                <span className="font-medium">Ngày đăng:</span> {new Date(post.createdAt).toLocaleDateString('vi-VN')}
+                <span className="font-medium">Ngày đăng:</span> {new Date(post.createdAt).toLocaleDateString('vi-VN', { 
+                  year: 'numeric', 
+                  month: 'long', 
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })}
               </p>
-            </div>
-
-            {/* Success Message */}
-            <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-green-800 font-medium">🎉 Bài đăng đã được tạo thành công!</p>
-              <p className="text-sm text-green-700 mt-1">
-                Bạn có thể chia sẻ bài đăng này hoặc tiếp tục khám phá nội dung khác.
-              </p>
+              {post.music && (
+                <p>
+                  <span className="font-medium">Nhạc nền:</span> {post.music}
+                </p>
+              )}
             </div>
           </div>
         </div>
       </main>
+
+      {/* Edit Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+              <h3 className="text-xl font-bold text-gray-900">Chỉnh sửa bài đăng</h3>
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setSaveError(null);
+                }}
+                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-4">
+              {/* Warning */}
+              <div className="flex items-start gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
+                <div className="text-sm">
+                  <p className="font-medium text-blue-900">Lưu ý về chỉnh sửa</p>
+                  <p className="text-blue-700 mt-1">
+                    Bạn chỉ có thể chỉnh sửa <strong>tiêu đề và mô tả</strong> tối đa 3 lần. 
+                    Còn lại: <strong>{Math.max(0, 3 - (post?.edit_count || 0))}</strong> lần.
+                    <br />
+                    <strong>Quyền riêng tư</strong> có thể thay đổi không giới hạn.
+                  </p>
+                </div>
+              </div>
+
+              {/* Error Message */}
+              {saveError && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-red-800 text-sm">{saveError}</p>
+                </div>
+              )}
+
+              {/* Form */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  
+                  if (!editFormData.title.trim()) {
+                    setSaveError("Tiêu đề không được để trống");
+                    return;
+                  }
+                  
+                  if (editFormData.title.length > 200) {
+                    setSaveError("Tiêu đề không được vượt quá 200 ký tự");
+                    return;
+                  }
+                  
+                  try {
+                    setSaving(true);
+                    setSaveError(null);
+                    
+                    // Check if title or description changed
+                    const titleChanged = editFormData.title.trim() !== (post.title || "");
+                    const descriptionChanged = editFormData.description.trim() !== (post.description || "");
+                    const privacyChanged = editFormData.privacy !== (post.privacy || "public");
+                    
+                    // Check if user is trying to edit title/description but has no quota left
+                    if ((titleChanged || descriptionChanged) && (post.edit_count || 0) >= 3) {
+                      setSaveError("Bạn đã hết lượt chỉnh sửa tiêu đề và mô tả (3/3 lần). Chỉ có thể thay đổi quyền riêng tư.");
+                      setSaving(false);
+                      return;
+                    }
+                    
+                    // Prepare update data
+                    const updateData = {};
+                    
+                    // Privacy can always be changed (doesn't count toward edit limit)
+                    if (privacyChanged) {
+                      updateData.privacy = editFormData.privacy;
+                    }
+                    
+                    // Only include title and description if changed AND user still has edit quota
+                    if ((post.edit_count || 0) < 3) {
+                      if (titleChanged) {
+                        updateData.title = editFormData.title.trim();
+                      }
+                      if (descriptionChanged) {
+                        updateData.description = editFormData.description.trim();
+                      }
+                    }
+                    
+                    // If nothing changed, don't call API
+                    if (Object.keys(updateData).length === 0) {
+                      setSaveError("Không có thay đổi nào để lưu.");
+                      setSaving(false);
+                      return;
+                    }
+                    
+                    const result = await postService.updatePost(post._id, updateData);
+                    
+                    // Update local state - only increment edit_count if title/description changed
+                    const newEditCount = (titleChanged || descriptionChanged) 
+                      ? (post.edit_count || 0) + 1 
+                      : (post.edit_count || 0);
+                    
+                    setPost(prev => ({
+                      ...prev,
+                      title: result.data?.title || updateData.title || prev.title,
+                      description: result.data?.description || updateData.description || prev.description,
+                      privacy: result.data?.privacy || updateData.privacy || prev.privacy,
+                      edit_count: result.data?.edit_count || newEditCount,
+                    }));
+                    
+                    setShowEditModal(false);
+                    setSaveError(null);
+                  } catch (err) {
+                    console.error("Error updating post:", err);
+                    setSaveError(err.response?.data?.message || "Lỗi cập nhật bài đăng");
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="space-y-4"
+              >
+                {/* Title */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Tiêu đề <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editFormData.title}
+                    onChange={(e) => setEditFormData(prev => ({ ...prev, title: e.target.value }))}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent outline-none"
+                    placeholder="Nhập tiêu đề bài đăng..."
+                    maxLength={200}
+                    disabled={saving}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    {editFormData.title.length}/200 ký tự
+                  </p>
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Mô tả
+                  </label>
+                  <textarea
+                    value={editFormData.description}
+                    onChange={(e) => setEditFormData(prev => ({ ...prev, description: e.target.value }))}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent outline-none resize-none"
+                    placeholder="Thêm mô tả cho bài đăng..."
+                    rows={5}
+                    maxLength={5000}
+                    disabled={saving}
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    {editFormData.description.length}/5000 ký tự
+                  </p>
+                </div>
+
+                {/* Privacy */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Quyền riêng tư
+                  </label>
+                  <select
+                    value={editFormData.privacy}
+                    onChange={(e) => setEditFormData(prev => ({ ...prev, privacy: e.target.value }))}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent outline-none"
+                    disabled={saving}
+                  >
+                    <option value="public">Mọi người</option>
+                    <option value="followers">Người theo dõi</option>
+                    <option value="private">Riêng tư</option>
+                  </select>
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowEditModal(false);
+                      setSaveError(null);
+                    }}
+                    className="flex-1 px-6 py-2.5 border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                    disabled={saving}
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 px-6 py-2.5 bg-[#FE2C55] text-white font-semibold rounded-lg hover:bg-[#FE2C55]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={saving}
+                  >
+                    {saving ? "Đang lưu..." : "Lưu thay đổi"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

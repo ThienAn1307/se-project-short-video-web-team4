@@ -19,4 +19,11 @@ router.get(
   StudioController.getRecentComments
 );
 
+// GET /api/studio/posts - Lấy tất cả bài đăng với filtering và search
+router.get(
+  "/studio/posts",
+  authMiddleware,
+  StudioController.getPosts
+);
+
 module.exports = router;
