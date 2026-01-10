@@ -87,7 +87,6 @@ class InteractionsService {
     let mentionedUserIds = [];
     
     if (mentions.length > 0) {
-       // Tìm trong MySQL bảng Users
        const users = await User.findAll({
            where: { username: mentions },
            attributes: ['user_id']
@@ -153,12 +152,9 @@ class InteractionsService {
       }
     }
 
-    // B. Báo cho chủ COMMENT GỐC (Nếu đây là Reply) [MỚI THÊM]
     if (parentCommentId) {
         const parentComment = await Comment.findById(parentCommentId);
-        // Nếu comment cha tồn tại VÀ người trả lời không phải là chính chủ comment cha
         if (parentComment && String(parentComment.user_id) !== String(userId)) {
-             // Đừng báo trùng: Nếu chủ video cũng là chủ comment cha thì ở bước A đã báo rồi -> Tuỳ logic, thường vẫn báo riêng "đã trả lời bạn"
              await NotificationService.notifyReply(
                 parentComment.user_id,
                 userId,
@@ -168,10 +164,8 @@ class InteractionsService {
         }
     }
 
-    // C. Báo cho người được MENTION [MỚI THÊM]
     if (mentionedUserIds.length > 0) {
         for (const mUserId of mentionedUserIds) {
-            // Không báo nếu tự mention chính mình
             if (String(mUserId) !== String(userId)) {
                 await NotificationService.notifyMentionInComment(
                     mUserId,
@@ -284,9 +278,9 @@ class InteractionsService {
       //trigger like cmt
       if (comment.user_id.toString() !== userId.toString()) {
          await NotificationService.notifyCommentLike(
-            comment.user_id, // Chủ comment
-            userId,          // Người like
-            comment.video_id, // ID video để chuyển hướng
+            comment.user_id, 
+            userId,         
+            comment.video_id, 
             comment._id,
             app
          );

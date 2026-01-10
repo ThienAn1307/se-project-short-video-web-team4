@@ -40,7 +40,6 @@ export function NotificationProvider({ children }) {
     
     if (rawDate) {
         try {
-            // Kiểm tra xem chuỗi ngày có hợp lệ không trước khi format
             const dateObj = new Date(rawDate);
             if (!isNaN(dateObj.getTime())) {
                 timeDisplay = formatDistanceToNow(dateObj, { addSuffix: true, locale: vi });
