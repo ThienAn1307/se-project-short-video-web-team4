@@ -33,9 +33,13 @@ const setupAssociations = () => {
   Block.belongsTo(User, { as: "blocker", foreignKey: "blocker_id" });
   Block.belongsTo(User, { as: "blockedUser", foreignKey: "blocked_id" });
 
-  // User - Notification
+  // User - Notification (Người nhận)
   User.hasMany(Notification, { foreignKey: "user_id" });
   Notification.belongsTo(User, { foreignKey: "user_id" });
+
+  // User - Notification (Người gửi/Actor)
+  User.hasMany(Notification, { as: "actions", foreignKey: "actor_id" });
+  Notification.belongsTo(User, { as: "actor", foreignKey: "actor_id" });
 
   // User - Report
   User.hasMany(Report, { as: "reports", foreignKey: "reporter_id" });
