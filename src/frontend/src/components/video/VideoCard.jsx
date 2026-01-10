@@ -658,36 +658,9 @@ export default function VideoCard({
               </h3>
               {/* Title - Bold and larger */}
               {data.title && (
-                <div className="flex items-start gap-2 mb-1">
-                  <h4 className="font-bold text-base drop-shadow-md line-clamp-2 flex-1">
-                    {data.title}
-                  </h4>
-                  {/* Edit & Delete buttons - Only show for video owner */}
-                  {currentUser && data.userId && String(currentUser.id) === String(data.userId) && (
-                    <div className="flex gap-1 flex-shrink-0">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsEditOpen(true);
-                        }}
-                        className="p-1.5 bg-black/50 hover:bg-black/70 rounded-full transition-all"
-                        title="Chỉnh sửa"
-                      >
-                        <Edit2 size={14} />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsDeleteOpen(true);
-                        }}
-                        className="p-1.5 bg-black/50 hover:bg-red-600/80 rounded-full transition-all"
-                        title="Xóa"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <h4 className="font-bold text-base drop-shadow-md line-clamp-2 mb-1">
+                  {data.title}
+                </h4>
               )}
               {/* Caption/Description - Normal weight and smaller */}
               {data.caption && (
@@ -1047,11 +1020,22 @@ export default function VideoCard({
                     // Check if title or caption changed
                     const titleChanged = editTitle !== (data.title || "");
                     const captionChanged = editCaption !== (data.caption || "");
+                    const privacyChanged = editPrivacy !== (data.privacy || "public");
+                    
+                    // Check if user is trying to edit title/caption but has no quota left
+                    if ((titleChanged || captionChanged) && editCount >= 3) {
+                      alert("⚠️ Bạn đã hết lượt chỉnh sửa tiêu đề và mô tả (3/3 lần). Chỉ có thể thay đổi quyền riêng tư.");
+                      setIsSaving(false);
+                      return;
+                    }
                     
                     // Prepare update data
-                    const updateData = {
-                      privacy: editPrivacy,
-                    };
+                    const updateData = {};
+                    
+                    // Privacy can always be changed (doesn't count toward edit limit)
+                    if (privacyChanged) {
+                      updateData.privacy = editPrivacy;
+                    }
                     
                     // Only include title and caption if changed AND user still has edit quota
                     if (editCount < 3) {
@@ -1062,7 +1046,13 @@ export default function VideoCard({
                         updateData.description = editCaption;
                       }
                     }
-                    // If editCount >= 3, only privacy will be updated
+                    
+                    // If nothing changed, don't call API
+                    if (Object.keys(updateData).length === 0) {
+                      alert("ℹ️ Không có thay đổi nào để lưu.");
+                      setIsSaving(false);
+                      return;
+                    }
                     
                     // Call API
                     const result = await videoService.updateVideo(data.id, updateData);

@@ -18,7 +18,7 @@ router.get("/trending/posts", PostController.getTrendingPosts);
 router.get("/user/:userId", PostController.getUserPosts);
 
 // Lấy chi tiết một bài đăng - Phải đứng sau các route có path cụ thể
-router.get("/:postId", PostController.getPostById);
+router.get("/:postId", authMiddleware.optionalAuth, PostController.getPostById);
 
 // Protected routes (cần auth)
 // Tạo bài đăng mới

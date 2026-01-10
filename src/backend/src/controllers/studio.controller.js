@@ -84,6 +84,47 @@ const StudioController = {
       });
     }
   },
+
+  // GET /api/studio/posts - Lấy tất cả bài đăng với filtering, search và pagination
+  async getPosts(req, res) {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const userId = req.user.id;
+      const {
+        page = 1,
+        limit = 20,
+        status, // 'published', 'draft', 'scheduled'
+        privacy, // 'public', 'followers', 'private'
+        search = '',
+        sortBy = 'createdAt', // 'createdAt', 'views', 'likes'
+        sortOrder = 'desc', // 'asc', 'desc'
+      } = req.query;
+
+      const result = await StudioService.getPosts(userId, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        status,
+        privacy,
+        search,
+        sortBy,
+        sortOrder,
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      console.error("GET STUDIO POSTS ERROR:", err);
+      res.status(500).json({
+        success: false,
+        message: err.message || "Internal server error",
+      });
+    }
+  },
 };
 
 module.exports = StudioController;
