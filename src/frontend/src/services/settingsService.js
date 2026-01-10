@@ -221,4 +221,15 @@ export const settingsService = {
     const response = await axiosClient.delete("/users/account");
     return response.data;
   },
+
+  /**
+   * Cập nhật thông tin chi tiết hồ sơ
+   * @param {number} userId
+   * @param {Object} data - { full_name, phone_number, birth_date, gender, address, ... }
+   */
+  updateProfileDetails: async (userId, data) => {
+    // Gọi reuse endpoint cập nhật user hiện có
+    const response = await axiosClient.put(`/users/${userId}`, data);
+    return response.data;
+  },
 };
