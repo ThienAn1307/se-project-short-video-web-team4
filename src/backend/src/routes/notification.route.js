@@ -8,8 +8,10 @@ const authMiddleware =
 
 router.use(authMiddleware);
 
+router.get("/unread/count", notificationController.getUnreadCount);
 router.get("/", notificationController.getNotifications);
 router.put("/:id/read", notificationController.markAsRead);
 router.put("/read-all", notificationController.markAllAsRead);
+router.delete("/:id", notificationController.deleteNotification);
 
 module.exports = router;

@@ -58,5 +58,5 @@ const Notification = sequelize.define(
     ],
   }
 );
-Notification.belongsTo(User, { as: "actor", foreignKey: "actor_id" });
+
 module.exports = Notification;

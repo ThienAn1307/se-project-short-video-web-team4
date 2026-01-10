@@ -166,17 +166,17 @@ export const notificationService = {
    * @returns {string} URL để navigate
    */
   getNotificationUrl: (notification) => {
-    const { related_type, related_id } = notification;
-
+    const { related_type, related_id, type } = notification;
+    if (type === 'follow') return `/profile/${notification.actor_id}`;
     switch (related_type) {
       case "video":
-        return `/videos/${related_id}`;
+        return `/video/${related_id}`;
       case "comment":
-        return `/videos/${related_id}`;
+        return `/video/${related_id}`;
       case "user":
-        return `/users/${related_id}`;
+        return `/profile/${related_id}`;
       default:
-        return "/notifications";
+        return "/";
     }
   },
 };

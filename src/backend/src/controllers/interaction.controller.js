@@ -1,4 +1,4 @@
-const likeService = require("../services/interaction.service"); // adjust if different
+const likeService = require("../services/interaction.service"); 
 const commentService = require("../services/interaction.service");
 const followService = require("../services/interaction.service");
 
@@ -64,7 +64,7 @@ exports.getComments = async (req, res) => {
 // like comment
 exports.likeComment = async (req, res) => {
   try {
-    await commentService.likeComment(req.user.id, req.params.commentId);
+    await commentService.likeComment(req.user.id, req.params.commentId, req.app);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
