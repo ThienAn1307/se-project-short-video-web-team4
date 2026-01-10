@@ -1,6 +1,7 @@
 const Notification = require("../models/Notification_mysql");
 const User = require("../models/User_mysql");
 const emitNotification = require("../utils/emitNotification");
+const Video = require("../models/Video_mongo");
 
 const NotificationService = {
     // create a new notification
@@ -24,12 +25,26 @@ const NotificationService = {
                 }]
             });
 
+            const notificationData = fullNotification.toJSON();
+            let videoAuthor = null;
+            if (relatedType === 'video' && relatedId) {
+                try {
+                    const video = await Video.findById(relatedId).select('user_id').lean();
+                    if (video && video.user_id) {
+                        const author = await User.findByPk(video.user_id, { attributes: ['username'] });
+                        if (author) videoAuthor = author.username;
+                    }
+                } catch (e) { console.error("Error fetching video author:", e); }
+            }
+        
+            notificationData.video_author = videoAuthor;
+
             // realtime emit
             if (app) {
-                emitNotification(app, userId, fullNotification);
+                emitNotification(app, userId, notificationData);
             }
 
-            return fullNotification;
+            return notificationData;
         } catch (error) {
             console.error("Create Notification Error:", error);
             return null; 
@@ -47,15 +62,61 @@ const NotificationService = {
             limit: parseInt(limit),
             offset: parseInt(offset),
             order: [["created_at", "DESC"]],
-            include: [{ // Join bảng User để lấy avatar người gửi
+            include: [{ 
                 model: User,
                 as: 'actor',
                 attributes: ['user_id', 'username', 'display_name', 'avatar_url']
             }]
         });
 
+        const notifications = rows.map(n => n.toJSON());
+        
+        const videoIds = notifications
+            .filter(n => (n.related_type === 'video' || n.related_type === 'comment') && n.related_id)
+            .map(n => n.related_id);
+
+        if (videoIds.length > 0) {
+            try {
+                const videos = await Video.find({ _id: { $in: videoIds } })
+                                      .select("user_id")
+                                      .lean();
+                const videoOwnerMap = {}; 
+                const ownerIds = new Set();
+
+                videos.forEach(v => {
+                    if (v.user_id) {
+                        videoOwnerMap[v._id.toString()] = v.user_id;
+                        ownerIds.add(v.user_id);
+                    }
+                });
+
+                if (ownerIds.size > 0) {
+                    const owners = await User.findAll({
+                        where: { user_id: [...ownerIds] },
+                        attributes: ['user_id', 'username']
+                    });
+                    
+                    const ownerUsernameMap = {};
+                    owners.forEach(u => {
+                        ownerUsernameMap[u.user_id] = u.username;
+                    });
+
+                    notifications.forEach(n => {
+                        if ((n.related_type === 'video' || n.related_type === 'comment') && n.related_id) {
+                            const ownerId = videoOwnerMap[n.related_id];
+                            if (ownerId && ownerUsernameMap[ownerId]) {
+                                n.video_author = ownerUsernameMap[ownerId];
+                            }
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error("Error enriching notifications with video authors:", e);
+            }
+        }
+
         return {
-            notifications: rows,
+            notifications: notifications,
             page,
             limit,
             total: count,

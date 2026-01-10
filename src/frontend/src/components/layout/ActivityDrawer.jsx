@@ -33,7 +33,8 @@ export default function ActivityDrawer() {
         type: item.type,
         related_id: item.relatedId,
         related_type: item.relatedType,
-        actor_id: item.actorId
+        actor_id: item.actorId,
+        videoAuthor: item.videoAuthor
     });
     
     closeNotification(); 

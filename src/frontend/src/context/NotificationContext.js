@@ -61,7 +61,8 @@ export function NotificationProvider({ children }) {
       isRead: notif.is_read,
       relatedId: notif.related_id,
       relatedType: notif.related_type,
-      thumbnail: null 
+      thumbnail: null,
+      videoAuthor: notif.video_author,
     };
   };
 
