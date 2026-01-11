@@ -12,12 +12,10 @@ const User = sequelize.define(
     username: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      unique: true,
     },
     email: {
       type: DataTypes.STRING(100),
       allowNull: true,
-      unique: true,
       validate: {
         isEmail: true,
       },
@@ -45,6 +43,18 @@ const User = sequelize.define(
     is_verified: {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
+    },
+    email_verified: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    otp_code: {
+      type: DataTypes.STRING(6),
+      allowNull: true,
+    },
+    otp_expires: {
+      type: DataTypes.DATE,
+      allowNull: true,
     },
     is_active: {
       type: DataTypes.BOOLEAN,
@@ -90,6 +100,18 @@ const User = sequelize.define(
     tableName: "users",
     timestamps: true,
     underscored: true,
+    indexes: [
+      {
+        unique: true,
+        fields: ["username"],
+        name: "users_username_unique_idx", // Tên cố định, không bao giờ bị trùng lặp nữa
+      },
+      {
+        unique: true,
+        fields: ["email"],
+        name: "users_email_unique_idx", // Tên cố định cho email
+      },
+    ],
   }
 );
 

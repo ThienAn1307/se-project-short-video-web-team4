@@ -17,40 +17,38 @@ export default function Sidebar({ isOpen, onClose }) {
   const { followStatus } = useFollow();
 
   const { isSearchOpen, openSearch, closeSearch } = useSearch();
-  const { isNotificationOpen, openNotification, closeNotification } = useNotification();
+  const { isNotificationOpen, openNotification, closeNotification, unreadCount } = useNotification();
 
   const isMessagePage = pathname?.startsWith('/messages');
 
   const isMiniSidebar = isMessagePage || isSearchOpen || isNotificationOpen;
 
-  // Xử lý click Search: Đóng Noti nếu đang mở, Toggle Search
+  // Xử lý click Search
   const handleSearchClick = () => {
     if (isSearchOpen) {
       closeSearch();
     } else {
-      closeNotification(); // Đóng Activity trước khi mở Search
+      closeNotification(); 
       onClose();
       openSearch();
     }
   };
 
-  // Xử lý click Activity: Đóng Search nếu đang mở, Toggle Noti
+  // Xử lý click Activity
   const handleActivityClick = (e) => {
-    e.preventDefault(); // Chặn chuyển trang
+    e.preventDefault(); 
     if (isNotificationOpen) {
       closeNotification();
     } else {
-      closeSearch(); // Đóng Search trước khi mở Activity
+      closeSearch(); 
       onClose();
       openNotification();
     }
   };
 
-  // State cho danh sách following
   const [followingAccounts, setFollowingAccounts] = useState([]);
   const [loadingFollowing, setLoadingFollowing] = useState(false);
 
-  // Fetch danh sách following khi user đăng nhập hoặc khi followStatus thay đổi
   useEffect(() => {
     const fetchFollowing = async () => {
       if (isLoggedIn && user?.id) {
@@ -58,7 +56,6 @@ export default function Sidebar({ isOpen, onClose }) {
         try {
           const data = await userService.getFollowing(user.id, { page: 1, limit: 5 });
           setFollowingAccounts(data.following || []);
-          console.log('🔄 Sidebar - Refreshed following list:', data.following?.length);
         } catch (error) {
           console.error("Error fetching following:", error);
           // Không hiển thị lỗi cho user, chỉ log
@@ -71,10 +68,20 @@ export default function Sidebar({ isOpen, onClose }) {
       }
     };
 
-    // Delay to avoid immediate error on mount
     const timer = setTimeout(fetchFollowing, 500);
     return () => clearTimeout(timer);
-  }, [isLoggedIn, user?.id, followStatus]); // Thêm followStatus vào dependency array
+  }, [isLoggedIn, user?.id, followStatus]); 
+
+  const NotificationIcon = () => (
+    <div className="relative">
+      <Bell size={20} />
+      {unreadCount > 0 && (
+        <span className="absolute -top-1.5 -right-1.5 bg-[#FE2C55] text-white text-[10px] font-bold px-1 min-w-[16px] h-4 flex items-center justify-center rounded-full border-2 border-white">
+          {unreadCount > 9 ? '9+' : unreadCount}
+        </span>
+      )}
+    </div>
+  );
   
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)
@@ -90,7 +97,7 @@ export default function Sidebar({ isOpen, onClose }) {
         // { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
         { 
           name: 'Hoạt động', 
-          icon: <Bell size={20} />, 
+          icon: <NotificationIcon />,
           href: '/notifications',
           onClick: handleActivityClick 
         }

@@ -1,54 +1,84 @@
 "use client";
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { io } from "socket.io-client";
+import { formatDistanceToNow } from "date-fns";
+import { vi } from "date-fns/locale";
+import { notificationService } from "../services/notificationService";
+import { useAuth } from "./AuthContext";
 
 const NotificationContext = createContext();
 
 export function NotificationProvider({ children }) {
+  const { user, isLoggedIn } = useAuth();
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("All");
   const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const socketRef = useRef(null);
 
-  // [API] Hàm fetch dữ liệu từ Backend
+  const mapNotificationToUI = (notif) => {
+    // Map Actor (Người gửi)
+    const actorName = notif.actor?.display_name || notif.actor?.username || "Người dùng";
+    const actorAvatar = notif.actor?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${actorName}`;
+    
+    // Map Content
+    let contentText = notif.content; 
+    if (notif.type === 'like') contentText = "đã thích video của bạn";
+    if (notif.type === 'follow') contentText = "đã bắt đầu follow bạn";
+    if (notif.type === 'comment') {
+        if (notif.content === 'replied to your comment') {
+            contentText = "đã trả lời bình luận của bạn";
+        } else {
+            contentText = "đã bình luận về video của bạn";
+        }
+    }
+    if (notif.type === 'mention') contentText = "đã nhắc đến bạn trong một bình luận";
+
+    const rawDate = notif.createdAt || notif.created_at;
+    let timeDisplay = "Vừa xong";
+    
+    if (rawDate) {
+        try {
+            const dateObj = new Date(rawDate);
+            if (!isNaN(dateObj.getTime())) {
+                timeDisplay = formatDistanceToNow(dateObj, { addSuffix: true, locale: vi });
+            }
+        } catch (e) {
+            console.error("Date format error:", e);
+        }
+    }
+
+    return {
+      id: notif.notification_id, 
+      type: notif.type,
+      users: [actorName], 
+      actorId: notif.actor_id,
+      avatar: actorAvatar,
+      content: contentText,
+      time: timeDisplay,
+      isRead: notif.is_read,
+      relatedId: notif.related_id,
+      relatedType: notif.related_type,
+      thumbnail: null,
+      videoAuthor: notif.video_author,
+    };
+  };
+
   const fetchNotifications = async () => {
+    if (!isLoggedIn) return;
     setIsLoading(true);
     try {
-      // Giả lập delay mạng
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
-      // Mock Data (Sau này thay bằng: const res = await api.get('/notifications');)
-      const mockData = [
-        {
-          id: 1,
-          type: "like",
-          users: ["linh123", "angiuuu"],
-          count: 4,
-          content: "đã thích video của bạn.",
-          time: "7 giờ trước",
-          avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=linh123",
-          thumbnail: "/images/video-thumb-1.jpg"
-        },
-        {
-          id: 2,
-          type: "comment_reply",
-          users: ["sambuchu"],
-          content: "đã trả lời bình luận của bạn: 'Hay quá xá'",
-          time: "8 giờ trước",
-          avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=sambuchu",
-          thumbnail: "/images/video-thumb-2.jpg"
-        },
-        {
-          id: 3,
-          type: "follow",
-          users: ["TuanQl"],
-          content: "đã bắt đầu follow bạn.",
-          time: "2025-07-13",
-          avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=TuanQl",
-          isFriend: true
-        },
-        // ... thêm data mẫu khác
-      ];
-      setNotifications(mockData);
+      const res = await notificationService.getNotifications({ limit: 20 });
+      if (res.success) {
+        const mappedData = res.data.notifications.map(mapNotificationToUI);
+        setNotifications(mappedData);
+      }
+
+      const countRes = await notificationService.getUnreadCount();
+      if (countRes.success) {
+        setUnreadCount(countRes.data.unreadCount);
+      }
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
     } finally {
@@ -56,23 +86,55 @@ export function NotificationProvider({ children }) {
     }
   };
 
-  // Gọi API khi mở drawer lần đầu (hoặc real-time socket sau này)
   useEffect(() => {
-    if (isNotificationOpen && notifications.length === 0) {
-        fetchNotifications();
+    if (isLoggedIn && user) {
+      const socketUrl = "http://localhost:5000"; 
+      
+      socketRef.current = io(socketUrl, {
+        auth: { token: localStorage.getItem("accessToken") },
+      });
+
+      socketRef.current.on("notification:new", (newNotif) => {
+        console.log("⚡ New Notification received:", newNotif);
+        const mappedNotif = mapNotificationToUI(newNotif);
+        
+        setNotifications((prev) => [mappedNotif, ...prev]);
+        setUnreadCount((prev) => prev + 1);
+      });
+
+      return () => {
+        if (socketRef.current) socketRef.current.disconnect();
+      };
+    }
+  }, [isLoggedIn, user]);
+
+  useEffect(() => {
+    if (isNotificationOpen) {
+      fetchNotifications();
     }
   }, [isNotificationOpen]);
+
+  const markAsRead = async (id) => {
+    try {
+      await notificationService.markAsRead(id);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
   const openNotification = () => setIsNotificationOpen(true);
   const closeNotification = () => setIsNotificationOpen(false);
 
-  // Filter logic (hoặc gọi API filter tuỳ backend)
   const filteredNotifications = activeTab === "All" 
     ? notifications 
     : activeTab === "Likes" 
       ? notifications.filter(n => n.type === "like")
       : activeTab === "Comments"
-      ? notifications.filter(n => n.type === "comment" || n.type === "comment_reply")
+      ? notifications.filter(n => n.type === "comment") 
+      : activeTab === "Mentions" 
+      ? notifications.filter(n => n.type === "mention")
       : activeTab === "Followers"
       ? notifications.filter(n => n.type === "follow")
       : notifications;
@@ -86,7 +148,9 @@ export function NotificationProvider({ children }) {
         notifications: filteredNotifications,
         isLoading,
         activeTab,
-        setActiveTab
+        setActiveTab,
+        unreadCount,
+        markAsRead
       }}
     >
       {children}

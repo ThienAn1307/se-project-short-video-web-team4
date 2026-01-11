@@ -75,29 +75,58 @@ class InteractionsService {
   }
 
   // comment
-  static async createComment(userId, postId, text, app, session = null) {
+  static async createComment(userId, postId, text, app, parentCommentId = null, session = null) {
     const opts = session ? { session } : {};
 
     const video = await Video.findById(postId).lean();
     if (!video) throw new Error("Post not found");
 
-    // Use correct Comment schema fields
-    const comment = await Comment.create(
-      [
-        {
-          user_id: userId,
-          video_id: postId,
-          content: text,
-        },
-      ],
-      opts
-    );
+    const mentionRegex = /@(\w+)/g;
+    const mentions = [...text.matchAll(mentionRegex)].map(m => m[1]);
 
+    let mentionedUserIds = [];
+    
+    if (mentions.length > 0) {
+       const users = await User.findAll({
+           where: { username: mentions },
+           attributes: ['user_id']
+       });
+       mentionedUserIds = users.map(u => u.user_id);
+    }
+
+    // Use correct Comment schema fields
+    const commentData = {
+      user_id: userId,
+      video_id: postId,
+      content: text,
+      mentioned_users: mentionedUserIds
+    };
+    
+    // Add parent_id if this is a reply
+    if (parentCommentId) {
+      commentData.parent_id = parentCommentId;
+      console.log('📝 Creating reply with parent_id:', parentCommentId);
+    } else {
+      console.log('📝 Creating parent comment (no parent_id)');
+    }
+    
+    const comment = await Comment.create([commentData], opts);
+
+    // Always increment video's comments_count (for both parent and replies)
     await Video.updateOne(
       { _id: postId },
       { $inc: { comments_count: 1 } },
       opts
     );
+
+    // If this is a reply, also increment parent comment's replies_count
+    if (parentCommentId) {
+      await Comment.updateOne(
+        { _id: parentCommentId },
+        { $inc: { replies_count: 1 } },
+        opts
+      );
+    }
 
     // do not notify self
     if (String(video.user_id) !== String(userId)) {
@@ -110,14 +139,254 @@ class InteractionsService {
       );
     }
 
+    // Notify mentioned users (excluding self and video owner)
+    for (const mentionedUserId of mentionedUserIds) {
+      if (String(mentionedUserId) !== String(userId) && String(mentionedUserId) !== String(video.user_id)) {
+        await NotificationService.notifyMentionInComment(
+          mentionedUserId,
+          userId,
+          video._id,
+          comment[0]._id,
+          app
+        );
+      }
+    }
+
+    if (parentCommentId) {
+        const parentComment = await Comment.findById(parentCommentId);
+        if (parentComment && String(parentComment.user_id) !== String(userId)) {
+             await NotificationService.notifyReply(
+                parentComment.user_id,
+                userId,
+                video._id,
+                app
+             );
+        }
+    }
+
+    if (mentionedUserIds.length > 0) {
+        for (const mUserId of mentionedUserIds) {
+            if (String(mUserId) !== String(userId)) {
+                await NotificationService.notifyMentionInComment(
+                    mUserId,
+                    userId,
+                    video._id,
+                    app
+                );
+            }
+        }
+    }
+
     return comment[0];
   }
 
-  static async getComments(postId, limit = 20, cursor = null) {
+  // Delete comment (soft delete)
+  static async deleteComment(userId, commentId, session = null) {
+    const opts = session ? { session } : {};
+
+    // Find the comment
+    const comment = await Comment.findById(commentId);
+    if (!comment) throw new Error("Comment not found");
+
+    // Check if user owns the comment
+    if (String(comment.user_id) !== String(userId)) {
+      throw new Error("Unauthorized: You can only delete your own comments");
+    }
+
+    // Check if already deleted
+    if (comment.is_deleted) {
+      throw new Error("Comment already deleted");
+    }
+
+    let totalDeletedCount = 1; // Count this comment
+
+    // If this is a parent comment, also soft delete all its replies
+    if (!comment.parent_id) {
+      // Find all replies (children) of this comment
+      const replies = await Comment.find({
+        parent_id: commentId,
+        is_deleted: false
+      });
+
+      if (replies.length > 0) {
+        // Soft delete all replies
+        await Comment.updateMany(
+          { parent_id: commentId, is_deleted: false },
+          { $set: { is_deleted: true } },
+          opts
+        );
+
+        totalDeletedCount += replies.length; // Add count of deleted replies
+      }
+    }
+
+    // Soft delete the comment itself
+    await Comment.updateOne(
+      { _id: commentId },
+      { $set: { is_deleted: true } },
+      opts
+    );
+
+    // Decrement video's comments_count by total deleted count
+    await Video.updateOne(
+      { _id: comment.video_id },
+      { $inc: { comments_count: -totalDeletedCount } },
+      opts
+    );
+
+    // If this is a reply, also decrement parent comment's replies_count
+    if (comment.parent_id) {
+      await Comment.updateOne(
+        { _id: comment.parent_id },
+        { $inc: { replies_count: -1 } },
+        opts
+      );
+    }
+
+    return { 
+      success: true, 
+      deletedCount: totalDeletedCount,
+      message: totalDeletedCount > 1 
+        ? `Đã xóa bình luận và ${totalDeletedCount - 1} câu trả lời` 
+        : 'Đã xóa bình luận'
+    };
+  }
+
+  // Extract @mentions from text
+  static extractMentions(text) {
+    const mentionRegex = /@([a-zA-Z0-9_]+)/g;
+    const mentions = [];
+    let match;
+    
+    while ((match = mentionRegex.exec(text)) !== null) {
+      mentions.push(match[1]);
+    }
+    
+    return [...new Set(mentions)]; // Remove duplicates
+  }
+
+  static async getComments(postId, limit = 20, cursor = null, userId = null) {
     const query = { video_id: postId, is_deleted: false };
     if (cursor) query.createdAt = { $lt: cursor };
 
-    return Comment.find(query).sort({ createdAt: -1 }).limit(limit);
+    const comments = await Comment.find(query).sort({ createdAt: -1 }).limit(limit);
+
+    if (comments.length === 0) {
+      return [];
+    }
+
+    // Get unique user IDs from comments
+    const userIds = [...new Set(comments.map(c => c.user_id))];
+    
+    // Fetch user info from MySQL
+    const users = await User.findAll({
+      where: { user_id: userIds },
+      attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified']
+    });
+    
+    // Create user map for quick lookup
+    const userMap = new Map(users.map(u => [u.user_id, u]));
+
+    // Batch check likes if user is logged in
+    let likedCommentIds = new Set();
+    if (userId && comments.length > 0) {
+      const commentIds = comments.map(c => c._id);
+      const userLikes = await Like.find({
+        user_id: parseInt(userId),
+        target_type: "comment",
+        target_id: { $in: commentIds }
+      });
+      likedCommentIds = new Set(
+        userLikes.map(like => like.target_id.toString())
+      );
+    }
+    
+    // Enrich comments with user info and isLiked status
+    return comments.map(comment => {
+      const commentObj = comment.toObject ? comment.toObject() : comment;
+      const user = userMap.get(comment.user_id);
+      
+      return {
+        ...commentObj,
+        user: user ? {
+          user_id: user.user_id,
+          username: user.username,
+          display_name: user.display_name,
+          avatar_url: user.avatar_url,
+          is_verified: user.is_verified || false
+        } : null,
+        isLiked: likedCommentIds.has(comment._id.toString())
+      };
+    });
+  }
+
+  // like comment
+  static async likeComment(userId, commentId, app, session = null) {
+    const opts = session ? { session } : {};
+
+    try {
+      const comment = await Comment.findById(commentId);
+      if (!comment) throw new Error("Comment not found");
+
+      // Create like record
+      await Like.create(
+        [
+          {
+            user_id: userId,
+            target_type: "comment",
+            target_id: commentId,
+          },
+        ],
+        opts
+      );
+
+      // Increment comment's likes_count
+      await Comment.updateOne(
+        { _id: commentId },
+        { $inc: { likes_count: 1 } },
+        opts
+      );
+
+      //trigger like cmt
+      if (comment.user_id.toString() !== userId.toString()) {
+         await NotificationService.notifyCommentLike(
+            comment.user_id, 
+            userId,         
+            comment.video_id, 
+            comment._id,
+            app
+         );
+      }
+
+      return true;
+    } catch (err) {
+      if (err.code === 11000) return false; // already liked
+      throw err;
+    }
+  }
+
+  // unlike comment
+  static async unlikeComment(userId, commentId, session = null) {
+    const opts = session ? { session } : {};
+    
+    const removed = await Like.findOneAndDelete(
+      {
+        user_id: userId,
+        target_type: "comment",
+        target_id: commentId,
+      },
+      opts
+    );
+
+    if (removed) {
+      await Comment.updateOne(
+        { _id: commentId },
+        { $inc: { likes_count: -1 } },
+        opts
+      );
+    }
+
+    return !!removed;
   }
 
   // follow

@@ -4,9 +4,6 @@ module.exports = function optionalAuthMiddleware(req, res, next) {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
 
-  console.log("🔍 optionalAuth - Auth header present:", !!authHeader);
-  console.log("🔍 optionalAuth - Token extracted:", !!token);
-
   if (!token) {
     req.user = null;
     console.log("🔍 optionalAuth - No token, setting req.user = null");

@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { searchService } from "../services/searchService";
+import { useAuth } from "./AuthContext";
 
 const SearchContext = createContext();
 
@@ -13,31 +14,49 @@ export function SearchProvider({ children }) {
   const [youMayLike, setYouMayLike] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
-
+  const { user } = useAuth();
+  
   // Load lịch sử từ API khi mount, with fallback to localStorage
   useEffect(() => {
     const loadSearchHistory = async () => {
+      // TRƯỜNG HỢP 1: KHÁCH (Chưa đăng nhập)
+      if (!user) {
+        // Lấy lịch sử từ bộ nhớ trình duyệt (nếu có)
+        const savedHistory = localStorage.getItem("recentSearches");
+        if (savedHistory) {
+          try {
+            setRecentSearches(JSON.parse(savedHistory));
+          } catch (e) {
+            console.error("Lỗi đọc localStorage", e);
+            setRecentSearches([]);
+          }
+        }
+        return; // Dừng luôn, không gọi API
+      }
+
+      // TRƯỜNG HỢP 2: USER (Đã đăng nhập)
       try {
-        // Try to load from API first
+        // Gọi API để lấy lịch sử "chuẩn" từ Database
         const response = await searchService.getSearchHistory(10, 1);
         if (response.success && response.data.history) {
           const historyQueries = response.data.history.map(item => item.query);
           setRecentSearches(historyQueries);
-          // Update localStorage as cache
+          
+          // Đồng bộ ngược lại vào localStorage để cache
           localStorage.setItem("recentSearches", JSON.stringify(historyQueries));
         }
       } catch (error) {
-        console.log("Failed to load search history from API, using localStorage fallback:", error);
-        // Fallback to localStorage if API fails or user is not logged in
+        console.log("API lỗi, dùng tạm localStorage:", error);
+        // Nếu API lỗi (mạng lag), dùng tạm localStorage
         const savedHistory = localStorage.getItem("recentSearches");
         if (savedHistory) {
           setRecentSearches(JSON.parse(savedHistory));
         }
       }
-    };
+    }; 
 
     loadSearchHistory();
-  }, []);
+  }, [user]);
 
   // Fetch Trending Data khi mount
   useEffect(() => {
@@ -123,33 +142,35 @@ export function SearchProvider({ children }) {
   };
 
   const removeHistory = async (item) => {
-    // Update local state immediately for better UX
-    const newHistory = recentSearches.filter(i => i !== item);
-    setRecentSearches(newHistory);
-    localStorage.setItem("recentSearches", JSON.stringify(newHistory));
+    // Update giao diện ngay lập tức (Optimistic UI)
+    const newHistory = recentSearches.filter(i => i !== item);
+    setRecentSearches(newHistory);
+    localStorage.setItem("recentSearches", JSON.stringify(newHistory));
 
-    // Call API to delete from backend
-    try {
-      await searchService.deleteSearchHistory(item);
-    } catch (error) {
-      console.error("Failed to delete search history from API:", error);
-      // Keep local changes even if API fails
+    // CHỈ GỌI API NẾU LÀ USER (Đã đăng nhập)
+    if (user) { 
+      try {
+        await searchService.deleteSearchHistory(item);
+      } catch (error) {
+        console.error("Failed to delete search history from API:", error);
+      }
     }
-  };
+  };
 
   const clearAllHistory = async () => {
-    // Update local state immediately for better UX
-    setRecentSearches([]);
-    localStorage.removeItem("recentSearches");
+    // Update giao diện ngay lập tức
+    setRecentSearches([]);
+    localStorage.removeItem("recentSearches");
 
-    // Call API to clear from backend
-    try {
-      await searchService.clearSearchHistory();
-    } catch (error) {
-      console.error("Failed to clear search history from API:", error);
-      // Keep local changes even if API fails
+    // CHỈ GỌI API NẾU LÀ USER
+    if (user) {
+      try {
+        await searchService.clearSearchHistory();
+      } catch (error) {
+        console.error("Failed to clear search history from API:", error);
+      }
     }
-  };
+  };
 
   return (
     <SearchContext.Provider

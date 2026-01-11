@@ -23,6 +23,9 @@ const optionalAuth = (req, res, next) => {
 // optional auth for history tracking
 router.get("/", optionalAuth, SearchController.search);
 
+// GET /api/search/users - Search users for @mention autocomplete
+router.get("/users", authenticateToken, SearchController.searchUsers);
+
 // GET /api/search/history - Get user's search history
 router.get("/history", authenticateToken, SearchController.getHistory);
 

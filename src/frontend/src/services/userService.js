@@ -3,6 +3,28 @@
 import axiosClient from "../utils/axiosClient";
 
 export const userService = {
+  // Lưu video vào lịch sử xem
+  addToWatchHistory: async (videoId, duration = 0, percentage = 0) => {
+    return await axiosClient.post('/users/history', { 
+        videoId, 
+        duration, 
+        percentage 
+    });
+  },
+
+  // Lấy lịch sử xem video
+  getWatchHistory: async (page = 1, limit = 20) => {
+    try {
+      const response = await axiosClient.get('/users/me/history', {
+        params: { page, limit }
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Get Watch History Error:", error);
+      throw error;
+    }
+  },
+
   /**
    * Lấy thông tin profile của user
    * @param {number} userId - ID của user
@@ -78,6 +100,25 @@ export const userService = {
 
     const response = await axiosClient.get(
       `/users/${userId}/liked-videos?${queryParams.toString()}`
+    );
+    // Backend trả về: { success: true, data: { videos: [...], page, limit, total, pages } }
+    return response.data.data; // Trả về object { videos, page, limit, total, pages }
+  },
+
+  /**
+   * Lấy danh sách videos mà user đã save vào playlist
+   * @param {number} userId - ID của user
+   * @param {Object} params - { page, limit }
+   */
+  getUserSavedVideos: async (userId, params = {}) => {
+    const { page = 1, limit = 50 } = params;
+    const queryParams = new URLSearchParams({
+      page: page.toString(),
+      limit: limit.toString(),
+    });
+
+    const response = await axiosClient.get(
+      `/users/${userId}/saved-videos?${queryParams.toString()}`
     );
     // Backend trả về: { success: true, data: { videos: [...], page, limit, total, pages } }
     return response.data.data; // Trả về object { videos, page, limit, total, pages }
@@ -178,5 +219,23 @@ export const userService = {
     if (typeof window !== "undefined") {
       localStorage.removeItem("user");
     }
+  },
+
+  /**
+   * Block user (yêu cầu authentication)
+   * @param {number} userId - ID của user cần block
+   */
+  blockUser: async (userId) => {
+    const response = await axiosClient.post(`/users/${userId}/block`);
+    return response.data;
+  },
+
+  /**
+   * Kiểm tra trạng thái block (yêu cầu authentication)
+   * @param {number} userId - ID của user cần kiểm tra
+   */
+  checkBlockStatus: async (userId) => {
+    const response = await axiosClient.get(`/users/${userId}/block/check`);
+    return response.data;
   },
 };

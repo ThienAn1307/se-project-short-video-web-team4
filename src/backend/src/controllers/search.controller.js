@@ -34,10 +34,12 @@ const SearchController = {
     async getTrending(req, res) {
         try {
             const { limit = 20, category_id } = req.query;
+            const userId = req.user?.id || null;
 
             const videos = await SearchService.getTrendingVideos({
                 limit: parseInt(limit),
                 category_id: category_id ? parseInt(category_id) : null,
+                userId,
             });
 
             res.json({
@@ -76,25 +78,25 @@ const SearchController = {
             res.status(500).json({ message: err.message });
         }
     },
-
+    
     // GET /api/discover/following?limit=20&page=1
     async getFollowing(req, res) {
         try {
             const userId = req.user?.id;
-
+            
             if (!userId) {
                 return res.status(401).json({
                     message: "Authentication required to view following feed",
                 });
             }
-
+            
             const { limit = 20, page = 1 } = req.query;
-
+            
             const videos = await SearchService.getFollowingVideos(userId, {
                 limit: parseInt(limit),
                 page: parseInt(page),
             });
-
+            
             res.json({
                 success: true,
                 data: videos,
@@ -104,25 +106,25 @@ const SearchController = {
             res.status(500).json({ message: err.message });
         }
     },
-
+    
     // GET /api/discover/friends?limit=20&page=1
     async getFriends(req, res) {
         try {
             const userId = req.user?.id;
-
+            
             if (!userId) {
                 return res.status(401).json({
                     message: "Authentication required to view friends feed",
                 });
             }
-
+            
             const { limit = 20, page = 1 } = req.query;
-
+            
             const videos = await SearchService.getFriendsVideos(userId, {
                 limit: parseInt(limit),
                 page: parseInt(page),
             });
-
+            
             res.json({
                 success: true,
                 data: videos,
@@ -133,27 +135,23 @@ const SearchController = {
         }
     },
 
-    // GET /api/search/history?limit=10&page=1
+    // GET /api/search/history - Get user's search history
     async getHistory(req, res) {
         try {
             const userId = req.user?.id;
-
+            
             if (!userId) {
                 return res.status(401).json({
-                    message: "Authentication required to view search history",
+                    message: "Authentication required",
                 });
             }
 
-            const { limit = 10, page = 1 } = req.query;
-
-            const result = await SearchService.getSearchHistory(userId, {
-                limit: parseInt(limit),
-                page: parseInt(page),
-            });
+            const { limit = 20 } = req.query;
+            const history = await SearchService.getSearchHistory(userId, parseInt(limit));
 
             res.json({
                 success: true,
-                data: result,
+                data: history,
             });
         } catch (err) {
             console.error("GET SEARCH HISTORY ERROR:", err);
@@ -161,30 +159,53 @@ const SearchController = {
         }
     },
 
-    // DELETE /api/search/history?query=keyword
+    // GET /api/search/users?q=keyword&limit=10 - Search users for @mention autocomplete
+    async searchUsers(req, res) {
+        try {
+            const { q, limit = 10 } = req.query;
+
+            if (!q || q.trim() === "") {
+                return res.json({
+                    success: true,
+                    data: [],
+                });
+            }
+
+            const users = await SearchService.searchUsersForMention(q, parseInt(limit));
+
+            res.json({
+                success: true,
+                data: users,
+            });
+        } catch (err) {
+            console.error("SEARCH USERS ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+
+    // DELETE /api/search/history?search_text=keyword - Delete specific search history item
     async deleteHistory(req, res) {
         try {
             const userId = req.user?.id;
-
+            
             if (!userId) {
                 return res.status(401).json({
                     message: "Authentication required",
                 });
             }
 
-            const { query } = req.query;
-
-            if (!query) {
+            const { search_text } = req.query;
+            if (!search_text) {
                 return res.status(400).json({
-                    message: "Query parameter is required",
+                    message: "search_text is required",
                 });
             }
 
-            await SearchService.deleteSearchHistory(userId, query);
+            await SearchService.deleteSearchHistory(userId, search_text);
 
             res.json({
                 success: true,
-                message: "Search history item deleted",
+                message: "Search history deleted",
             });
         } catch (err) {
             console.error("DELETE SEARCH HISTORY ERROR:", err);
@@ -192,11 +213,11 @@ const SearchController = {
         }
     },
 
-    // DELETE /api/search/history/clear
+    // DELETE /api/search/history/clear - Clear all search history
     async clearHistory(req, res) {
         try {
             const userId = req.user?.id;
-
+            
             if (!userId) {
                 return res.status(401).json({
                     message: "Authentication required",

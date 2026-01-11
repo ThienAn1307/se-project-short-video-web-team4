@@ -1,10 +1,89 @@
 const User = require("../models/User_mysql");
 const Video = require("../models/Video_mongo");
 const Follow = require("../models/Follow_mysql");
+const Block = require("../models/Block_mysql");
 const Like = require("../models/Like_mongo");
+const WatchHistory = require("../models/WatchHistory_mongo");
+const mongoose = require("mongoose");
 const { Op } = require("sequelize");
+const NotificationService = require("./notification.service");
 
 const UserService = {
+  // Thêm/Cập nhật lịch sử xem
+  async updateWatchHistory(userId, videoId, duration = 0, percentage = 0) {
+    if (!userId || !videoId) throw new Error("Missing userId or videoId");
+
+    // Tìm xem đã có lịch sử chưa
+    let history = await WatchHistory.findOne({
+      user_id: parseInt(userId),
+      video_id: videoId
+    });
+
+    const isCompleted = percentage >= 90; // Coi như xem xong nếu > 90%
+
+    if (history) {
+      // Update
+      history.watch_duration = duration;
+      history.watch_percentage = percentage;
+      if (isCompleted) history.is_completed = true;
+      // Cập nhật thời gian xem mới nhất (updatedAt sẽ tự đổi)
+      await history.save();
+    } else {
+      // Create new
+      history = await WatchHistory.create({
+        user_id: parseInt(userId),
+        video_id: videoId,
+        watch_duration: duration,
+        watch_percentage: percentage,
+        is_completed: isCompleted
+      });
+    }
+    return history;
+  },
+
+  // Lấy danh sách video đã xem
+  async getWatchHistory(userId, { page = 1, limit = 20 }) {
+    const skip = (page - 1) * limit;
+
+    // Lấy list history sorted theo mới nhất
+    const histories = await WatchHistory.find({ user_id: parseInt(userId) })
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate({
+        path: "video_id",
+        select: "title thumbnail_url video_url duration user_id views_count likes_count", // Chọn các trường cần hiển thị
+        match: { is_deleted: false } // Chỉ lấy video chưa xóa
+      });
+
+    // Filter bỏ các history mà video bị null (do video bị xóa hoặc private k xem dc)
+    const validHistories = histories.filter(h => h.video_id);
+
+    // Format lại data trả về giống cấu trúc video card
+    const videos = validHistories.map(h => {
+        const video = h.video_id.toObject ? h.video_id.toObject() : h.video_id;
+        return {
+            ...video,
+            // Kèm thêm thông tin xem đến đâu nếu cần hiển thị thanh tiến trình
+            watch_progress: {
+                percentage: h.watch_percentage,
+                duration: h.watch_duration,
+                watched_at: h.updatedAt
+            }
+        };
+    });
+
+    const total = await WatchHistory.countDocuments({ user_id: parseInt(userId) });
+
+    return {
+      videos,
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit)
+    };
+  },
+
   // Lấy thông tin user theo ID hoặc username
   async getUserById(userIdOrUsername) {
     let user;
@@ -248,12 +327,24 @@ const UserService = {
         });
       });
 
+      // Count saves for each video (reuse videoIds from line 229)
+      const saveCounts = await Playlist.aggregate([
+        { $unwind: "$videos" },
+        { $match: { "videos.video_id": { $in: videoIds } } },
+        { $group: { _id: "$videos.video_id", count: { $sum: 1 } } }
+      ]);
+      const saveCountMap = {};
+      saveCounts.forEach(item => {
+        saveCountMap[item._id.toString()] = item.count;
+      });
+
       enrichedVideos = videos.map((video) => {
         const videoObj = video.toObject ? video.toObject() : video;
         return {
           ...videoObj,
           is_liked: likedVideoIds.has(video._id.toString()),
           is_saved: savedVideoIds.has(video._id.toString()),
+          saves_count: saveCountMap[video._id.toString()] || 0,
         };
       });
     }
@@ -380,6 +471,25 @@ const UserService = {
       .map((id) => videosMap[id.toString()])
       .filter((v) => v); // Loại bỏ videos không tồn tại
 
+    // Fetch user info for each video owner
+    const userIds = [...new Set(sortedVideos.map(v => v.user_id))];
+    const videoOwners = await User.findAll({
+      where: { user_id: userIds },
+      attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified']
+    });
+
+    // Create a map for quick lookup
+    const userMap = {};
+    videoOwners.forEach(owner => {
+      userMap[owner.user_id] = {
+        user_id: owner.user_id,
+        username: owner.username,
+        display_name: owner.display_name,
+        avatar_url: owner.avatar_url,
+        is_verified: owner.is_verified
+      };
+    });
+
     // Batch check saved - lấy tất cả playlists của user
     const Playlist = require("../models/Playlist_mongo");
 
@@ -394,13 +504,30 @@ const UserService = {
       });
     });
 
+    const visibleVideoIds = sortedVideos.map((v) => v._id);
+    
+    const saveCounts = await Playlist.aggregate([
+      { $unwind: "$videos" },
+      { $match: { "videos.video_id": { $in: visibleVideoIds } } }, // Dùng biến mới
+      { $group: { _id: "$videos.video_id", count: { $sum: 1 } } }
+    ]);
+    const saveCountMap = {};
+    saveCounts.forEach(item => {
+      saveCountMap[item._id.toString()] = item.count;
+    });
+
     // Thêm is_liked và is_saved flag cho mỗi video
     const enrichedVideos = sortedVideos.map((video) => {
       const videoObj = video.toObject ? video.toObject() : video;
+      const videoOwner = userMap[video.user_id] || null;
+      
       return {
         ...videoObj,
         is_liked: true, // User đã like video này
         is_saved: savedVideoIds.has(video._id.toString()),
+        saves_count: saveCountMap[video._id.toString()] || 0,
+        // Add user info for the video owner
+        user_info: videoOwner,
       };
     });
 
@@ -418,9 +545,141 @@ const UserService = {
       pages: Math.ceil(total / limit),
     };
   },
+
+  // Lấy danh sách videos mà user đã save vào playlists
+  async getUserSavedVideos(userIdOrUsername, { page = 1, limit = 50 }) {
+    // Kiểm tra user có tồn tại không và lấy numeric ID
+    const user = await this.getUserById(userIdOrUsername);
+    if (!user) {
+      throw new Error("User not found");
+    }
+    const userId = user.user_id;
+
+    const Playlist = require("../models/Playlist_mongo");
+    const Video = require("../models/Video_mongo");
+
+    // Lấy tất cả playlists của user
+    const userPlaylists = await Playlist.find({
+      user_id: parseInt(userId),
+    }).select("videos");
+
+    // Tập hợp tất cả video IDs từ các playlists
+    const videoIdsSet = new Set();
+    const videoAddedAtMap = new Map(); // Track when video was added
+
+    userPlaylists.forEach((playlist) => {
+      playlist.videos.forEach((video) => {
+        const videoIdStr = video.video_id.toString();
+        videoIdsSet.add(videoIdStr);
+        // Keep the earliest added_at time
+        if (!videoAddedAtMap.has(videoIdStr) || 
+            video.added_at < videoAddedAtMap.get(videoIdStr)) {
+          videoAddedAtMap.set(videoIdStr, video.added_at);
+        }
+      });
+    });
+
+    const allVideoIds = Array.from(videoIdsSet);
+
+    // Pagination
+    const skip = (page - 1) * limit;
+    const total = allVideoIds.length;
+
+    // Sort by added_at (most recent first) and paginate
+    const sortedVideoIds = allVideoIds
+      .sort((a, b) => {
+        const dateA = videoAddedAtMap.get(a);
+        const dateB = videoAddedAtMap.get(b);
+        return dateB - dateA;
+      })
+      .slice(skip, skip + limit);
+
+    // Fetch video details
+    const videos = await Video.find({
+      _id: { $in: sortedVideoIds.map(id => new mongoose.Types.ObjectId(id)) },
+      is_deleted: false,
+      $or: [
+        { privacy: "public" },
+        { user_id: parseInt(userId) }, // Own videos
+      ],
+    });
+
+    // Create map for quick lookup
+    const videosMap = {};
+    videos.forEach((video) => {
+      videosMap[video._id.toString()] = video;
+    });
+
+    // Sort videos according to sortedVideoIds order
+    const sortedVideos = sortedVideoIds
+      .map((id) => videosMap[id])
+      .filter((v) => v);
+
+    // Fetch user info for each video owner
+    const userIds = [...new Set(sortedVideos.map(v => v.user_id))];
+    const videoOwners = await User.findAll({
+      where: { user_id: userIds },
+      attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified']
+    });
+
+    const userMap = {};
+    videoOwners.forEach(owner => {
+      userMap[owner.user_id] = {
+        user_id: owner.user_id,
+        username: owner.username,
+        display_name: owner.display_name,
+        avatar_url: owner.avatar_url,
+        is_verified: owner.is_verified
+      };
+    });
+
+    // Check liked status
+    const Like = require("../models/Like_mongo");
+    const likedVideos = await Like.find({
+      user_id: parseInt(userId),
+      target_type: "video",
+      target_id: { $in: sortedVideos.map(v => v._id) },
+    }).select("target_id");
+
+    const likedVideoIds = new Set(likedVideos.map(like => like.target_id.toString()));
+
+    // Count saves for each video
+    const videoIds = sortedVideos.map((v) => v._id);
+    const saveCounts = await Playlist.aggregate([
+      { $unwind: "$videos" },
+      { $match: { "videos.video_id": { $in: videoIds } } },
+      { $group: { _id: "$videos.video_id", count: { $sum: 1 } } }
+    ]);
+    const saveCountMap = {};
+    saveCounts.forEach(item => {
+      saveCountMap[item._id.toString()] = item.count;
+    });
+
+    // Enrich videos
+    const enrichedVideos = sortedVideos.map((video) => {
+      const videoObj = video.toObject ? video.toObject() : video;
+      const videoOwner = userMap[video.user_id] || null;
+      
+      return {
+        ...videoObj,
+        is_liked: likedVideoIds.has(video._id.toString()),
+        is_saved: true, // All videos here are saved
+        saves_count: saveCountMap[video._id.toString()] || 0,
+        user_info: videoOwner,
+      };
+    });
+
+    return {
+      videos: enrichedVideos,
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+    };
+  },
   
   // Follow hoặc Unfollow một user
-  async followUser(currentUserId, targetUserId) {
+  async followUser(currentUserId, targetUserId, app) {
     // 1. Kiểm tra xem User đích có tồn tại không
     const targetUser = await User.findByPk(targetUserId);
     if (!targetUser) {
@@ -445,6 +704,13 @@ const UserService = {
         follower_id: currentUserId,
         following_id: targetUserId
       });
+
+      //trigger follow
+      try {
+        await NotificationService.notifyNewFollower(targetUserId, currentUserId, app);
+      } catch (error) {
+        console.error("Notification Error:", error.message);
+      }
       return { isFollowing: true };
     }
   },
@@ -459,6 +725,59 @@ const UserService = {
     });
 
     return !!existingFollow; // Returns true if following, false otherwise
+  },
+
+  // Block hoặc Unblock một user
+  async blockUser(currentUserId, targetUserId) {
+    // 1. Kiểm tra xem User đích có tồn tại không
+    const targetUser = await User.findByPk(targetUserId);
+    if (!targetUser) {
+      throw new Error("Người dùng không tồn tại");
+    }
+
+    // 2. Kiểm tra xem đã block chưa
+    const existingBlock = await Block.findOne({
+      where: {
+        blocker_id: currentUserId,
+        blocked_id: targetUserId,
+      },
+    });
+
+    if (existingBlock) {
+      // 3a. Nếu đã block rồi -> Xóa đi (Unblock)
+      await existingBlock.destroy();
+      return { isBlocked: false };
+    } else {
+      // 3b. Nếu chưa block -> Tạo mới (Block)
+      await Block.create({
+        blocker_id: currentUserId,
+        blocked_id: targetUserId,
+      });
+
+      // Khi block, cũng xóa follow relationships nếu có
+      await Follow.destroy({
+        where: {
+          [Op.or]: [
+            { follower_id: currentUserId, following_id: targetUserId },
+            { follower_id: targetUserId, following_id: currentUserId },
+          ],
+        },
+      });
+
+      return { isBlocked: true };
+    }
+  },
+
+  // Check block status
+  async checkBlockStatus(currentUserId, targetUserId) {
+    const existingBlock = await Block.findOne({
+      where: {
+        blocker_id: currentUserId,
+        blocked_id: targetUserId,
+      },
+    });
+
+    return !!existingBlock; // Returns true if blocked, false otherwise
   },
 };
 

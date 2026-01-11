@@ -2,14 +2,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import {
-  Home,
-  Users,
-  FileText,
-  Flag,
-  LogOut,
-  X
-} from "lucide-react";
+import { useAdminAuth } from "@/context/AdminAuthContext";
+import { Home, Users, FileText, Flag, LogOut, X } from "lucide-react";
 
 const navSections = [
   {
@@ -25,6 +19,7 @@ const navSections = [
 
 export default function AdminSidebar({ isOpen, onClose }) {
   const pathname = usePathname();
+  const { logout } = useAdminAuth();
 
   return (
     <>
@@ -61,7 +56,7 @@ export default function AdminSidebar({ isOpen, onClose }) {
                 priority
               />
             </div>
-            
+
             {/* Logo Mini: Chỉ hiện ở Tablet (md) */}
             <div className="hidden md:flex xl:hidden animate-bounce-slow">
               <Image
@@ -92,11 +87,13 @@ export default function AdminSidebar({ isOpen, onClose }) {
               <p className="text-xs font-bold text-gray-400 uppercase tracking-wider px-3 mb-2 block md:hidden xl:block">
                 {section.title}
               </p>
-              
+
               {section.items.map((item) => {
                 const Icon = item.icon;
                 // Logic Active: Kiểm tra xem URL hiện tại có khớp với href của item không
-                const isActive = pathname === item.href || pathname?.startsWith(`${item.href}/`);
+                const isActive =
+                  pathname === item.href ||
+                  pathname?.startsWith(`${item.href}/`);
 
                 return (
                   <Link
@@ -106,9 +103,11 @@ export default function AdminSidebar({ isOpen, onClose }) {
                     className={`
                       flex items-center gap-4 rounded-lg transition-colors px-3 py-3
                       justify-start md:justify-center xl:justify-start
-                      ${isActive 
-                        ? "bg-[#FE2C55]/5 text-[#FE2C55] font-bold" 
-                        : "text-gray-600 hover:bg-gray-100 font-medium"}
+                      ${
+                        isActive
+                          ? "bg-[#FE2C55]/5 text-[#FE2C55] font-bold"
+                          : "text-gray-600 hover:bg-gray-100 font-medium"
+                      }
                     `}
                   >
                     <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
@@ -125,17 +124,18 @@ export default function AdminSidebar({ isOpen, onClose }) {
 
         {/* FOOTER: Đăng xuất */}
         <div className="mt-auto border-t border-gray-100 pt-4">
-            <button 
-                className="
+          <button
+            onClick={logout}
+            className="
                     w-full flex items-center gap-4 rounded-lg hover:bg-gray-50 transition-colors px-3 py-3 text-gray-600 font-medium
                     justify-start md:justify-center xl:justify-start
                 "
-            >
-                <LogOut size={22} />
-                <span className="text-base leading-none pt-0.5 block md:hidden xl:block">
-                    Đăng xuất
-                </span>
-            </button>
+          >
+            <LogOut size={22} />
+            <span className="text-base leading-none pt-0.5 block md:hidden xl:block">
+              Đăng xuất
+            </span>
+          </button>
         </div>
       </aside>
     </>

@@ -12,12 +12,10 @@ const Admin = sequelize.define(
     username: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      unique: true,
     },
     email: {
       type: DataTypes.STRING(100),
       allowNull: false,
-      unique: true,
       validate: {
         isEmail: true,
       },
@@ -39,6 +37,18 @@ const Admin = sequelize.define(
     tableName: "admins",
     timestamps: true,
     underscored: true,
+    indexes: [
+      {
+        unique: true,
+        fields: ["username"],
+        name: "admins_username_unique_idx", // Tên cố định để tránh trùng lặp
+      },
+      {
+        unique: true,
+        fields: ["email"],
+        name: "admins_email_unique_idx", // Tên cố định để tránh trùng lặp
+      },
+    ],
   }
 );
 

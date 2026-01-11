@@ -34,4 +34,12 @@ router.put("/users/password", authenticateToken, SettingsController.changePasswo
 // ==================== ACCOUNT DELETION ====================
 router.delete("/users/account", authenticateToken, SettingsController.deleteAccount);
 
+// ==================== EMAIL VERIFICATION ====================
+router.post("/users/email/send-otp", authenticateToken, SettingsController.sendEmailOTP);
+router.post("/users/email/verify-otp", authenticateToken, SettingsController.verifyEmailOTP);
+
+// ==================== PROFILE UPDATE ====================
+router.put("/users/profile", authenticateToken, SettingsController.updateProfile);
+
 module.exports = router;
+

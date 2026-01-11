@@ -69,7 +69,7 @@ const PostService = {
       throw new Error("Invalid post ID");
     }
 
-    const post = await Video.findById(postId);
+    const post = await Video.findById(postId).lean();
     if (!post) {
       return null;
     }
@@ -100,7 +100,64 @@ const PostService = {
     }
     // public videos can be viewed by anyone
 
-    return post;
+    // Enrich with user info
+    const User = require("../models/User_mysql");
+    const user = await User.findByPk(post.user_id, {
+      attributes: ["user_id", "username", "display_name", "avatar_url"],
+    });
+
+    // Enrich with likes, comments, shares count
+    const Like = require("../models/Like_mongo");
+    const Comment = require("../models/Comment_mongo");
+    
+    const [likesCount, commentsCount] = await Promise.all([
+      Like.countDocuments({
+        target_type: "video",
+        target_id: post._id,
+      }),
+      Comment.countDocuments({
+        video_id: post._id,
+        parent_id: null,
+        is_deleted: false,
+      }),
+    ]);
+
+    // Check if viewer has liked or saved this post
+    let isLiked = false;
+    let isSaved = false;
+    
+    if (viewerId) {
+      const [likeStatus, savedStatus] = await Promise.all([
+        Like.findOne({
+          target_type: "video",
+          target_id: post._id,
+          user_id: parseInt(viewerId),
+        }),
+        require("../models/Playlist_mongo").findOne({
+          user_id: parseInt(viewerId),
+          name: "Saved",
+          videos: post._id,
+        }),
+      ]);
+      
+      isLiked = !!likeStatus;
+      isSaved = !!savedStatus;
+    }
+
+    return {
+      ...post,
+      user: user ? {
+        id: user.user_id,
+        username: user.username,
+        full_name: user.display_name,
+        avatar: user.avatar_url,
+      } : null,
+      likes_count: likesCount,
+      comments_count: commentsCount,
+      shares_count: post.shares_count || 0,
+      is_liked: isLiked,
+      is_saved: isSaved,
+    };
   },
 
   // READ - Lấy tất cả bài đăng với phân trang
@@ -119,7 +176,31 @@ const PostService = {
       is_published: true, // Only show published posts
     };
 
+    let blockedUserIds = [];
     if (userId) {
+      // Filter out blocked users first
+      const Block = require("../models/Block_mysql");
+      const blocks = await Block.findAll({
+        where: {
+          [require("sequelize").Op.or]: [
+            { blocker_id: userId },
+            { blocked_id: userId },
+          ],
+        },
+        attributes: ["blocker_id", "blocked_id"],
+        raw: true,
+      });
+
+      const blockedUserIdsSet = new Set();
+      blocks.forEach((block) => {
+        if (block.blocker_id === userId) {
+          blockedUserIdsSet.add(block.blocked_id);
+        } else {
+          blockedUserIdsSet.add(block.blocker_id);
+        }
+      });
+      blockedUserIds = Array.from(blockedUserIdsSet);
+
       // Logged in users can see: public, their own videos, and followers-only from users they follow
       const Follow = require("../models/Follow_mysql");
       const followingList = await Follow.findAll({
@@ -128,11 +209,14 @@ const PostService = {
       });
       const followingIds = followingList.map((f) => f.following_id);
 
-      filter.$or = [
+      // Build $or conditions
+      const orConditions = [
         { privacy: "public" },
         { user_id: parseInt(userId) }, // Own videos
         { privacy: "followers", user_id: { $in: followingIds } }, // Followers-only from followed users
       ];
+
+      filter.$or = orConditions;
     } else {
       // Not logged in - only public videos
       filter.privacy = "public";
@@ -152,10 +236,15 @@ const PostService = {
     // Thêm _id để đảm bảo sort order ổn định khi có documents cùng giá trị
     sortObj._id = -1;
 
-    const posts = await Video.find(filter)
+    let posts = await Video.find(filter)
       .sort(sortObj)
       .skip(skip)
       .limit(limit);
+
+    // Filter out blocked users from results (post-query filtering)
+    if (blockedUserIds.length > 0) {
+      posts = posts.filter((post) => !blockedUserIds.includes(post.user_id));
+    }
 
     // Filter out videos from private accounts that viewer doesn't follow
     const User = require("../models/User_mysql");
@@ -251,7 +340,7 @@ const PostService = {
         });
       });
 
-      // Enrich mỗi post với is_liked, is_following, và is_saved
+      // Enrich mỗi post với is_liked, is_following, is_saved, và saves_count (from document)
       enrichedPosts = filteredPosts.map((post) => {
         const postObj = post.toObject ? post.toObject() : post;
         return {
@@ -259,10 +348,11 @@ const PostService = {
           is_liked: likedVideoIds.has(post._id.toString()),
           is_following: followingUserIds.has(post.user_id),
           is_saved: savedVideoIds.has(post._id.toString()),
+          saves_count: post.saves_count || 0, // Use saves_count from Video document
         };
       });
     } else {
-      // Không có userId - set default values
+      // Không có userId - set default values and use saves_count from document
       enrichedPosts = filteredPosts.map((post) => {
         const postObj = post.toObject ? post.toObject() : post;
         return {
@@ -270,6 +360,7 @@ const PostService = {
           is_liked: false,
           is_following: false,
           is_saved: false,
+          saves_count: post.saves_count || 0, // Use saves_count from Video document
         };
       });
     }
@@ -520,7 +611,7 @@ const PostService = {
   },
 
   // Increment views count
-  async incrementViews(postId) {
+  async incrementViews(postId, userId = null) {
     if (!mongoose.Types.ObjectId.isValid(postId)) {
       throw new Error("Invalid post ID");
     }
@@ -533,6 +624,18 @@ const PostService = {
 
     if (!updatedPost) {
       throw new Error("Post not found");
+    }
+
+    // Log view to WatchHistory for analytics tracking
+    if (userId) {
+      const WatchHistory = require("../models/WatchHistory_mongo");
+      await WatchHistory.create({
+        user_id: parseInt(userId),
+        video_id: postId,
+        watch_duration: 0,
+        watch_percentage: 0,
+        is_completed: false,
+      });
     }
 
     return updatedPost;

@@ -3,12 +3,51 @@ import { useState, useEffect } from "react";
 import { settingsService } from "../../../services/settingsService";
 import { authService } from "../../../services/authService";
 import { useRouter } from "next/navigation";
+import { useAuth } from "../../../context/AuthContext";
 
 export default function Page() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState("account");
+  const { user, updateUser, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState("profile");
+  // const [activeTab, setActiveTab] = useState("account");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
+
+  // STATE CHO PROFILE
+  const [profileData, setProfileData] = useState({
+    full_name: "",
+    display_name: "",
+    bio: "",
+    phone_number: "",
+    birth_date: "",
+    gender: "other",
+    address: "",
+    city: "",
+    nationality: "",
+    website: "",
+    email: ""
+  });
+
+  // Load data từ user context khi component mount
+  useEffect(() => {
+    if (user) {
+      setProfileData({
+        full_name: user.full_name || "",
+        display_name: user.display_name || "",
+        bio: user.bio || "",
+        phone_number: user.phone_number || "",
+        // Format date yyyy-MM-dd cho input type date
+        birth_date: user.birth_date ? user.birth_date.split('T')[0] : "", 
+        gender: user.gender || "other",
+        address: user.address || "",
+        city: user.city || "",
+        nationality: user.nationality || "",
+        website: user.website || "",
+        email: user.email || ""
+      });
+    }
+    loadSettings();
+  }, [user]);
 
   // State cho Password
   const [passwordData, setPasswordData] = useState({
@@ -48,6 +87,21 @@ export default function Page() {
     loadSettings();
   }, []);
 
+  // Reload blocked users when activeTab changes to "blocked"
+  useEffect(() => {
+    if (activeTab === "blocked") {
+      const reloadBlockedUsers = async () => {
+        try {
+          const blockedUsersData = await settingsService.getBlockedUsers();
+          setBlockedUsers(blockedUsersData.data || blockedUsersData.blockedUsers || []);
+        } catch (error) {
+          console.error("Error reloading blocked users:", error);
+        }
+      };
+      reloadBlockedUsers();
+    }
+  }, [activeTab]);
+
   const loadSettings = async () => {
     try {
       const privacySettings = await settingsService.getPrivacySettings();
@@ -57,30 +111,22 @@ export default function Page() {
       // const notificationSettings = await settingsService.getNotificationSettings();
       // setNotifications(notificationSettings.data);
 
-      // const blockedUsersData = await settingsService.getBlockedUsers();
-      // setBlockedUsers(blockedUsersData.data);
+      // Load blocked users từ API
+      try {
+        const blockedUsersData = await settingsService.getBlockedUsers();
+        setBlockedUsers(blockedUsersData.data || blockedUsersData.blockedUsers || []);
+      } catch (error) {
+        console.error("Error loading blocked users:", error);
+        setBlockedUsers([]);
+      }
 
-      // Mock data cho demo notifications và blocked users
+      // Mock data cho demo notifications
       setNotifications({
         likes: true,
         comments: true,
         newFollowers: true,
         mentionsAndTags: false,
       });
-      setBlockedUsers([
-        {
-          id: 1,
-          username: "user123",
-          fullName: "User One Two Three",
-          avatar: "https://via.placeholder.com/40",
-        },
-        {
-          id: 2,
-          username: "blockeduser",
-          fullName: "Blocked User",
-          avatar: "https://via.placeholder.com/40",
-        },
-      ]);
     } catch (error) {
       console.error("Error loading settings:", error);
       // Set default values nếu có lỗi
@@ -204,11 +250,7 @@ export default function Page() {
   // Handle Unblock User
   const handleUnblockUser = async (userId) => {
     try {
-      // TODO: Uncomment khi Backend có endpoint DELETE /api/users/blocked/:userId
-      // await settingsService.unblockUser(userId);
-
-      // Mock success
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await settingsService.unblockUser(userId);
 
       setBlockedUsers(blockedUsers.filter((user) => user.id !== userId));
       setMessage({
@@ -244,6 +286,7 @@ export default function Page() {
 
       // Logout và chuyển về trang đăng nhập
       await authService.logout();
+      logout(); // Also call logout from AuthContext to clear all state
       router.push("/login");
     } catch (error) {
       setMessage({
@@ -254,8 +297,39 @@ export default function Page() {
     }
   };
 
+  // UPDATE PROFILE
+  const handleProfileUpdate = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage({ type: "", text: "" });
+
+    try {
+      if (!user?.user_id) throw new Error("Không tìm thấy ID người dùng");
+
+      // Gọi API cập nhật
+      const res = await settingsService.updateProfileDetails(user.user_id, profileData);
+      
+      // Cập nhật lại Auth Context để UI toàn trang (navbar, sidebar) update theo
+      updateUser(res); 
+
+      setMessage({
+        type: "success",
+        text: "Cập nhật hồ sơ thành công!",
+      });
+    } catch (error) {
+      console.error(error);
+      setMessage({
+        type: "error",
+        text: error.response?.data?.message || "Lỗi khi cập nhật hồ sơ",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const tabs = [
-    { id: "account", label: "Cài đặt tài khoản" },
+    { id: "profile", label: "Hồ sơ cá nhân" },
+    { id: "account", label: "Bảo mật & Mật khẩu" },
     { id: "privacy", label: "Quyền riêng tư" },
     { id: "notifications", label: "Thông báo" },
     { id: "blocked", label: "Danh sách chặn" },
@@ -316,6 +390,158 @@ export default function Page() {
 
           {/* Tab Content */}
           <div className="p-6">
+            {/* PROFILE TAB */}
+            {activeTab === "profile" && (
+              <div className="max-w-3xl">
+                <h2 className="text-xl font-semibold mb-6">Thông tin chi tiết</h2>
+                <form onSubmit={handleProfileUpdate} className="space-y-6">
+                  
+                  {/* Grid 2 cột cho các trường ngắn */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Tên hiển thị */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Tên hiển thị</label>
+                      <input
+                        type="text"
+                        value={profileData.display_name}
+                        onChange={(e) => setProfileData({...profileData, display_name: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      />
+                    </div>
+
+                    {/* Họ và tên thật */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Họ và tên đầy đủ</label>
+                      <input
+                        type="text"
+                        value={profileData.full_name}
+                        onChange={(e) => setProfileData({...profileData, full_name: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                        placeholder="Nguyễn Văn A"
+                      />
+                    </div>
+
+                    {/* Email (Read only hoặc cho sửa tùy logic) */}
+                    <div>
+                       <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                       <input
+                         type="email"
+                         value={profileData.email}
+                         onChange={(e) => setProfileData({...profileData, email: e.target.value})}
+                         className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-black focus:border-transparent"
+                       />
+                    </div>
+
+                    {/* Số điện thoại */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại</label>
+                      <input
+                        type="tel"
+                        value={profileData.phone_number}
+                        onChange={(e) => setProfileData({...profileData, phone_number: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                        placeholder="+84..."
+                      />
+                    </div>
+
+                    {/* Ngày sinh */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Ngày sinh</label>
+                      <input
+                        type="date"
+                        value={profileData.birth_date}
+                        onChange={(e) => setProfileData({...profileData, birth_date: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      />
+                    </div>
+
+                    {/* Giới tính */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Giới tính</label>
+                      <select
+                        value={profileData.gender}
+                        onChange={(e) => setProfileData({...profileData, gender: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      >
+                        <option value="male">Nam</option>
+                        <option value="female">Nữ</option>
+                        <option value="other">Khác</option>
+                      </select>
+                    </div>
+
+                    {/* Quốc tịch */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Quốc tịch</label>
+                      <input
+                        type="text"
+                        value={profileData.nationality}
+                        onChange={(e) => setProfileData({...profileData, nationality: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                        placeholder="Việt Nam"
+                      />
+                    </div>
+
+                    {/* Thành phố */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Thành phố/Tỉnh</label>
+                      <input
+                        type="text"
+                        value={profileData.city}
+                        onChange={(e) => setProfileData({...profileData, city: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Địa chỉ (Full width) */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ chi tiết</label>
+                    <input
+                      type="text"
+                      value={profileData.address}
+                      onChange={(e) => setProfileData({...profileData, address: e.target.value})}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      placeholder="Số nhà, tên đường..."
+                    />
+                  </div>
+
+                   {/* Website (Full width) */}
+                   <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Website</label>
+                    <input
+                      type="url"
+                      value={profileData.website}
+                      onChange={(e) => setProfileData({...profileData, website: e.target.value})}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      placeholder="https://..."
+                    />
+                  </div>
+
+                  {/* Bio (Full width) */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Tiểu sử (Bio)</label>
+                    <textarea
+                      rows={4}
+                      value={profileData.bio}
+                      onChange={(e) => setProfileData({...profileData, bio: e.target.value})}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      placeholder="Giới thiệu đôi chút về bản thân..."
+                    />
+                    <p className="text-xs text-gray-500 mt-1 text-right">{profileData.bio.length}/500 ký tự</p>
+                  </div>
+
+                  <div className="pt-4 border-t border-gray-100 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="px-8 py-2.5 bg-black text-white rounded-full hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition font-medium"
+                    >
+                      {loading ? "Đang lưu..." : "Lưu thay đổi"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
             {/* Account Settings Tab */}
             {activeTab === "account" && (
               <div className="max-w-2xl">
@@ -714,16 +940,16 @@ export default function Page() {
                       >
                         <div className="flex items-center space-x-3">
                           <img
-                            src={user.avatar}
+                            src={user.avatar_url || "https://via.placeholder.com/40"}
                             alt={user.username}
-                            className="w-10 h-10 rounded-full"
+                            className="w-10 h-10 rounded-full object-cover"
                           />
                           <div>
                             <p className="font-medium text-gray-900">
                               {user.username}
                             </p>
                             <p className="text-sm text-gray-500">
-                              {user.fullName}
+                              {user.display_name}
                             </p>
                           </div>
                         </div>

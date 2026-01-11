@@ -1,6 +1,39 @@
 const UserService = require("../services/user.service");
 
 const UserController = {
+  // POST /api/users/history
+  async updateWatchHistory(req, res) {
+    try {
+        const userId = req.user.id; // Lấy từ token
+        const { videoId, duration, percentage } = req.body;
+
+        await UserService.updateWatchHistory(userId, videoId, duration, percentage);
+        
+        res.json({ success: true, message: "History updated" });
+    } catch (err) {
+        console.error("UPDATE HISTORY ERROR:", err);
+        res.status(500).json({ message: err.message });
+    }
+  },
+
+  // GET /api/users/me/history
+  async getMyWatchHistory(req, res) {
+    try {
+        const userId = req.user.id;
+        const { page = 1, limit = 20 } = req.query;
+
+        const result = await UserService.getWatchHistory(userId, { 
+            page: parseInt(page), 
+            limit: parseInt(limit) 
+        });
+
+        res.json({ success: true, data: result });
+    } catch (err) {
+        console.error("GET HISTORY ERROR:", err);
+        res.status(500).json({ message: err.message });
+    }
+  },
+
   // GET /api/users/:id - Xem profile user
   async getUserProfile(req, res) {
     try {
@@ -162,6 +195,26 @@ const UserController = {
     }
   },
 
+  async getUserSavedVideos(req, res) {
+    try {
+      const { id } = req.params;
+      const { page = 1, limit = 50 } = req.query;
+
+      const result = await UserService.getUserSavedVideos(id, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      console.error("GET USER SAVED VIDEOS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
   async followUser(req, res) {
     try {
       const { id: targetUserId } = req.params; // ID người mình muốn follow
@@ -173,7 +226,7 @@ const UserController = {
       }
 
       // Gọi service để xử lý logic follow (tương tác database)
-      const result = await UserService.followUser(currentUserId, targetUserId);
+      const result = await UserService.followUser(currentUserId, targetUserId, req.app);
 
       res.json({
         success: true,
@@ -209,6 +262,58 @@ const UserController = {
       });
     } catch (err) {
       console.error("CHECK FOLLOW STATUS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
+  // POST /api/users/:id/block - Block hoặc Unblock user
+  async blockUser(req, res) {
+    try {
+      const { id: targetUserId } = req.params;
+      const currentUserId = req.user.id;
+
+      // Kiểm tra không cho tự block chính mình
+      if (currentUserId.toString() === targetUserId.toString()) {
+        return res.status(400).json({ message: "You cannot block yourself" });
+      }
+
+      const result = await UserService.blockUser(currentUserId, targetUserId);
+
+      res.json({
+        success: true,
+        message: result.isBlocked ? "Blocked successfully" : "Unblocked successfully",
+        data: result,
+      });
+    } catch (err) {
+      console.error("BLOCK USER ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
+  // GET /api/users/:id/block/check - Kiểm tra trạng thái block
+  async checkBlockStatus(req, res) {
+    try {
+      const { id: targetUserId } = req.params;
+      const currentUserId = req.user.id;
+
+      if (currentUserId.toString() === targetUserId.toString()) {
+        return res.json({
+          success: true,
+          data: { isBlocked: false },
+        });
+      }
+
+      const isBlocked = await UserService.checkBlockStatus(
+        currentUserId,
+        targetUserId
+      );
+
+      res.json({
+        success: true,
+        data: { isBlocked },
+      });
+    } catch (err) {
+      console.error("CHECK BLOCK STATUS ERROR:", err);
       res.status(500).json({ message: err.message });
     }
   },

@@ -1,9 +1,36 @@
 const Video = require("../models/Video_mongo");
 const User = require("../models/User_mysql");
+const Block = require("../models/Block_mysql");
 const SearchHistory = require("../models/SearchHistory_mongo");
 const { Op } = require("sequelize");
 
 const SearchService = {
+    // Helper function to get list of blocked user IDs
+    async getBlockedUserIds(userId) {
+        if (!userId) return [];
+        
+        const blocks = await Block.findAll({
+            where: {
+                [Op.or]: [
+                    { blocker_id: userId }, // Users I blocked
+                    { blocked_id: userId },  // Users who blocked me
+                ],
+            },
+            attributes: ['blocker_id', 'blocked_id'],
+            raw: true,
+        });
+        
+        const blockedIds = new Set();
+        blocks.forEach(block => {
+            if (block.blocker_id === userId) {
+                blockedIds.add(block.blocked_id);
+            } else {
+                blockedIds.add(block.blocker_id);
+            }
+        });
+        
+        return Array.from(blockedIds);
+    },
     // search across videos, users, and hashtags
     async unifiedSearch(query, userId = null, options = {}) {
         const {
@@ -21,7 +48,7 @@ const SearchService = {
 
         // search videos
         if (type === "all" || type === "video") {
-            const videoResults = await this.searchVideos(query, { page, limit });
+            const videoResults = await this.searchVideos(query, { page, limit, userId });
             results.videos = videoResults.videos;
             results.total += videoResults.total;
         }
@@ -50,7 +77,7 @@ const SearchService = {
 
     // search videos with ranking
     async searchVideos(query, options = {}) {
-        const { page = 1, limit = 10 } = options;
+        const { page = 1, limit = 10, userId = null } = options;
         const skip = (page - 1) * limit;
 
         const filter = {
@@ -62,6 +89,14 @@ const SearchService = {
                 { hashtags: { $in: [new RegExp(query, "i")] } },
             ],
         };
+
+        // Filter out videos from blocked users
+        if (userId) {
+            const blockedUserIds = await this.getBlockedUserIds(userId);
+            if (blockedUserIds.length > 0) {
+                filter.user_id = { $nin: blockedUserIds };
+            }
+        }
 
         // get videos with ranking
         const videos = await Video.find(filter)
@@ -178,7 +213,7 @@ const SearchService = {
 
     // get trending videos with ranking algorithm
     async getTrendingVideos(options = {}) {
-        const { limit = 20, category_id = null } = options;
+        const { limit = 20, category_id = null, userId = null } = options;
 
         const filter = {
             is_deleted: false,
@@ -187,6 +222,14 @@ const SearchService = {
 
         if (category_id) {
             filter.category_id = category_id;
+        }
+
+        // Filter out videos from blocked users
+        if (userId) {
+            const blockedUserIds = await this.getBlockedUserIds(userId);
+            if (blockedUserIds.length > 0) {
+                filter.user_id = { $nin: blockedUserIds };
+            }
         }
 
         // calculate trending score based on:
@@ -260,6 +303,63 @@ const SearchService = {
             { $limit: limit },
         ]);
 
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0 && userId) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+            const Follow = require("../models/Follow_mysql");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                return {
+                    ...video,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
+
         return videos;
     },
 
@@ -274,6 +374,12 @@ const SearchService = {
             privacy: "public", is_published: true,
         };
 
+        // Filter out videos from blocked users
+        const blockedUserIds = await this.getBlockedUserIds(userId);
+        if (blockedUserIds.length > 0) {
+            filter.user_id = { $nin: blockedUserIds };
+        }
+
         // for you = trending + recent
         const trending = await Video.find(filter)
             .sort({ views_count: -1, likes_count: -1 })
@@ -286,8 +392,67 @@ const SearchService = {
         // Combine and shuffle
         const combined = [...trending, ...recent];
         const shuffled = combined.sort(() => Math.random() - 0.5);
+        const videos = shuffled.slice(0, limit);
 
-        return shuffled.slice(0, limit);
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0 && userId) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+            const Follow = require("../models/Follow_mysql");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                const videoObj = video.toObject ? video.toObject() : video;
+                return {
+                    ...videoObj,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
+
+        return videos;
     },
 
     // get videos from users that the current user is following
@@ -317,11 +482,21 @@ const SearchService = {
             console.log(`⚠️ User ${userId} is not following anyone`);
             return [];
         }
+        
+        // Filter out blocked users from following list
+        const blockedUserIds = await this.getBlockedUserIds(userId);
+        const filteredFollowingIds = followingIds.filter(id => !blockedUserIds.includes(id));
+        
+        if (filteredFollowingIds.length === 0) {
+            console.log(`⚠️ All followed users are blocked`);
+            return [];
+        }
+        
 
         // Get videos from those users
         // Include both "public" and "followers" privacy since user is following
         const videos = await Video.find({
-            user_id: { $in: followingIds },
+            user_id: { $in: filteredFollowingIds },
             is_deleted: false,
             privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
             is_published: true,
@@ -331,6 +506,64 @@ const SearchService = {
             .limit(limit);
 
         console.log(`🎥 Found ${videos.length} videos from following users`);
+
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows - vì đây là following feed nên tất cả videos đều từ người mà user đang follow
+            // Nhưng vẫn cần check để chắc chắn
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                const videoObj = video.toObject ? video.toObject() : video;
+                return {
+                    ...videoObj,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
 
         return videos;
     },
@@ -379,11 +612,21 @@ const SearchService = {
             console.log(`⚠️ User ${userId} has no mutual friends`);
             return [];
         }
+        
+        // Filter out blocked users from friends list
+        const blockedUserIds = await this.getBlockedUserIds(userId);
+        const filteredFriendIds = friendIds.filter(id => !blockedUserIds.includes(id));
+        
+        if (filteredFriendIds.length === 0) {
+            console.log(`⚠️ All friends are blocked`);
+            return [];
+        }
+        
 
         // Get videos from mutual friends
         // Include both "public" and "followers" privacy since they are friends
         const videos = await Video.find({
-            user_id: { $in: friendIds },
+            user_id: { $in: filteredFriendIds },
             is_deleted: false,
             privacy: { $in: ["public", "followers"] }, // Allow both public and followers-only
             is_published: true,
@@ -393,6 +636,63 @@ const SearchService = {
             .limit(limit);
 
         console.log(`🎥 Found ${videos.length} videos from friends`);
+
+        // Enrich videos với is_liked, is_following, và is_saved
+        if (videos.length > 0) {
+            const Like = require("../models/Like_mongo");
+            const Playlist = require("../models/Playlist_mongo");
+
+            // Lấy tất cả video IDs
+            const videoIds = videos.map((v) => v._id);
+
+            // Batch check likes - lấy tất cả likes của user cho các videos này
+            const userLikes = await Like.find({
+                user_id: parseInt(userId),
+                target_type: "video",
+                target_id: { $in: videoIds },
+            });
+            const likedVideoIds = new Set(
+                userLikes.map((like) => like.target_id.toString())
+            );
+
+            // Batch check follows
+            const authorIdsForFollow = [
+                ...new Set(videos.map((v) => v.user_id)),
+            ];
+            const userFollows = await Follow.findAll({
+                where: {
+                    follower_id: userId,
+                    following_id: authorIdsForFollow,
+                },
+                attributes: ["following_id"],
+            });
+            const followingUserIds = new Set(userFollows.map((f) => f.following_id));
+
+            // Batch check saved - lấy tất cả playlists của user và check video nào đã được save
+            const userPlaylists = await Playlist.find({
+                user_id: parseInt(userId),
+            }).select("videos.video_id");
+
+            const savedVideoIds = new Set();
+            userPlaylists.forEach((playlist) => {
+                playlist.videos.forEach((video) => {
+                    savedVideoIds.add(video.video_id.toString());
+                });
+            });
+
+            // Enrich mỗi video với is_liked, is_following, và is_saved
+            const enrichedVideos = videos.map((video) => {
+                const videoObj = video.toObject ? video.toObject() : video;
+                return {
+                    ...videoObj,
+                    is_liked: likedVideoIds.has(video._id.toString()),
+                    is_following: followingUserIds.has(video.user_id),
+                    is_saved: savedVideoIds.has(video._id.toString()),
+                };
+            });
+
+            return enrichedVideos;
+        }
 
         return videos;
     },
@@ -487,6 +787,33 @@ const SearchService = {
             likes_count: -1,
             createdAt: -1,
         };
+    },
+
+    // search users for @mention autocomplete
+    async searchUsersForMention(query, limit = 10) {
+        const { Op } = require("sequelize");
+        const User = require("../models/User_mysql");
+
+        const users = await User.findAll({
+            where: {
+                [Op.or]: [
+                    { username: { [Op.like]: `%${query}%` } },
+                    { display_name: { [Op.like]: `%${query}%` } },
+                ],
+                is_active: true,
+            },
+            attributes: ["user_id", "username", "display_name", "avatar_url", "is_verified"],
+            limit,
+            order: [["follower_count", "DESC"]],
+        });
+
+        return users.map(user => ({
+            user_id: user.user_id,
+            username: user.username,
+            display_name: user.display_name || user.username,
+            avatar_url: user.avatar_url,
+            is_verified: user.is_verified || false
+        }));
     },
 };
 

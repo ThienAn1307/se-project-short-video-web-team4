@@ -33,7 +33,6 @@ export default function HomePage() {
 
     // Kiểm tra cache
     if (userCacheRef.current[userId]) {
-      console.log(`User ${userId} found in cache`);
       return userCacheRef.current[userId];
     }
 
@@ -113,7 +112,6 @@ export default function HomePage() {
         );
         // Try to swap if thumbnail looks like video
         if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
-          console.log("Swapping video and thumbnail URLs");
           [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
         } else {
           // Check if this is actually a valid video URL that our validator is rejecting
@@ -126,12 +124,9 @@ export default function HomePage() {
         }
       }
     } else {
-      console.log(
-        "Photo Mode detected for:",
-        v._id,
-        "images count:",
-        v.images.length
-      );
+      // Photo Mode: No video URL needed
+      videoUrl = null;
+      thumbnailUrl = null;
     }
 
     // Fetch thông tin user thực
@@ -166,7 +161,7 @@ export default function HomePage() {
       likes: v.likes_count || 0,
       comments: v.comments_count || 0,
       shares: v.shares_count || 0,
-      saves: 0,
+      saves_count: v.saves_count || 0,
       isLiked: isLiked,
       isSaved: isSaved,
       isFollowing: isFollowing,
@@ -180,17 +175,6 @@ export default function HomePage() {
       try {
         const data = await videoService.getFeed(1);
 
-        // Debug logging
-        console.log("🔍 Feed API Response:", data);
-        if (data && data.data && data.data.length > 0) {
-          console.log("🔍 First video is_liked:", data.data[0].is_liked);
-          console.log(
-            "🔍 First video is_following:",
-            data.data[0].is_following
-          );
-          console.log("🔍 First video is_saved:", data.data[0].is_saved);
-        }
-
         if (data && data.data) {
           // Map video data với async (để fetch user info)
           const mappedPromises = data.data.map((v) => mapVideoData(v));
@@ -203,14 +187,6 @@ export default function HomePage() {
               setUserFollowStatus(video.userId, video.isFollowing);
             }
           });
-
-          // Debug mapped videos
-          if (mappedVideos.length > 0) {
-            console.log(
-              "🔍 First mapped video isLiked:",
-              mappedVideos[0].isLiked
-            );
-          }
 
           setVideos(mappedVideos);
 

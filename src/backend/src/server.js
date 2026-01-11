@@ -40,6 +40,9 @@ const searchRoutes = require("./routes/search.route");
 const discoverRoutes = require("./routes/discover.route");
 const videoProcessingRoutes = require("./routes/video.processing.route");
 const settingsRoutes = require("./routes/settings.route");
+const reportRoutes = require("./routes/report.route");
+const studioRoutes = require("./routes/studio.route");
+const emailVerificationRoutes = require("./routes/email.verification.route");
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -58,6 +61,7 @@ app.use("/api/posts", postRoutes);
 app.use("/api/interactions", interactionRoutes);
 app.use("/api/messages", messagingRoutes);
 app.use("/api", settingsRoutes); // Must be before userRoutes to avoid /users/password matching /users/:id
+app.use("/api/user", emailVerificationRoutes); // Email verification routes
 app.use("/api", userRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", uploadRoutes);
@@ -66,6 +70,8 @@ app.use("/api/playlists", playlistRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/discover", discoverRoutes);
 app.use("/api/videos", videoProcessingRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api", studioRoutes);
 
 // health
 app.get("/health", (req, res) => res.json({ message: "server is running" }));
@@ -129,16 +135,16 @@ const startServer = async () => {
     });
 
     socket.on("typing:start", ({ conversationId }) => {
-        socket.to(`conversation:${conversationId}`).emit("typing:start", {
-            conversationId,
-            userId: userId
-        });
+      socket.to(`conversation:${conversationId}`).emit("typing:start", {
+        conversationId,
+        userId: userId,
+      });
     });
 
     socket.on("typing:stop", ({ conversationId }) => {
-        socket.to(`conversation:${conversationId}`).emit("typing:stop", {
-            conversationId
-        });
+      socket.to(`conversation:${conversationId}`).emit("typing:stop", {
+        conversationId,
+      });
     });
 
     socket.on("message:send", async (data, ack) => {

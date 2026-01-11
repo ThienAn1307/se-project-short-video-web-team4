@@ -1,6 +1,22 @@
 const PlaylistService = require("../services/playlist.service");
 
 const PlaylistController = {
+    // GET /api/playlists - get user's playlists
+    async getUserPlaylists(req, res) {
+        try {
+            const userId = req.user.id;
+            const playlists = await PlaylistService.getUserPlaylists(userId);
+
+            res.json({
+                success: true,
+                data: playlists,
+            });
+        } catch (err) {
+            console.error("GET USER PLAYLISTS ERROR:", err);
+            res.status(500).json({ message: err.message });
+        }
+    },
+
     // POST /api/playlists
     async createPlaylist(req, res) {
         try {
@@ -100,6 +116,48 @@ const PlaylistController = {
             });
         } catch (err) {
             console.error("ADD VIDEO TO PLAYLIST ERROR:", err);
+            res.status(400).json({ message: err.message });
+        }
+    },
+
+    // DELETE /api/playlists/:id/videos/:videoId
+    async removeVideoFromPlaylist(req, res) {
+        try {
+            const { id, videoId } = req.params;
+            const userId = req.user.id;
+
+            const updatedPlaylist = await PlaylistService.removeVideoFromPlaylist(id, userId, videoId);
+
+            res.json({
+                success: true,
+                message: "Video removed from playlist successfully",
+                data: updatedPlaylist,
+            });
+        } catch (err) {
+            console.error("REMOVE VIDEO FROM PLAYLIST ERROR:", err);
+            res.status(400).json({ message: err.message });
+        }
+    },
+
+    // POST /api/playlists/toggle-save
+    async toggleSaveVideo(req, res) {
+        try {
+            const userId = req.user.id;
+            const { videoId } = req.body;
+
+            if (!videoId) {
+                return res.status(400).json({ message: "videoId is required" });
+            }
+
+            const result = await PlaylistService.toggleSaveVideo(userId, videoId);
+
+            res.json({
+                success: true,
+                message: result.isSaved ? "Video saved successfully" : "Video unsaved successfully",
+                data: result,
+            });
+        } catch (err) {
+            console.error("TOGGLE SAVE VIDEO ERROR:", err);
             res.status(400).json({ message: err.message });
         }
     },
