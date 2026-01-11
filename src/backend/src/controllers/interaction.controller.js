@@ -61,6 +61,25 @@ exports.getComments = async (req, res) => {
   }
 };
 
+// delete comment
+exports.deleteComment = async (req, res) => {
+  try {
+    const result = await commentService.deleteComment(req.user.id, req.params.commentId);
+    res.json({ 
+      success: true, 
+      message: result.message,
+      deletedCount: result.deletedCount 
+    });
+  } catch (err) {
+    console.error("DELETE COMMENT ERROR:", err);
+    if (err.message.includes("Unauthorized") || err.message.includes("not found")) {
+      res.status(403).json({ error: err.message });
+    } else {
+      res.status(500).json({ error: err.message });
+    }
+  }
+};
+
 // like comment
 exports.likeComment = async (req, res) => {
   try {

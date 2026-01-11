@@ -540,7 +540,11 @@ export default function PostsPage() {
                         <div className="flex justify-end gap-2 text-gray-500">
                           {/* Nút View - chỉ cho xem nếu không phải deleted */}
                           <button 
-                            onClick={() => post.status !== 'deleted' && window.open(`/post/${post.id}`, '_blank')}
+                            onClick={() => {
+                              if (post.status !== 'deleted') {
+                                router.push(`/post/${post.id}`);
+                              }
+                            }}
                             className={`p-2 rounded-full transition-all ${
                               post.status === 'deleted' 
                                 ? 'text-gray-300 cursor-not-allowed' 

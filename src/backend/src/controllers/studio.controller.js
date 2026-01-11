@@ -125,6 +125,45 @@ const StudioController = {
       });
     }
   },
+  
+  // GET /api/studio/comments - Lấy tất cả comments với filtering và search
+  async getComments(req, res) {
+    try {
+      if (!req.user || !req.user.id) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const userId = req.user.id;
+      const {
+        page = 1,
+        limit = 20,
+        search = '',
+        sortBy = 'createdAt', // 'createdAt', 'followerCount'
+        sortOrder = 'desc', // 'asc', 'desc'
+        minFollowers = null, // Lọc theo số followers tối thiểu
+      } = req.query;
+
+      const result = await StudioService.getComments(userId, {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        search,
+        sortBy,
+        sortOrder,
+        minFollowers: minFollowers ? parseInt(minFollowers) : null,
+      });
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      console.error("GET STUDIO COMMENTS ERROR:", err);
+      res.status(500).json({
+        success: false,
+        message: err.message || "Internal server error",
+      });
+    }
+  },
 };
 
 module.exports = StudioController;
