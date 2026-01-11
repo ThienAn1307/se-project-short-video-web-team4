@@ -256,6 +256,106 @@ const SettingsController = {
             });
         }
     },
+
+    // ==================== EMAIL VERIFICATION ====================
+
+    /**
+     * POST /api/users/email/send-otp
+     * Send OTP to email for verification
+     */
+    async sendEmailOTP(req, res) {
+        try {
+            const userId = req.user.id;
+            const { email } = req.body;
+
+            if (!email) {
+                return res.status(400).json({
+                    message: "Email is required",
+                });
+            }
+
+            const result = await SettingsService.sendEmailVerificationOTP(
+                userId,
+                email
+            );
+
+            res.status(200).json({
+                success: true,
+                message: result.message,
+                data: {
+                    email: result.email,
+                    expiresIn: result.expiresIn,
+                },
+            });
+        } catch (error) {
+            console.error("Error sending OTP:", error);
+            res.status(400).json({
+                message: error.message || "Failed to send OTP",
+            });
+        }
+    },
+
+    /**
+     * POST /api/users/email/verify-otp
+     * Verify OTP and update email
+     */
+    async verifyEmailOTP(req, res) {
+        try {
+            const userId = req.user.id;
+            const { otp } = req.body;
+
+            if (!otp) {
+                return res.status(400).json({
+                    message: "OTP is required",
+                });
+            }
+
+            const result = await SettingsService.verifyEmailOTP(userId, otp);
+
+            res.status(200).json({
+                success: true,
+                message: result.message,
+                data: {
+                    email: result.email,
+                },
+            });
+        } catch (error) {
+            console.error("Error verifying OTP:", error);
+            res.status(400).json({
+                message: error.message || "Failed to verify OTP",
+            });
+        }
+    },
+
+    // ==================== PROFILE UPDATE ====================
+
+    /**
+     * PUT /api/users/profile
+     * Update user profile information
+     */
+    async updateProfile(req, res) {
+        try {
+            const userId = req.user.id;
+            const { display_name, bio, email } = req.body;
+
+            const updatedProfile = await SettingsService.updateUserProfile(
+                userId,
+                { display_name, bio, email }
+            );
+
+            res.status(200).json({
+                success: true,
+                message: "Profile updated successfully",
+                data: updatedProfile,
+            });
+        } catch (error) {
+            console.error("Error updating profile:", error);
+            res.status(400).json({
+                message: error.message || "Failed to update profile",
+            });
+        }
+    },
 };
 
 module.exports = SettingsController;
+

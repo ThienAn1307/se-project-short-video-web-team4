@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const crypto = require("crypto");
 
 /**
  * Email Service - Gửi email sử dụng Nodemailer
@@ -10,9 +11,17 @@ class EmailService {
       service: "gmail",
       auth: {
         user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_APP_PASSWORD, // Gmail App Password
+        pass: process.env.EMAIL_PASSWORD, 
       },
     });
+  }
+
+  /**
+   * Generate random 6-digit OTP
+   * @returns {string} - 6-digit OTP code
+   */
+  generateOTP() {
+    return crypto.randomInt(100000, 999999).toString();
   }
 
   /**
@@ -113,7 +122,7 @@ class EmailService {
           <body>
             <div class="container">
               <div class="header">
-                <h1>✅ Xác Thực Thành Công!</h1>
+                <h1>Xác Thực Thành Công!</h1>
               </div>
               <div class="content">
                 <div class="success-icon">🎉</div>
@@ -251,8 +260,8 @@ class EmailService {
                 <div class="success-icon">🔐</div>
                 <p>Xin chào <strong>${displayName}</strong>,</p>
                 <p>Mật khẩu của bạn đã được thay đổi thành công vào lúc <strong>${new Date().toLocaleString(
-                  "vi-VN"
-                )}</strong>.</p>
+          "vi-VN"
+        )}</strong>.</p>
                 
                 <div class="info-box">
                   <strong>ℹ️ Thông tin:</strong> Nếu bạn không thực hiện thay đổi này, vui lòng liên hệ với đội ngũ hỗ trợ ngay lập tức để bảo vệ tài khoản của bạn.
@@ -290,9 +299,8 @@ class EmailService {
    */
   async sendPasswordResetEmail(to, resetToken, displayName = "User") {
     try {
-      const resetUrl = `${
-        process.env.FRONTEND_URL || "http://localhost:3000"
-      }/reset-password?token=${resetToken}`;
+      const resetUrl = `${process.env.FRONTEND_URL || "http://localhost:3000"
+        }/reset-password?token=${resetToken}`;
 
       const mailOptions = {
         from: `"Top Top - Video App" <${process.env.EMAIL_USER}>`,
