@@ -5,10 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Home,
   FileText,
-  BarChart3,
   MessageSquare,
-  Lightbulb,
-  Music2,
   MessageCircle,
   X
 } from "lucide-react";
@@ -19,15 +16,7 @@ const navSections = [
     items: [
       { label: "Trang chủ", href: "/dashboard", icon: Home },
       { label: "Bài đăng", href: "/posts", icon: FileText },
-      { label: "Phân tích", href: "/analytics", icon: BarChart3 },
       { label: "Bình luận", href: "/comments", icon: MessageSquare },
-    ],
-  },
-  {
-    title: "Công cụ",
-    items: [
-      { label: "Cảm hứng", href: "/inspiration", icon: Lightbulb },
-      { label: "Âm nhạc", href: "/sounds", icon: Music2 },
     ],
   },
   {

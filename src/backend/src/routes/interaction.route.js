@@ -12,6 +12,7 @@ router.get("/posts/:postId/likes", interactionCtrl.getPostLikes);
 // comment
 router.post("/posts/:postId/comments", auth, interactionCtrl.addComment);
 router.get("/posts/:postId/comments", optionalAuth, interactionCtrl.getComments);
+router.delete("/comments/:commentId", auth, interactionCtrl.deleteComment);
 
 // like comment
 router.post("/comments/:commentId/like", auth, interactionCtrl.likeComment);

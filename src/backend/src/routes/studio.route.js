@@ -26,4 +26,11 @@ router.get(
   StudioController.getPosts
 );
 
+// GET /api/studio/comments - Lấy tất cả comments với filtering và search
+router.get(
+  "/studio/comments",
+  authMiddleware,
+  StudioController.getComments
+);
+
 module.exports = router;

@@ -180,6 +180,78 @@ class InteractionsService {
     return comment[0];
   }
 
+  // Delete comment (soft delete)
+  static async deleteComment(userId, commentId, session = null) {
+    const opts = session ? { session } : {};
+
+    // Find the comment
+    const comment = await Comment.findById(commentId);
+    if (!comment) throw new Error("Comment not found");
+
+    // Check if user owns the comment
+    if (String(comment.user_id) !== String(userId)) {
+      throw new Error("Unauthorized: You can only delete your own comments");
+    }
+
+    // Check if already deleted
+    if (comment.is_deleted) {
+      throw new Error("Comment already deleted");
+    }
+
+    let totalDeletedCount = 1; // Count this comment
+
+    // If this is a parent comment, also soft delete all its replies
+    if (!comment.parent_id) {
+      // Find all replies (children) of this comment
+      const replies = await Comment.find({
+        parent_id: commentId,
+        is_deleted: false
+      });
+
+      if (replies.length > 0) {
+        // Soft delete all replies
+        await Comment.updateMany(
+          { parent_id: commentId, is_deleted: false },
+          { $set: { is_deleted: true } },
+          opts
+        );
+
+        totalDeletedCount += replies.length; // Add count of deleted replies
+      }
+    }
+
+    // Soft delete the comment itself
+    await Comment.updateOne(
+      { _id: commentId },
+      { $set: { is_deleted: true } },
+      opts
+    );
+
+    // Decrement video's comments_count by total deleted count
+    await Video.updateOne(
+      { _id: comment.video_id },
+      { $inc: { comments_count: -totalDeletedCount } },
+      opts
+    );
+
+    // If this is a reply, also decrement parent comment's replies_count
+    if (comment.parent_id) {
+      await Comment.updateOne(
+        { _id: comment.parent_id },
+        { $inc: { replies_count: -1 } },
+        opts
+      );
+    }
+
+    return { 
+      success: true, 
+      deletedCount: totalDeletedCount,
+      message: totalDeletedCount > 1 
+        ? `Đã xóa bình luận và ${totalDeletedCount - 1} câu trả lời` 
+        : 'Đã xóa bình luận'
+    };
+  }
+
   // Extract @mentions from text
   static extractMentions(text) {
     const mentionRegex = /@([a-zA-Z0-9_]+)/g;

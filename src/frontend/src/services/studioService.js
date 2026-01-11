@@ -65,4 +65,37 @@ export const studioService = {
     );
     return response.data.data;
   },
+
+  /**
+   * Lấy tất cả comments với filtering, search và pagination
+   * @param {object} params - Query parameters
+   */
+  getStudioComments: async (params = {}) => {
+    const queryParams = new URLSearchParams();
+    
+    if (params.page) queryParams.append('page', params.page);
+    if (params.limit) queryParams.append('limit', params.limit);
+    if (params.search) queryParams.append('search', params.search);
+    if (params.sortBy) queryParams.append('sortBy', params.sortBy);
+    if (params.sortOrder) queryParams.append('sortOrder', params.sortOrder);
+    if (params.minFollowers !== undefined && params.minFollowers !== null) {
+      queryParams.append('minFollowers', params.minFollowers);
+    }
+
+    const response = await axiosClient.get(
+      `/studio/comments?${queryParams.toString()}`
+    );
+    return response.data.data;
+  },
+
+  /**
+   * Xóa comment (soft delete)
+   * @param {string} commentId - ID của comment cần xóa
+   */
+  deleteComment: async (commentId) => {
+    const response = await axiosClient.delete(
+      `/interactions/comments/${commentId}`
+    );
+    return response.data;
+  },
 };

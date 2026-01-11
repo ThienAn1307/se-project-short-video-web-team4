@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from "../../../context/AuthContext";
 import { studioService } from "../../../services/studioService";
 import { 
@@ -86,6 +87,7 @@ export default function HomePage() {
   const [selectedDays, setSelectedDays] = useState(7);
   const [showDropdown, setShowDropdown] = useState(false);
   const { user } = useAuth();
+  const router = useRouter();
   
   // State cho dữ liệu từ API
   const [loading, setLoading] = useState(true);
@@ -311,22 +313,32 @@ export default function HomePage() {
                <h2 className="text-lg font-bold text-gray-900">Bình luận gần đây</h2>
                <button className="text-gray-400 hover:text-gray-600"><MoreHorizontal size={20}/></button>
             </div>
-            <div className="p-6">
+            <div>
                {loading ? (
-                 <p className="text-gray-400 text-sm">Đang tải...</p>
+                 <div className="p-4 text-center text-gray-400">Đang tải...</div>
                ) : recentComments.length > 0 ? (
-                 <div className="w-full space-y-3">
+                 <div className="w-full">
                    {recentComments.map(comment => (
-                     <div key={comment._id} className="text-left p-3 hover:bg-gray-50 rounded">
-                       <p className="text-sm text-gray-900">{comment.content}</p>
-                       <p className="text-xs text-gray-500 mt-1">
-                         {comment.user?.username || 'Unknown'} • {new Date(comment.createdAt).toLocaleDateString('vi-VN')}
-                       </p>
+                     <div key={comment._id} className="flex items-start gap-3 p-4 hover:bg-gray-50 border-b border-gray-100 last:border-0 transition-colors cursor-pointer" onClick={() => router.push(`/post/${comment.video?._id}`)}>
+                       <div className="w-12 h-16 rounded-md bg-gray-200 flex-shrink-0 overflow-hidden">
+                         {comment.video?.thumbnail_url ? (
+                           <img src={comment.video.thumbnail_url} alt={comment.video.title} className="w-full h-full object-cover" />
+                         ) : (
+                           <div className="w-full h-full bg-gradient-to-br from-gray-300 to-gray-400" />
+                         )}
+                       </div>
+                       <div className="flex-1 min-w-0">
+                         <p className="text-sm font-medium text-gray-900 truncate">{comment.video?.title || 'Không có tiêu đề'}</p>
+                         <p className="text-sm text-gray-700 mt-1 line-clamp-2">{comment.content}</p>
+                         <p className="text-xs text-gray-500 mt-1">
+                           {comment.user?.username || 'Unknown'} • {new Date(comment.createdAt).toLocaleDateString('vi-VN')}
+                         </p>
+                       </div>
                      </div>
                    ))}
                  </div>
                ) : (
-                 <p className="text-gray-400 text-sm">Chưa có bình luận nào</p>
+                 <div className="p-4 text-center text-gray-400">Chưa có bình luận nào</div>
                )}
             </div>
           </div>
@@ -339,8 +351,7 @@ export default function HomePage() {
                 Cảm hứng <ChevronDown size={18} className="-rotate-90"/>
               </h2>
               <div className="flex gap-4 text-sm font-semibold">
-                 <span className="text-black border-b-2 border-black pb-1 cursor-pointer">Đang thịnh hành</span>
-                 <span className="text-gray-500 hover:text-gray-800 cursor-pointer">Được đề xuất</span>
+                 <span className="text-black border-b-2 border-black pb-1">Đang thịnh hành</span>
               </div>
            </div>
            
@@ -349,7 +360,7 @@ export default function HomePage() {
                 <div className="col-span-5 text-center text-gray-400 py-4">Đang tải...</div>
               ) : trendingVideos.length > 0 ? (
                 trendingVideos.map((video, index) => (
-                  <div key={video._id} className="cursor-pointer group">
+                  <div key={video._id} className="cursor-pointer group" onClick={() => router.push(`/post/${video._id}`)}>
                      <div className="aspect-[9/16] bg-gray-200 rounded-lg relative overflow-hidden mb-2">
                         {video.thumbnail_url ? (
                           <img src={video.thumbnail_url} alt={video.title} className="w-full h-full object-cover" />

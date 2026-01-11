@@ -39,10 +39,9 @@ const StudioService = {
         createdAt: { $gte: startDate },
       });
 
-      // Tính tổng comments TRONG KHOẢNG THỜI GIAN (days ngày qua, chỉ parent comments)
+      // Tính tổng comments TRONG KHOẢNG THỜI GIAN (days ngày qua, bao gồm cả replies)
       const totalComments = await Comment.countDocuments({
         video_id: { $in: videoIds },
-        parent_id: null,
         is_deleted: false,
         createdAt: { $gte: startDate },
       });
@@ -77,10 +76,9 @@ const StudioService = {
           },
         });
 
-        // Count comments created in this day for user's videos (only parent comments)
+        // Count comments created in this day for user's videos (bao gồm cả replies)
         const dayComments = await Comment.countDocuments({
           video_id: { $in: videoIds },
-          parent_id: null,
           is_deleted: false,
           createdAt: {
             $gte: date,
@@ -178,10 +176,9 @@ const StudioService = {
             target_type: 'video',
             target_id: post._id,
           });
-          // Only count parent comments (not replies) to match video's comments_count field
+          // Count all comments (bao gồm cả replies)
           const commentsCount = await Comment.countDocuments({
             video_id: post._id,
-            parent_id: null,
             is_deleted: false,
           });
 
@@ -344,7 +341,6 @@ const StudioService = {
             }),
             Comment.countDocuments({
               video_id: post._id,
-              parent_id: null,
               is_deleted: false,
             }),
           ]);
@@ -376,6 +372,114 @@ const StudioService = {
       };
     } catch (err) {
       console.error("GET STUDIO POSTS ERROR:", err);
+      throw err;
+    }
+  },
+  
+  /**
+   * Lấy tất cả comments trên videos của user với filtering và search
+   * @param {number} userId - ID của user hiện tại
+   * @param {object} options - Filter và pagination options
+   */
+  async getComments(userId, options = {}) {
+    try {
+      const {
+        page = 1,
+        limit = 20,
+        search = '',
+        sortBy = 'createdAt', // 'createdAt', 'followerCount'
+        sortOrder = 'desc', // 'asc', 'desc'
+        minFollowers = null, // Lọc theo số followers tối thiểu
+      } = options;
+
+      // Lấy tất cả video IDs của user
+      const userVideos = await Video.find({
+        user_id: parseInt(userId),
+        is_deleted: false,
+      }).select("_id title thumbnail_url");
+
+      const videoIds = userVideos.map((v) => v._id);
+
+      // Build filter query
+      const filter = {
+        video_id: { $in: videoIds },
+        is_deleted: false,
+      };
+
+      // Search by content
+      if (search && search.trim()) {
+        filter.content = { $regex: search.trim(), $options: 'i' };
+      }
+
+      // Build sort object
+      const sortObject = {};
+      sortObject.createdAt = sortOrder === 'asc' ? 1 : -1;
+
+      // Execute query with pagination
+      const skip = (page - 1) * limit;
+      const [comments, total] = await Promise.all([
+        Comment.find(filter)
+          .sort(sortObject)
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Comment.countDocuments(filter),
+      ]);
+
+      // Enrich với thông tin user và video
+      const enrichedComments = await Promise.all(
+        comments.map(async (comment) => {
+          const user = await User.findOne({
+            where: { user_id: comment.user_id },
+            attributes: ["user_id", "username", "display_name", "avatar_url"],
+          });
+
+          const video = userVideos.find(v => v._id.toString() === comment.video_id.toString());
+
+          // Get follower count for the commenter
+          let followerCount = 0;
+          if (user) {
+            followerCount = await Follow.count({
+              where: { following_id: user.user_id },
+            });
+          }
+
+          return {
+            ...comment,
+            user: user ? { ...user.toJSON(), followerCount } : null,
+            video: video ? video.toObject() : null,
+          };
+        })
+      );
+
+      // Filter by minimum followers if specified
+      let filteredComments = enrichedComments;
+      if (minFollowers !== null && minFollowers > 0) {
+        filteredComments = enrichedComments.filter(
+          comment => comment.user && comment.user.followerCount >= minFollowers
+        );
+      }
+
+      // Sort by follower count if specified
+      if (sortBy === 'followerCount') {
+        filteredComments.sort((a, b) => {
+          const aFollowers = a.user?.followerCount || 0;
+          const bFollowers = b.user?.followerCount || 0;
+          return sortOrder === 'asc' ? aFollowers - bFollowers : bFollowers - aFollowers;
+        });
+      }
+
+      return {
+        comments: filteredComments,
+        pagination: {
+          currentPage: page,
+          totalPages: Math.ceil(total / limit),
+          totalItems: total,
+          itemsPerPage: limit,
+        },
+      };
+    } catch (err) {
+      console.error("GET STUDIO COMMENTS ERROR:", err);
       throw err;
     }
   },
