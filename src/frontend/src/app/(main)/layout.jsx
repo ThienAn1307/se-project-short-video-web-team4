@@ -7,6 +7,7 @@ import SearchDrawer from "../../components/layout/SearchDrawer";
 import ActivityDrawer from "../../components/layout/ActivityDrawer";
 import { SearchProvider, useSearch } from "../../context/SearchContext";
 import { NotificationProvider, useNotification } from "../../context/NotificationContext";
+import { MessageProvider } from "../../context/MessageContext";
 
 function LayoutContent({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -69,7 +70,9 @@ export default function MainLayout({ children }) {
   return (
     <SearchProvider>
       <NotificationProvider> 
-         <LayoutContent>{children}</LayoutContent>
+        <MessageProvider>
+          <LayoutContent>{children}</LayoutContent>
+        </MessageProvider>
       </NotificationProvider>
     </SearchProvider>
   );

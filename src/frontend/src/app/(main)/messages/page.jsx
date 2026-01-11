@@ -5,6 +5,7 @@ import ConversationList from '../../../components/messages/ConversationList';
 import ChatWindow from '../../../components/messages/ChatWindow';
 import { messageService } from '../../../services/messageService';
 import { userService } from '../../../services/userService';
+import { useMessage } from '../../../context/MessageContext';
 import io from 'socket.io-client';
 
 const SOCKET_URL = "http://localhost:5000"; 
@@ -24,6 +25,7 @@ function MessagesContent() {
 
     const socketRef = useRef(null);
     const userCacheRef = useRef({});
+    const { refreshUnreadCount } = useMessage();
 
   const fetchUserInfo = async (userId) => {
     if (!userId) return { display_name: "Unknown", avatar_url: "/default-avatar.png" };
@@ -116,7 +118,11 @@ function MessagesContent() {
             .then(res => setMessages(res.reverse()))
             .catch(err => console.error(err));
 
-    }, [selectedChatId]); 
+        setTimeout(() => {
+            refreshUnreadCount();
+        }, 1000);
+
+    }, [selectedChatId, refreshUnreadCount]); 
 
     useEffect(() => {
         if (conversationParam && conversations.length > 0) {

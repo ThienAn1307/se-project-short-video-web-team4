@@ -9,6 +9,7 @@ import { useFollow } from "../../context/FollowContext";
 import { userService } from "../../services/userService";
 import { useSearch } from "../../context/SearchContext";
 import { useNotification } from "../../context/NotificationContext";
+import { useMessage } from "../../context/MessageContext";
 
 export default function Sidebar({ isOpen, onClose }) { 
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const { isSearchOpen, openSearch, closeSearch } = useSearch();
   const { isNotificationOpen, openNotification, closeNotification, unreadCount } = useNotification();
+  const { unreadMessageCount } = useMessage();
 
   const isMessagePage = pathname?.startsWith('/messages');
 
@@ -82,6 +84,17 @@ export default function Sidebar({ isOpen, onClose }) {
       )}
     </div>
   );
+
+  const MessageIcon = () => (
+    <div className="relative">
+      <Send size={20} />
+      {unreadMessageCount > 0 && (
+        <span className="absolute -top-1.5 -right-1.5 bg-[#FE2C55] text-white text-[10px] font-bold px-1 min-w-[16px] h-4 flex items-center justify-center rounded-full border-2 border-white">
+          {unreadMessageCount > 9 ? '9+' : unreadMessageCount}
+        </span>
+      )}
+    </div>
+  );
   
   const menuItems = [
     // Các mục cơ bản (Luôn hiện)
@@ -93,8 +106,11 @@ export default function Sidebar({ isOpen, onClose }) {
     // Các mục chỉ hiện khi đã đăng nhập
     ...(isLoggedIn ? [
         { name: 'Bạn bè', icon: <Users size={20} />, href: '/friends' },
-        { name: 'Tin nhắn', icon: <Send size={20} />, href: '/messages' },
-        // { name: 'Hoạt động', icon: <Bell size={20} />, href: '/notifications' }
+        { 
+          name: 'Tin nhắn', 
+          icon: <MessageIcon />, 
+          href: '/messages' 
+        },
         { 
           name: 'Hoạt động', 
           icon: <NotificationIcon />,
