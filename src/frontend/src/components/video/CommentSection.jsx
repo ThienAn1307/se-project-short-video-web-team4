@@ -490,15 +490,15 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
   };
 
   return (
-    <div className="flex flex-col h-full bg-white relative md:border-l border-gray-100 shadow-xl">
+    <div className="fixed inset-0 md:relative flex flex-col h-full md:h-screen bg-white md:border-l border-gray-100 shadow-xl">
       {/* Mobile: Swipe indicator */}
-      <div className="md:hidden w-12 h-1 bg-gray-300 rounded-full mx-auto mt-2 mb-1"></div>
-      <div className="flex items-center justify-between p-4 border-b">
+      <div className="md:hidden w-12 h-1 bg-gray-300 rounded-full mx-auto mt-2 mb-1 flex-shrink-0"></div>
+      <div className="flex items-center justify-between p-4 border-b flex-shrink-0">
         <h3 className="font-bold">Bình luận ({getTotalCommentCount()})</h3>
         <button onClick={onClose}><X size={20}/></button>
       </div>
       
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overscroll-contain min-h-0">
         {comments.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-400">
             <MessageCircle size={48} className="mb-2 opacity-50" />
@@ -627,17 +627,12 @@ export default function CommentSection({ onClose, isLoggedIn, videoId, currentUs
         )}
       </div>
 
-                  {commentText.startsWith('@') 
-                    ? `Đang trả lời ${commentText.split(' ')[0]}...`
-                    : 'Đang trả lời bình luận...'
-                  }
-                
-      <div className="p-4 border-t">
+      <div className="p-4 border-t flex-shrink-0 bg-white">
         {isLoggedIn ? (
           <div className="space-y-2 relative">
             {replyingTo && (
               <div className="flex items-center justify-between bg-gray-50 px-3 py-2 rounded-lg">
-                <span className="text-xs text-gray-600">Đang trả lời bình luận...</span>
+                <span className="text-xs text-gray-600">Đang trả lời @{comments.flatMap(c => [c, ...(c.replies || [])]).find(c => c.id === replyingTo)?.username || 'người dùng'}...</span>
                 <button 
                   onClick={cancelReply}
                   className="text-xs text-[#FE2C55] hover:text-[#e62a4d] font-semibold"

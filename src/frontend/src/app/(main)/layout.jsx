@@ -48,7 +48,8 @@ function LayoutContent({ children }) {
           w-full 
           h-[100vh] 
           overflow-y-scroll 
-          snap-y snap-mandatory 
+          scroll-smooth
+          snap-y snap-proximity
           no-scrollbar 
           bg-white
           flex flex-col items-center

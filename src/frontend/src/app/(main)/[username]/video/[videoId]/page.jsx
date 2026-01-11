@@ -70,9 +70,13 @@ export default function VideoDetailPage() {
             setTimeout(() => {
               const element = document.getElementById(`video-${videoIndex}`);
               if (element) {
-                element.scrollIntoView({ behavior: "auto", block: "start" });
+                element.scrollIntoView({ 
+                  behavior: "smooth", 
+                  block: "center",
+                  inline: "nearest"
+                });
               }
-            }, 100);
+            }, 300);
           } else {
             // Video không tìm thấy, về feed
             router.push("/");
@@ -110,7 +114,7 @@ export default function VideoDetailPage() {
   return (
     <div className="w-full flex flex-col items-center">
       {videos.map((video, index) => (
-        <div key={video.id} id={`video-${index}`}>
+        <div key={video.id} id={`video-${index}`} className="w-full h-full snap-start snap-always">
           <VideoCard
             data={video}
             isCommentOpen={openCommentVideoId === video.id}
