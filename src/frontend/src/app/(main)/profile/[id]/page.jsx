@@ -558,7 +558,7 @@ export default function ProfilePage() {
 
     return (
       <div className="w-full flex flex-col items-center">
-        <div className="w-full max-w-5xl sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-100 px-4 py-3 flex items-center gap-3">
+        <div className="w-full sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-gray-100 px-4 py-3 flex items-center gap-3">
           <button
             onClick={() => router.push(`/profile/${profileId}`)}
             className="p-2 rounded-full hover:bg-gray-100 transition-colors"
