@@ -330,7 +330,7 @@ const SettingsService = {
      */
     async sendEmailVerificationOTP(userId, email) {
         const EmailVerification = require("../models/EmailVerification_mongo");
-        const { sendOTPEmail, generateOTP } = require("../utils/mailer.util");
+        const emailService = require("./email.service");
 
         const user = await User.findByPk(userId);
         if (!user) {
@@ -356,7 +356,7 @@ const SettingsService = {
         }
 
         // Generate OTP
-        const otp = generateOTP();
+        const otp = emailService.generateOTP();
         const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
         // Delete any existing OTP for this user
@@ -374,7 +374,7 @@ const SettingsService = {
 
         // Send OTP email
         try {
-            await sendOTPEmail(email, otp, user.username || user.display_name);
+            await emailService.sendOTPEmail(email, otp, user.username || user.display_name);
         } catch (error) {
             console.error("Failed to send OTP email:", error);
             throw new Error(

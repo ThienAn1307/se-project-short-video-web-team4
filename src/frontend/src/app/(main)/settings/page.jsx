@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { settingsService } from "../../../services/settingsService";
 import { authService } from "../../../services/authService";
 import { useRouter } from "next/navigation";
@@ -28,10 +28,13 @@ export default function Page() {
     email: ""
   });
 
+  // Track initial data để so sánh thay đổi
+  const [initialProfileData, setInitialProfileData] = useState(null);
+
   // Load data từ user context khi component mount
   useEffect(() => {
     if (user) {
-      setProfileData({
+      const userData = {
         full_name: user.full_name || "",
         display_name: user.display_name || "",
         bio: user.bio || "",
@@ -44,7 +47,9 @@ export default function Page() {
         nationality: user.nationality || "",
         website: user.website || "",
         email: user.email || ""
-      });
+      };
+      setProfileData(userData);
+      setInitialProfileData(userData); // Save initial data
     }
     loadSettings();
   }, [user]);
@@ -306,6 +311,12 @@ export default function Page() {
     }
   };
 
+  // Check if profile data has changes
+  const hasProfileChanges = useMemo(() => {
+    if (!initialProfileData) return false;
+    return JSON.stringify(profileData) !== JSON.stringify(initialProfileData);
+  }, [profileData, initialProfileData]);
+
   // UPDATE PROFILE
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
@@ -313,10 +324,12 @@ export default function Page() {
     setMessage({ type: "", text: "" });
 
     try {
-      if (!user?.user_id) throw new Error("Không tìm thấy ID người dùng");
+      // Support both user.user_id and user.id
+      const userId = user?.user_id || user?.id;
+      if (!userId) throw new Error("Không tìm thấy ID người dùng");
 
       // Gọi API cập nhật
-      const res = await settingsService.updateProfileDetails(user.user_id, profileData);
+      const res = await settingsService.updateProfileDetails(userId, profileData);
       
       // Cập nhật lại Auth Context để UI toàn trang (navbar, sidebar) update theo
       updateUser(res); 
@@ -483,15 +496,42 @@ export default function Page() {
                       />
                     </div>
 
-                    {/* Email (Read only hoặc cho sửa tùy logic) */}
+                    {/* Email với Email Verification Button */}
                     <div>
-                       <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                       <input
-                         type="email"
-                         value={profileData.email}
-                         onChange={(e) => setProfileData({...profileData, email: e.target.value})}
-                         className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-black focus:border-transparent"
-                       />
+                       <label className="block text-sm font-medium text-gray-700 mb-1">
+                         Email
+                         {user?.is_verified && (
+                           <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
+                             <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                             </svg>
+                             Đã xác thực
+                           </span>
+                         )}
+                       </label>
+                       <div className="flex gap-2">
+                         <input
+                           type="email"
+                           value={profileData.email}
+                           onChange={(e) => setProfileData({...profileData, email: e.target.value})}
+                           className="flex-1 px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-black focus:border-transparent"
+                         />
+                         {!user?.is_verified && (
+                           <button
+                             type="button"
+                             onClick={handleSendOTP}
+                             disabled={sendingOTP || !profileData.email}
+                             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition whitespace-nowrap text-sm font-medium"
+                           >
+                             {sendingOTP ? "Đang gửi..." : "Xác thực Email"}
+                           </button>
+                         )}
+                       </div>
+                       {!user?.is_verified && (
+                         <p className="mt-1 text-xs text-gray-500">
+                           Nhấn "Xác thực Email" để nhận mã OTP xác nhận
+                         </p>
+                       )}
                     </div>
 
                     {/* Số điện thoại */}
@@ -595,8 +635,8 @@ export default function Page() {
                   <div className="pt-4 border-t border-gray-100 flex justify-end">
                     <button
                       type="submit"
-                      disabled={loading}
-                      className="px-8 py-2.5 bg-black text-white rounded-full hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition font-medium"
+                      disabled={loading || !hasProfileChanges}
+                      className="px-8 py-2.5 bg-black text-white rounded-full hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed disabled:opacity-50 transition font-medium"
                     >
                       {loading ? "Đang lưu..." : "Lưu thay đổi"}
                     </button>

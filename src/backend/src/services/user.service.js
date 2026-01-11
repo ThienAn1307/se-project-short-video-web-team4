@@ -61,16 +61,16 @@ const UserService = {
 
     // Format lại data trả về giống cấu trúc video card
     const videos = validHistories.map(h => {
-        const video = h.video_id.toObject ? h.video_id.toObject() : h.video_id;
-        return {
-            ...video,
-            // Kèm thêm thông tin xem đến đâu nếu cần hiển thị thanh tiến trình
-            watch_progress: {
-                percentage: h.watch_percentage,
-                duration: h.watch_duration,
-                watched_at: h.updatedAt
-            }
-        };
+      const video = h.video_id.toObject ? h.video_id.toObject() : h.video_id;
+      return {
+        ...video,
+        // Kèm thêm thông tin xem đến đâu nếu cần hiển thị thanh tiến trình
+        watch_progress: {
+          percentage: h.watch_percentage,
+          duration: h.watch_duration,
+          watched_at: h.updatedAt
+        }
+      };
     });
 
     const total = await WatchHistory.countDocuments({ user_id: parseInt(userId) });
@@ -127,7 +127,20 @@ const UserService = {
     }
 
     // Chỉ cho phép cập nhật các field nhất định
-    const allowedFields = ["display_name", "bio", "avatar_url", "email"];
+    const allowedFields = [
+      "display_name",
+      "bio",
+      "avatar_url",
+      "email",
+      "full_name",
+      "phone_number",
+      "birth_date",
+      "gender",
+      "address",
+      "city",
+      "nationality",
+      "website"
+    ];
 
     const sanitizedUpdate = {};
     for (const field of allowedFields) {
@@ -505,7 +518,7 @@ const UserService = {
     });
 
     const visibleVideoIds = sortedVideos.map((v) => v._id);
-    
+
     const saveCounts = await Playlist.aggregate([
       { $unwind: "$videos" },
       { $match: { "videos.video_id": { $in: visibleVideoIds } } }, // Dùng biến mới
@@ -520,7 +533,7 @@ const UserService = {
     const enrichedVideos = sortedVideos.map((video) => {
       const videoObj = video.toObject ? video.toObject() : video;
       const videoOwner = userMap[video.user_id] || null;
-      
+
       return {
         ...videoObj,
         is_liked: true, // User đã like video này
@@ -572,8 +585,8 @@ const UserService = {
         const videoIdStr = video.video_id.toString();
         videoIdsSet.add(videoIdStr);
         // Keep the earliest added_at time
-        if (!videoAddedAtMap.has(videoIdStr) || 
-            video.added_at < videoAddedAtMap.get(videoIdStr)) {
+        if (!videoAddedAtMap.has(videoIdStr) ||
+          video.added_at < videoAddedAtMap.get(videoIdStr)) {
           videoAddedAtMap.set(videoIdStr, video.added_at);
         }
       });
@@ -659,7 +672,7 @@ const UserService = {
     const enrichedVideos = sortedVideos.map((video) => {
       const videoObj = video.toObject ? video.toObject() : video;
       const videoOwner = userMap[video.user_id] || null;
-      
+
       return {
         ...videoObj,
         is_liked: likedVideoIds.has(video._id.toString()),
@@ -677,7 +690,7 @@ const UserService = {
       pages: Math.ceil(total / limit),
     };
   },
-  
+
   // Follow hoặc Unfollow một user
   async followUser(currentUserId, targetUserId, app) {
     // 1. Kiểm tra xem User đích có tồn tại không

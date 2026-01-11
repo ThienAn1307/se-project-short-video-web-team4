@@ -714,16 +714,14 @@ export default function ProfilePage() {
 
               {/* Profile Info */}
               <div className="flex flex-col items-center text-center gap-3 lg:items-start lg:text-left lg:pt-2 flex-1">
-                {/* Username and Display Name */}
+                {/* Display Name and Username */}
                 <div className="flex flex-col gap-1">
                   <h1 className="text-2xl font-bold">
-                    {profileData?.username || profileId}
+                    {profileData?.display_name || profileData?.username || profileId}
                   </h1>
-                  {profileData?.display_name && (
-                    <p className="text-gray-600 text-lg">
-                      {profileData.display_name}
-                    </p>
-                  )}
+                  <p className="text-gray-600 text-lg">
+                    @{profileData?.username || profileId}
+                  </p>
                 </div>
 
                 {/* Action Buttons */}
