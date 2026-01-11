@@ -166,17 +166,25 @@ export const notificationService = {
    * @returns {string} URL để navigate
    */
   getNotificationUrl: (notification) => {
-    const { related_type, related_id } = notification;
+    const { related_type, related_id, type, videoAuthor } = notification;
 
+    if (!videoAuthor && (related_type === 'video' || related_type === 'comment')) {
+        console.warn("⚠️ Notification missing videoAuthor:", notification);
+    }
+
+    if (type === 'follow') return `/profile/${notification.actor_id}`;
     switch (related_type) {
       case "video":
-        return `/videos/${related_id}`;
-      case "comment":
-        return `/videos/${related_id}`;
+      case "comment": 
+      case "mention":
+        if (videoAuthor) {
+            return `/@${videoAuthor}/video/${related_id}`;
+        }
+        return `/`;
       case "user":
-        return `/users/${related_id}`;
+        return `/profile/${related_id}`;
       default:
-        return "/notifications";
+        return "/";
     }
   },
 };

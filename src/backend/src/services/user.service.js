@@ -6,6 +6,7 @@ const Like = require("../models/Like_mongo");
 const WatchHistory = require("../models/WatchHistory_mongo");
 const mongoose = require("mongoose");
 const { Op } = require("sequelize");
+const NotificationService = require("./notification.service");
 
 const UserService = {
   // Thêm/Cập nhật lịch sử xem
@@ -678,7 +679,7 @@ const UserService = {
   },
   
   // Follow hoặc Unfollow một user
-  async followUser(currentUserId, targetUserId) {
+  async followUser(currentUserId, targetUserId, app) {
     // 1. Kiểm tra xem User đích có tồn tại không
     const targetUser = await User.findByPk(targetUserId);
     if (!targetUser) {
@@ -703,6 +704,13 @@ const UserService = {
         follower_id: currentUserId,
         following_id: targetUserId
       });
+
+      //trigger follow
+      try {
+        await NotificationService.notifyNewFollower(targetUserId, currentUserId, app);
+      } catch (error) {
+        console.error("Notification Error:", error.message);
+      }
       return { isFollowing: true };
     }
   },

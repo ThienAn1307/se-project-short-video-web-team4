@@ -81,19 +81,17 @@ class InteractionsService {
     const video = await Video.findById(postId).lean();
     if (!video) throw new Error("Post not found");
 
-    // Extract mentioned users from @mentions in text
-    const mentionedUsernames = this.extractMentions(text);
+    const mentionRegex = /@(\w+)/g;
+    const mentions = [...text.matchAll(mentionRegex)].map(m => m[1]);
+
     let mentionedUserIds = [];
     
-    if (mentionedUsernames.length > 0) {
-      // Find user IDs for mentioned usernames
-      const mentionedUsers = await User.findAll({
-        where: {
-          username: mentionedUsernames
-        },
-        attributes: ['user_id', 'username']
-      });
-      mentionedUserIds = mentionedUsers.map(u => u.user_id);
+    if (mentions.length > 0) {
+       const users = await User.findAll({
+           where: { username: mentions },
+           attributes: ['user_id']
+       });
+       mentionedUserIds = users.map(u => u.user_id);
     }
 
     // Use correct Comment schema fields
@@ -152,6 +150,31 @@ class InteractionsService {
           app
         );
       }
+    }
+
+    if (parentCommentId) {
+        const parentComment = await Comment.findById(parentCommentId);
+        if (parentComment && String(parentComment.user_id) !== String(userId)) {
+             await NotificationService.notifyReply(
+                parentComment.user_id,
+                userId,
+                video._id,
+                app
+             );
+        }
+    }
+
+    if (mentionedUserIds.length > 0) {
+        for (const mUserId of mentionedUserIds) {
+            if (String(mUserId) !== String(userId)) {
+                await NotificationService.notifyMentionInComment(
+                    mUserId,
+                    userId,
+                    video._id,
+                    app
+                );
+            }
+        }
     }
 
     return comment[0];
@@ -226,7 +249,7 @@ class InteractionsService {
   }
 
   // like comment
-  static async likeComment(userId, commentId, session = null) {
+  static async likeComment(userId, commentId, app, session = null) {
     const opts = session ? { session } : {};
 
     try {
@@ -251,6 +274,17 @@ class InteractionsService {
         { $inc: { likes_count: 1 } },
         opts
       );
+
+      //trigger like cmt
+      if (comment.user_id.toString() !== userId.toString()) {
+         await NotificationService.notifyCommentLike(
+            comment.user_id, 
+            userId,         
+            comment.video_id, 
+            comment._id,
+            app
+         );
+      }
 
       return true;
     } catch (err) {

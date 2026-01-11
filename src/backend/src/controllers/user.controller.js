@@ -226,7 +226,7 @@ const UserController = {
       }
 
       // Gọi service để xử lý logic follow (tương tác database)
-      const result = await UserService.followUser(currentUserId, targetUserId);
+      const result = await UserService.followUser(currentUserId, targetUserId, req.app);
 
       res.json({
         success: true,

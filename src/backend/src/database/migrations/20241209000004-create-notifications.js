@@ -19,6 +19,16 @@ module.exports = {
         onUpdate: "CASCADE",
         onDelete: "CASCADE",
       },
+      actor_id: { // Người gây ra thông báo (MỚI THÊM)
+        type: Sequelize.INTEGER,
+        allowNull: true,
+        references: {
+          model: "users",
+          key: "user_id",
+        },
+        onUpdate: "CASCADE",
+        onDelete: "CASCADE",
+      },
       type: {
         type: Sequelize.ENUM("like", "comment", "follow", "mention", "system"),
         allowNull: false,
@@ -28,7 +38,11 @@ module.exports = {
         allowNull: false,
       },
       related_id: {
-        type: Sequelize.INTEGER,
+        type: Sequelize.STRING(50),
+        allowNull: true,
+      },
+      related_type: { // Phân loại: video, user, comment (MỚI THÊM)
+        type: Sequelize.STRING(20),
         allowNull: true,
       },
       is_read: {
