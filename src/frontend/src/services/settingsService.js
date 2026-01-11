@@ -232,4 +232,31 @@ export const settingsService = {
     const response = await axiosClient.put(`/users/${userId}`, data);
     return response.data;
   },
+
+  /**
+   * Send OTP to email for verification
+   * @param {string} email - Email address to verify
+   */
+  sendEmailVerificationOTP: async (email) => {
+    const response = await axiosClient.post("/users/email/send-otp", { email });
+    return response.data;
+  },
+
+  /**
+   * Verify OTP code
+   * @param {string} otp - 6-digit OTP code
+   */
+  verifyEmailOTP: async (otp) => {
+    const response = await axiosClient.post("/users/email/verify-otp", { otp });
+    return response.data;
+  },
+
+  /**
+   * Update user profile information (display_name, bio, email)
+   * @param {Object} profileData - Profile data to update
+   */
+  updateUserProfile: async (profileData) => {
+    const response = await axiosClient.put("/users/profile", profileData);
+    return response.data;
+  },
 };

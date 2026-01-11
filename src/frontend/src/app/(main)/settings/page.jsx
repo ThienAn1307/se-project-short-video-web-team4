@@ -82,6 +82,13 @@ export default function Page() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
 
+  // State cho Email Verification OTP
+  const [showOTPModal, setShowOTPModal] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpEmail, setOtpEmail] = useState("");
+  const [sendingOTP, setSendingOTP] = useState(false);
+  const [verifyingOTP, setVerifyingOTP] = useState(false);
+
   // Load initial data
   useEffect(() => {
     loadSettings();
@@ -233,12 +240,14 @@ export default function Page() {
     setNotifications(newNotifications);
 
     try {
-      // TODO: Uncomment khi Backend có endpoint PUT /api/users/settings/notifications
-      // await settingsService.updateNotificationSettings(newNotifications);
-
-      // Mock success
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await settingsService.updateNotificationSettings(newNotifications);
+      setMessage({
+        type: "success",
+        text: "Cập nhật cài đặt thông báo thành công",
+      });
+      setTimeout(() => setMessage({ type: "", text: "" }), 3000);
     } catch (error) {
+      // Revert on error
       setNotifications(notifications);
       setMessage({
         type: "error",
@@ -324,6 +333,59 @@ export default function Page() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  // ==================== EMAIL VERIFICATION HANDLERS ====================
+
+  // Handle Send OTP
+  const handleSendOTP = async () => {
+    if (!profileData.email) {
+      setMessage({ type: "error", text: "Vui lòng nhập email trước" });
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(profileData.email)) {
+      setMessage({ type: "error", text: "Email không hợp lệ" });
+      return;
+    }
+
+    setSendingOTP(true);
+    try {
+      await settingsService.sendEmailVerificationOTP(profileData.email);
+      setOtpEmail(profileData.email);
+      setShowOTPModal(true);
+      setMessage({ type: "success", text: `Mã OTP đã gửi đến ${profileData.email}` });
+    } catch (error) {
+      setMessage({ type: "error", text: error.response?.data?.message || "Lỗi gửi OTP" });
+    } finally {
+      setSendingOTP(false);
+    }
+  };
+
+  // Handle Verify OTP
+  const handleVerifyOTP = async () => {
+    if (!otpCode || otpCode.length !== 6) {
+      setMessage({ type: "error", text: "Vui lòng nhập mã OTP 6 chữ số" });
+      return;
+    }
+
+    setVerifyingOTP(true);
+    try {
+      const result = await settingsService.verifyEmailOTP(otpCode);
+      setShowOTPModal(false);
+      setOtpCode("");
+      setMessage({ type: "success", text: "Xác thực email thành công! ✓" });
+      
+      if (user) {
+        updateUser({ ...user, email: result.data.email, is_verified: true });
+      }
+      loadSettings();
+    } catch (error) {
+      setMessage({ type: "error", text: error.response?.data?.message || "Mã OTP không đúng" });
+    } finally {
+      setVerifyingOTP(false);
     }
   };
 
@@ -1035,6 +1097,61 @@ export default function Page() {
                 {loading ? "Đang xóa..." : "Xác nhận xóa"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* OTP Verification Modal */}
+      {showOTPModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <h3 className="text-xl font-semibold text-gray-900 mb-4">
+              📧 Xác thực Email
+            </h3>
+            <p className="text-gray-700 mb-4">
+              Mã OTP đã được gửi đến <strong>{otpEmail}</strong>
+            </p>
+            <p className="text-sm text-gray-600 mb-4">
+              Vui lòng nhập mã OTP 6 chữ số để xác thực email của bạn. Mã có hiệu lực trong 10 phút.
+            </p>
+            <input
+              type="text"
+              value={otpCode}
+              onChange={(e) => {
+                const value = e.target.value.replace(/\D/g, ''); // Only numbers
+                if (value.length <= 6) setOtpCode(value);
+              }}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg mb-4 text-center text-2xl font-mono tracking-widest focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              placeholder="000000"
+              maxLength={6}
+              autoFocus
+            />
+            <div className="flex space-x-3">
+              <button
+                onClick={() => {
+                  setShowOTPModal(false);
+                  setOtpCode("");
+                }}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 transition"
+                disabled={verifyingOTP}
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleVerifyOTP}
+                disabled={verifyingOTP || otpCode.length !== 6}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
+              >
+                {verifyingOTP ? "Đang xác thực..." : "Xác thực"}
+              </button>
+            </div>
+            <button
+              onClick={handleSendOTP}
+              disabled={sendingOTP}
+              className="w-full mt-3 text-sm text-blue-600 hover:text-blue-700 disabled:text-gray-400"
+            >
+              {sendingOTP ? "Đang gửi..." : "Gửi lại mã OTP"}
+            </button>
           </div>
         </div>
       )}
