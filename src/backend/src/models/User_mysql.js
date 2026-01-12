@@ -32,11 +32,43 @@ const User = sequelize.define(
       type: DataTypes.STRING(100),
       allowNull: true,
     },
+    full_name: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+    },
     bio: {
       type: DataTypes.TEXT,
       allowNull: true,
     },
     avatar_url: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    phone_number: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+    },
+    birth_date: {
+      type: DataTypes.DATEONLY,
+      allowNull: true,
+    },
+    gender: {
+      type: DataTypes.ENUM("male", "female", "other"),
+      defaultValue: "other",
+    },
+    address: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    city: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+    },
+    nationality: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
+    },
+    website: {
       type: DataTypes.STRING(255),
       allowNull: true,
     },
@@ -59,6 +91,22 @@ const User = sequelize.define(
     is_active: {
       type: DataTypes.BOOLEAN,
       defaultValue: true,
+    },
+    is_banned: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    banned_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    banned_by: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    ban_reason: {
+      type: DataTypes.TEXT,
+      allowNull: true,
     },
     follower_count: {
       type: DataTypes.INTEGER,

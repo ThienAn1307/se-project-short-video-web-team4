@@ -5,7 +5,13 @@ const PostService = {
   // CREATE - Tạo bài đăng mới
   async createPost(postData) {
     // Validate required fields
-    const requiredFields = ["user_id", "category_id", "title", "video_url", "duration"];
+    const requiredFields = [
+      "user_id",
+      "category_id",
+      "title",
+      "video_url",
+      "duration",
+    ];
     for (const field of requiredFields) {
       if (!postData[field]) {
         throw new Error(`Missing required field: ${field}`);
@@ -64,7 +70,7 @@ const PostService = {
   },
 
   // READ - Lấy chi tiết một bài đăng
-  async getPostById(postId, viewerId = null) {
+  async getPostById(postId, viewerId = null, isAdmin = false) {
     if (!mongoose.Types.ObjectId.isValid(postId)) {
       throw new Error("Invalid post ID");
     }
@@ -74,27 +80,30 @@ const PostService = {
       return null;
     }
 
-    // Check privacy permissions
-    if (post.privacy === "private") {
-      // Only owner can view private videos
-      if (!viewerId || post.user_id !== parseInt(viewerId)) {
-        throw new Error("You don't have permission to view this video");
-      }
-    } else if (post.privacy === "followers") {
-      // Only followers and owner can view
-      if (!viewerId) {
-        throw new Error("You must be logged in to view this video");
-      }
-      if (post.user_id !== parseInt(viewerId)) {
-        const Follow = require("../models/Follow_mysql");
-        const isFollowing = await Follow.findOne({
-          where: {
-            follower_id: parseInt(viewerId),
-            following_id: post.user_id,
-          },
-        });
-        if (!isFollowing) {
-          throw new Error("You must follow this user to view this video");
+    // Admin can view all posts - bypass privacy check
+    if (!isAdmin) {
+      // Check privacy permissions for normal users
+      if (post.privacy === "private") {
+        // Only owner can view private videos
+        if (!viewerId || post.user_id !== parseInt(viewerId)) {
+          throw new Error("You don't have permission to view this video");
+        }
+      } else if (post.privacy === "followers") {
+        // Only followers and owner can view
+        if (!viewerId) {
+          throw new Error("You must be logged in to view this video");
+        }
+        if (post.user_id !== parseInt(viewerId)) {
+          const Follow = require("../models/Follow_mysql");
+          const isFollowing = await Follow.findOne({
+            where: {
+              follower_id: parseInt(viewerId),
+              following_id: post.user_id,
+            },
+          });
+          if (!isFollowing) {
+            throw new Error("You must follow this user to view this video");
+          }
         }
       }
     }
@@ -109,7 +118,7 @@ const PostService = {
     // Enrich with likes, comments, shares count
     const Like = require("../models/Like_mongo");
     const Comment = require("../models/Comment_mongo");
-    
+
     const [likesCount, commentsCount] = await Promise.all([
       Like.countDocuments({
         target_type: "video",
@@ -125,7 +134,7 @@ const PostService = {
     // Check if viewer has liked or saved this post
     let isLiked = false;
     let isSaved = false;
-    
+
     if (viewerId) {
       const [likeStatus, savedStatus] = await Promise.all([
         Like.findOne({
@@ -139,19 +148,21 @@ const PostService = {
           videos: post._id,
         }),
       ]);
-      
+
       isLiked = !!likeStatus;
       isSaved = !!savedStatus;
     }
 
     return {
       ...post,
-      user: user ? {
-        id: user.user_id,
-        username: user.username,
-        full_name: user.display_name,
-        avatar: user.avatar_url,
-      } : null,
+      user: user
+        ? {
+            id: user.user_id,
+            username: user.username,
+            full_name: user.display_name,
+            avatar: user.avatar_url,
+          }
+        : null,
       likes_count: likesCount,
       comments_count: commentsCount,
       shares_count: post.shares_count || 0,
@@ -236,10 +247,7 @@ const PostService = {
     // Thêm _id để đảm bảo sort order ổn định khi có documents cùng giá trị
     sortObj._id = -1;
 
-    let posts = await Video.find(filter)
-      .sort(sortObj)
-      .skip(skip)
-      .limit(limit);
+    let posts = await Video.find(filter).sort(sortObj).skip(skip).limit(limit);
 
     // Filter out blocked users from results (post-query filtering)
     if (blockedUserIds.length > 0) {

@@ -22,7 +22,7 @@ const guideItems = [
   {
     title: "Dung lượng và thời gian",
     description:
-      "Dung lượng tối đa: 2.5GB, Thời gian video: 5 phút. Ảnh: 5MB/ảnh, tối đa 5 ảnh.",
+      "Dung lượng tối đa: 100MB, Thời gian video: 2 phút. Ảnh: 5MB/ảnh, tối đa 5 ảnh.",
     icon: HardDrive,
   },
   {
@@ -42,9 +42,9 @@ const guideItems = [
   },
 ];
 
-const MAX_VIDEO_SIZE = 2.5 * 1024 * 1024 * 1024; // 2.5GB
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100MB
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
-const MAX_DURATION = 5 * 60; // 5 phút
+const MAX_DURATION = 2 * 60; // 2 phút
 const MAX_IMAGES = 5;
 
 export default function Page() {
@@ -204,7 +204,8 @@ export default function Page() {
       setValidationWarnings([
         `Video dài ${minutes}:${seconds
           .toString()
-          .padStart(2, "0")} (vượt quá ${MAX_DURATION / 60
+          .padStart(2, "0")} (vượt quá ${
+          MAX_DURATION / 60
         } phút). Vui lòng cắt video ngắn lại.`,
       ]);
     } else {
@@ -221,7 +222,8 @@ export default function Page() {
 
     if (trimmedDuration > MAX_DURATION) {
       alert(
-        `Phần cắt vẫn dài hơn ${MAX_DURATION / 60
+        `Phần cắt vẫn dài hơn ${
+          MAX_DURATION / 60
         } phút. Vui lòng chọn khoảng thời gian ngắn hơn.`
       );
       return;
@@ -540,9 +542,9 @@ export default function Page() {
 
         // Nếu có nhiều hơn 1 ảnh, lưu tất cả vào images array
         if (urls.length > 1) {
-          postData.images = urls.map(img => ({
+          postData.images = urls.map((img) => ({
             url: img.url,
-            public_id: img.public_id || '',
+            public_id: img.public_id || "",
             width: img.width || 0,
             height: img.height || 0,
           }));
@@ -604,7 +606,8 @@ export default function Page() {
               <img
                 src={
                   user?.avatar_url ||
-                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || "user"
+                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${
+                    user?.username || "user"
                   }`
                 }
                 alt={user?.display_name || "Hồ sơ"}
@@ -622,8 +625,9 @@ export default function Page() {
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-2xl bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.3)] transition-colors ${isDragging ? "border-[#FE2C55] bg-pink-50" : "border-[#a4c7ff]"
-                }`}
+              className={`border-2 border-dashed rounded-2xl bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.3)] transition-colors ${
+                isDragging ? "border-[#FE2C55] bg-pink-50" : "border-[#a4c7ff]"
+              }`}
             >
               <div className="flex flex-col items-center justify-center text-center py-16 px-6 gap-5 min-h-[360px]">
                 <div className="w-16 h-16 rounded-2xl border border-gray-200 flex items-center justify-center text-gray-700">
@@ -697,7 +701,8 @@ export default function Page() {
             <img
               src={
                 user?.avatar_url ||
-                `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || "user"
+                `https://api.dicebear.com/7.x/avataaars/svg?seed=${
+                  user?.username || "user"
                 }`
               }
               alt={user?.display_name || "Hồ sơ"}
@@ -1179,8 +1184,9 @@ export default function Page() {
                     className="absolute top-0 bottom-0 bg-[#FE2C55]/30 border-x-2 border-[#FE2C55]"
                     style={{
                       left: `${(trimStart / videoDuration) * 100}%`,
-                      right: `${((videoDuration - trimEnd) / videoDuration) * 100
-                        }%`,
+                      right: `${
+                        ((videoDuration - trimEnd) / videoDuration) * 100
+                      }%`,
                     }}
                   />
 

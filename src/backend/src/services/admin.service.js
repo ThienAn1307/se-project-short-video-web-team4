@@ -9,33 +9,78 @@ const { Op } = require("sequelize");
 
 const AdminService = {
   // GET /api/admin/stats - Thống kê dashboard
-  async getDashboardStats() {
+  async getDashboardStats(timeRange = "all") {
     try {
-      // Đếm tổng số users
-      const totalUsers = await User.count({
-        where: { is_active: true },
-      });
+      let periodStart = null;
 
-      // Đếm users mới trong 30 ngày
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      // If not "all", calculate period start time
+      if (timeRange !== "all") {
+        let hours;
+        switch (timeRange) {
+          case "30m":
+            hours = 0.5;
+            break;
+          case "1h":
+            hours = 1;
+            break;
+          case "3h":
+            hours = 3;
+            break;
+          case "24h":
+            hours = 24;
+            break;
+          default:
+            hours = 24;
+        }
+        const now = new Date();
+        periodStart = new Date(now.getTime() - hours * 60 * 60 * 1000);
+      }
 
-      const newUsers = await User.count({
-        where: {
-          created_at: { [Op.gte]: thirtyDaysAgo },
-        },
-      });
+      // Count users
+      let usersCount;
+      if (timeRange === "all") {
+        usersCount = await User.count({
+          where: { is_active: true },
+        });
+      } else {
+        usersCount = await User.count({
+          where: {
+            created_at: { [Op.gte]: periodStart },
+          },
+        });
+      }
 
-      // Đếm tổng số videos
-      const totalVideos = await Video.countDocuments({
-        is_deleted: false,
-      });
+      // Count videos
+      let videosCount;
+      if (timeRange === "all") {
+        videosCount = await Video.countDocuments({
+          is_deleted: false,
+        });
+      } else {
+        videosCount = await Video.countDocuments({
+          is_deleted: false,
+          createdAt: { $gte: periodStart },
+        });
+      }
 
-      // Đếm videos mới trong 30 ngày
-      const newVideos = await Video.countDocuments({
-        is_deleted: false,
-        createdAt: { $gte: thirtyDaysAgo },
-      });
+      // Count reports (pending + reviewing)
+      let reportsCount;
+      if (timeRange === "all") {
+        const pending = await Report.count({
+          where: { status: "pending" },
+        });
+        const reviewing = await Report.count({
+          where: { status: "reviewing" },
+        });
+        reportsCount = pending + reviewing;
+      } else {
+        reportsCount = await Report.count({
+          where: {
+            created_at: { [Op.gte]: periodStart },
+            status: { [Op.in]: ["pending", "reviewing"] },
+          },
+        });
+      }
 
       // Đếm tổng lượt xem
       const viewsResult = await Video.aggregate([
@@ -50,16 +95,6 @@ const AdminService = {
       // Đếm tổng comments
       const totalComments = await Comment.countDocuments({
         is_deleted: false,
-      });
-
-      // Đếm reports đang pending
-      const pendingReports = await Report.count({
-        where: { status: "pending" },
-      });
-
-      // Đếm reports đang reviewing
-      const reviewingReports = await Report.count({
-        where: { status: "reviewing" },
       });
 
       // Top 5 users theo followers
@@ -86,12 +121,10 @@ const AdminService = {
 
       return {
         users: {
-          total: totalUsers,
-          new: newUsers,
+          count: usersCount,
         },
         videos: {
-          total: totalVideos,
-          new: newVideos,
+          count: videosCount,
         },
         engagement: {
           totalViews,
@@ -99,8 +132,7 @@ const AdminService = {
           totalComments,
         },
         reports: {
-          pending: pendingReports,
-          reviewing: reviewingReports,
+          count: reportsCount,
         },
         topUsers,
         topVideos,
@@ -160,12 +192,17 @@ const AdminService = {
       throw new Error("User not found");
     }
 
-    if (!user.is_active) {
+    if (user.is_banned) {
       throw new Error("User is already banned");
     }
 
     // Update user status
-    await user.update({ is_active: false });
+    await user.update({
+      is_banned: true,
+      banned_at: new Date(),
+      banned_by: adminId,
+      ban_reason: reason,
+    });
 
     // Log admin action (có thể tạo bảng AdminLog nếu cần)
     console.log(`Admin ${adminId} banned user ${userId}. Reason: ${reason}`);
@@ -175,7 +212,8 @@ const AdminService = {
       user: {
         user_id: user.user_id,
         username: user.username,
-        is_active: user.is_active,
+        is_banned: user.is_banned,
+        banned_at: user.banned_at,
       },
       bannedBy: adminId,
       reason,
@@ -191,12 +229,17 @@ const AdminService = {
       throw new Error("User not found");
     }
 
-    if (user.is_active) {
+    if (!user.is_banned) {
       throw new Error("User is not banned");
     }
 
     // Update user status
-    await user.update({ is_active: true });
+    await user.update({
+      is_banned: false,
+      banned_at: null,
+      banned_by: null,
+      ban_reason: null,
+    });
 
     console.log(`Admin ${adminId} unbanned user ${userId}`);
 
@@ -205,7 +248,7 @@ const AdminService = {
       user: {
         user_id: user.user_id,
         username: user.username,
-        is_active: user.is_active,
+        is_banned: user.is_banned,
       },
       unbannedBy: adminId,
       unbannedAt: new Date(),
@@ -234,14 +277,18 @@ const AdminService = {
 
     if (status !== "all") {
       if (status === "public") {
-        filter.is_public = true;
+        filter.privacy = "public";
         filter.is_deleted = false;
       } else if (status === "private") {
-        filter.is_public = false;
+        // Riêng tư bao gồm cả "followers" và "private"
+        filter.privacy = { $in: ["followers", "private"] };
         filter.is_deleted = false;
       } else if (status === "deleted") {
         filter.is_deleted = true;
       }
+    } else {
+      // Mặc định không hiển thị video đã xóa khi status = "all"
+      filter.is_deleted = false;
     }
 
     // Parse sortBy
@@ -266,6 +313,13 @@ const AdminService = {
       total,
       pages: Math.ceil(total / limit),
     };
+  },
+
+  // GET /api/admin/posts/:id - Xem chi tiết post (admin có thể xem tất cả)
+  async getPostById(postId) {
+    const PostService = require("./post.service");
+    // Admin có thể xem tất cả posts không cần kiểm tra privacy
+    return await PostService.getPostById(postId, null, true);
   },
 
   // DELETE /api/admin/posts/:id - Xóa post
@@ -294,6 +348,76 @@ const AdminService = {
         is_deleted: post.is_deleted,
       },
       deletedBy: adminId,
+      reason,
+      deletedAt: new Date(),
+    };
+  },
+
+  // DELETE /api/admin/comments/:id - Xóa comment (Admin bypass ownership)
+  async deleteComment(commentId, adminId, reason) {
+    const Comment = require("../models/Comment_mongo");
+
+    // Find the comment
+    const comment = await Comment.findById(commentId);
+    if (!comment) {
+      throw new Error("Comment not found");
+    }
+
+    // Check if already deleted
+    if (comment.is_deleted) {
+      throw new Error("Comment already deleted");
+    }
+
+    let totalDeletedCount = 1; // Count this comment
+
+    // If this is a parent comment, also soft delete all its replies
+    if (!comment.parent_id) {
+      // Find all replies (children) of this comment
+      const replies = await Comment.find({
+        parent_id: commentId,
+        is_deleted: false,
+      });
+
+      if (replies.length > 0) {
+        // Soft delete all replies
+        await Comment.updateMany(
+          { parent_id: commentId, is_deleted: false },
+          { $set: { is_deleted: true } }
+        );
+
+        totalDeletedCount += replies.length; // Add count of deleted replies
+      }
+    }
+
+    // Soft delete the comment itself
+    await Comment.updateOne({ _id: commentId }, { $set: { is_deleted: true } });
+
+    // Decrement video's comments_count by total deleted count
+    await Video.updateOne(
+      { _id: comment.video_id },
+      { $inc: { comments_count: -totalDeletedCount } }
+    );
+
+    // If this is a reply, also decrement parent comment's replies_count
+    if (comment.parent_id) {
+      await Comment.updateOne(
+        { _id: comment.parent_id },
+        { $inc: { replies_count: -1 } }
+      );
+    }
+
+    console.log(
+      `Admin ${adminId} deleted comment ${commentId}. Reason: ${reason}`
+    );
+
+    return {
+      message: "Comment deleted successfully",
+      comment: {
+        _id: comment._id,
+        is_deleted: true,
+      },
+      deletedBy: adminId,
+      deletedCount: totalDeletedCount,
       reason,
       deletedAt: new Date(),
     };
@@ -328,8 +452,87 @@ const AdminService = {
       ],
     });
 
+    // Load thêm thông tin comment nếu là báo cáo comment
+    const Comment = require("../models/Comment_mongo");
+    const reportsWithDetails = await Promise.all(
+      rows.map(async (report) => {
+        const reportData = report.toJSON();
+
+        if (report.reported_type === "comment") {
+          try {
+            const comment = await Comment.findById(report.reported_id)
+              .select("content user_id video_id createdAt is_deleted")
+              .lean();
+
+            if (comment) {
+              // Lấy thông tin user của comment
+              const commentUser = await User.findByPk(comment.user_id, {
+                attributes: [
+                  "user_id",
+                  "username",
+                  "display_name",
+                  "avatar_url",
+                ],
+              });
+
+              // Lấy thông tin video
+              const video = await Video.findById(comment.video_id)
+                .select("title caption")
+                .lean();
+
+              reportData.comment_content = comment.content;
+              reportData.comment_user = commentUser
+                ? commentUser.toJSON()
+                : null;
+              reportData.comment_deleted = comment.is_deleted;
+              reportData.video_info = video
+                ? { title: video.title, caption: video.caption }
+                : null;
+            }
+          } catch (error) {
+            console.error(
+              `Error loading comment ${report.reported_id}:`,
+              error
+            );
+          }
+        } else if (report.reported_type === "video") {
+          try {
+            const video = await Video.findById(report.reported_id)
+              .select("title caption user_id is_deleted")
+              .lean();
+
+            if (video) {
+              reportData.video_info = video;
+            }
+          } catch (error) {
+            console.error(`Error loading video ${report.reported_id}:`, error);
+          }
+        } else if (report.reported_type === "user") {
+          try {
+            const reportedUser = await User.findByPk(report.reported_id, {
+              attributes: [
+                "user_id",
+                "username",
+                "display_name",
+                "avatar_url",
+                "is_banned",
+              ],
+            });
+
+            if (reportedUser) {
+              reportData.reported_user_info = reportedUser.toJSON();
+            }
+          } catch (error) {
+            console.error(`Error loading user ${report.reported_id}:`, error);
+          }
+        }
+
+        return reportData;
+      })
+    );
+
     return {
-      reports: rows,
+      reports: reportsWithDetails,
       page,
       limit,
       total: count,
@@ -370,6 +573,15 @@ const AdminService = {
         );
       } else if (action === "delete_post" && report.reported_type === "video") {
         await this.deletePost(
+          report.reported_id,
+          adminId,
+          `Report #${reportId}: ${report.reason}`
+        );
+      } else if (
+        action === "delete_comment" &&
+        report.reported_type === "comment"
+      ) {
+        await this.deleteComment(
           report.reported_id,
           adminId,
           `Report #${reportId}: ${report.reason}`
@@ -489,10 +701,24 @@ const AdminService = {
       const videos = await Video.find({ is_deleted: false })
         .sort({ createdAt: -1 })
         .limit(limit)
-        .populate("user_id", "username display_name avatar_url")
         .select(
           "title description user_id createdAt views_count likes_count comments_count thumbnail_url"
         );
+
+      // Lấy danh sách user_id
+      const userIds = videos.map((v) => v.user_id).filter((id) => id);
+
+      // Populate user data từ MySQL
+      const users = await User.findAll({
+        where: { user_id: { [Op.in]: userIds } },
+        attributes: ["user_id", "username", "display_name", "avatar_url"],
+      });
+
+      // Tạo map để lookup nhanh
+      const userMap = {};
+      users.forEach((user) => {
+        userMap[user.user_id] = user;
+      });
 
       // Format dữ liệu
       const formattedPosts = videos.map((video) => {
@@ -512,11 +738,11 @@ const AdminService = {
           timeAgo = `${diffDays} ngày trước`;
         }
 
+        const user = userMap[video.user_id];
         return {
           id: video._id,
           title: video.title || "Không có tiêu đề",
-          author:
-            video.user_id?.display_name || video.user_id?.username || "Unknown",
+          author: user ? user.display_name || user.username : "Unknown User",
           date: timeAgo,
           views: video.views_count || 0,
         };

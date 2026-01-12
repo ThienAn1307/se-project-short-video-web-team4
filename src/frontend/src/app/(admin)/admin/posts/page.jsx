@@ -1,8 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Search, MoreHorizontal } from "lucide-react";
+import { Search, MoreHorizontal, Eye } from "lucide-react";
 import AdminProtectedRoute from "@/components/AdminProtectedRoute";
 import adminService from "@/services/adminService";
+import PostViewModal from "@/components/admin/PostViewModal";
 
 function PostsManagementContent() {
   const [posts, setPosts] = useState([]);
@@ -16,6 +17,8 @@ function PostsManagementContent() {
   });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedPostId, setSelectedPostId] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     loadPosts();
@@ -70,6 +73,16 @@ function PostsManagementContent() {
     }
   };
 
+  const handleViewPost = (postId) => {
+    setSelectedPostId(postId);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setSelectedPostId(null);
+  };
+
   return (
     <div className="w-full">
       {/* Header */}
@@ -119,6 +132,16 @@ function PostsManagementContent() {
             }`}
           >
             Riêng tư
+          </button>
+          <button
+            onClick={() => setStatusFilter("deleted")}
+            className={`px-4 py-1.5 border rounded text-sm font-medium transition-colors ${
+              statusFilter === "deleted"
+                ? "bg-blue-500 text-white border-blue-500"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            Đã xóa
           </button>
         </div>
 
@@ -206,26 +229,45 @@ function PostsManagementContent() {
                     <td className="py-3 px-4">
                       <span
                         className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          post.privacy === "public"
+                          post.is_deleted
+                            ? "bg-red-100 text-red-800"
+                            : post.privacy === "public"
                             ? "bg-green-100 text-green-800"
+                            : post.privacy === "followers"
+                            ? "bg-blue-100 text-blue-800"
                             : "bg-gray-100 text-gray-800"
                         }`}
                       >
-                        {post.privacy === "public" ? "Công khai" : "Riêng tư"}
+                        {post.is_deleted
+                          ? "Đã xóa"
+                          : post.privacy === "public"
+                          ? "Công khai"
+                          : post.privacy === "followers"
+                          ? "Follower"
+                          : "Riêng tư"}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <div className="relative group">
-                        <button className="p-1 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
-                          <MoreHorizontal size={20} />
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => handleViewPost(post._id)}
+                          className="p-2 hover:bg-blue-50 rounded-lg text-blue-600 transition-colors"
+                          title="Xem chi tiết"
+                        >
+                          <Eye size={18} />
                         </button>
-                        <div className="hidden group-hover:block absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-[120px]">
-                          <button
-                            onClick={() => handleDeletePost(post._id)}
-                            className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50"
-                          >
-                            Xóa bài viết
+                        <div className="relative group">
+                          <button className="p-1 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
+                            <MoreHorizontal size={20} />
                           </button>
+                          <div className="hidden group-hover:block absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-[120px]">
+                            <button
+                              onClick={() => handleDeletePost(post._id)}
+                              className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-50"
+                            >
+                              Xóa bài viết
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -265,6 +307,13 @@ function PostsManagementContent() {
           </div>
         )}
       </div>
+
+      {/* Post View Modal */}
+      <PostViewModal
+        postId={selectedPostId}
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+      />
     </div>
   );
 }

@@ -1,33 +1,35 @@
 "use client";
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import AdminProtectedRoute from "../../../../components/AdminProtectedRoute";
 import { useAdminAuth } from "../../../../context/AdminAuthContext";
 import adminService from "../../../../services/adminService";
+import PostViewModal from "../../../../components/admin/PostViewModal";
 
 // ==================== API FUNCTIONS ====================
 
 /**
  * Fetch dashboard statistics (users, posts, reports)
- * @param {string} timeRange - '24h', '7d', or '1m'
+ * @param {string} timeRange - '30m', '1h', '3h', or '24h'
  * @returns {Promise<Object>} Stats object
  */
 async function fetchDashboardStats(timeRange) {
   try {
-    const response = await adminService.getDashboardStats();
+    const response = await adminService.getDashboardStats(timeRange);
     return (
       response.data || {
-        users: { total: 0, change: "+0%" },
-        posts: { total: 0, change: "+0%" },
-        reports: { total: 0, change: "+0%" },
+        users: { count: 0 },
+        videos: { count: 0 },
+        reports: { count: 0 },
       }
     );
   } catch (error) {
     console.error("Error fetching dashboard stats:", error);
     // Return default data on error
     return {
-      users: { total: 0, change: "+0%" },
-      posts: { total: 0, change: "+0%" },
-      reports: { total: 0, change: "+0%" },
+      users: { count: 0 },
+      videos: { count: 0 },
+      reports: { count: 0 },
     };
   }
 }
@@ -98,7 +100,8 @@ async function handleAlertAction(alertId) {
 // ==================== COMPONENT ====================
 
 function DashboardPage() {
-  const [timeRange, setTimeRange] = useState("24h");
+  const router = useRouter();
+  const [timeRange, setTimeRange] = useState("all");
   const [loading, setLoading] = useState(true);
 
   // State for data
@@ -106,6 +109,10 @@ function DashboardPage() {
   const [chartData, setChartData] = useState([]);
   const [latestPosts, setLatestPosts] = useState([]);
   const [priorityAlerts, setPriorityAlerts] = useState([]);
+
+  // State for modal
+  const [selectedPostId, setSelectedPostId] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Load all data
   useEffect(() => {
@@ -142,35 +149,16 @@ function DashboardPage() {
     setTimeRange(e.target.value);
   };
 
-  // Handle alert processing
+  // Handle view post
+  const handleViewPost = (postId) => {
+    setSelectedPostId(postId);
+    setIsModalOpen(true);
+  };
+
+  // Handle alert processing - Navigate to Reports tab
   const handleProcessAlert = async (alertId) => {
-    try {
-      // Update alert status to 'processing'
-      setPriorityAlerts((prevAlerts) =>
-        prevAlerts.map((alert) =>
-          alert.id === alertId ? { ...alert, status: "processing" } : alert
-        )
-      );
-
-      // Call API to process alert
-      await handleAlertAction(alertId);
-
-      // Update alert status to 'resolved'
-      setPriorityAlerts((prevAlerts) =>
-        prevAlerts.map((alert) =>
-          alert.id === alertId ? { ...alert, status: "resolved" } : alert
-        )
-      );
-    } catch (error) {
-      console.error("Error processing alert:", error);
-      // Revert status on error
-      setPriorityAlerts((prevAlerts) =>
-        prevAlerts.map((alert) =>
-          alert.id === alertId ? { ...alert, status: "pending" } : alert
-        )
-      );
-      // TODO: Show error notification
-    }
+    // Navigate sang tab Báo cáo để xử lý
+    router.push("/admin/reports");
   };
 
   if (loading) {
@@ -201,9 +189,11 @@ function DashboardPage() {
             onChange={handleTimeRangeChange}
             className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
           >
-            <option value="24h">24 giờ qua</option>
-            <option value="7d">7 ngày qua</option>
-            <option value="1m">1 tháng qua</option>
+            <option value="all">Tất cả</option>
+            <option value="30m">30 phút</option>
+            <option value="1h">1 giờ</option>
+            <option value="3h">3 giờ</option>
+            <option value="24h">24 giờ</option>
           </select>
         </div>
 
@@ -214,11 +204,7 @@ function DashboardPage() {
               <div>
                 <p className="text-gray-600 text-sm font-medium">Người dùng</p>
                 <p className="text-3xl font-bold text-gray-900 mt-2">
-                  {stats?.users?.total || 0}
-                </p>
-                <p className="text-green-600 text-sm mt-2 flex items-center">
-                  <span className="mr-1">↗</span>
-                  {stats?.users?.change || "0%"} so với kỳ trước
+                  {stats?.users?.count || 0}
                 </p>
               </div>
             </div>
@@ -230,11 +216,7 @@ function DashboardPage() {
               <div>
                 <p className="text-gray-600 text-sm font-medium">Bài đăng</p>
                 <p className="text-3xl font-bold text-gray-900 mt-2">
-                  {stats?.posts?.total || 0}
-                </p>
-                <p className="text-green-600 text-sm mt-2 flex items-center">
-                  <span className="mr-1">↗</span>
-                  {stats?.posts?.change || "0%"} so với kỳ trước
+                  {stats?.videos?.count || 0}
                 </p>
               </div>
             </div>
@@ -248,11 +230,7 @@ function DashboardPage() {
                   Báo cáo cần xử lý
                 </p>
                 <p className="text-3xl font-bold text-gray-900 mt-2">
-                  {stats?.reports?.total || 0}
-                </p>
-                <p className="text-green-600 text-sm mt-2 flex items-center">
-                  <span className="mr-1">↘</span>
-                  {stats?.reports?.change || "0%"} so với kỳ trước
+                  {stats?.reports?.count || 0}
                 </p>
               </div>
             </div>
@@ -405,7 +383,10 @@ function DashboardPage() {
                     <span>👁 {post.views.toLocaleString()}</span>
                   </div>
                 </div>
-                <button className="ml-4 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">
+                <button
+                  onClick={() => handleViewPost(post.id)}
+                  className="ml-4 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium"
+                >
                   Xem
                 </button>
               </div>
@@ -507,6 +488,13 @@ function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Post View Modal */}
+      <PostViewModal
+        postId={selectedPostId}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      />
     </div>
   );
 }

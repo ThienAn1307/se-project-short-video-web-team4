@@ -8,9 +8,11 @@ export const adminService = {
    * Dashboard Stats
    * GET /api/admin/stats
    */
-  getDashboardStats: async () => {
+  getDashboardStats: async (timeRange = "24h") => {
     try {
-      const response = await adminAxiosClient.get("/admin/stats");
+      const response = await adminAxiosClient.get(
+        `/admin/stats?range=${timeRange}`
+      );
       return response;
     } catch (error) {
       if (error.response) {

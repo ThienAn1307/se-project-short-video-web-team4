@@ -63,8 +63,16 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    // Get user ID before clearing user data
+    const currentUserId = user?.id;
+
     localStorage.removeItem("accessToken");
     localStorage.removeItem("user");
+
+    // Clear user-specific search history from localStorage
+    if (currentUserId) {
+      localStorage.removeItem(`recentSearches_user_${currentUserId}`);
+    }
 
     setToken(null);
     setUser(null);

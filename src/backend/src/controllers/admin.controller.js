@@ -35,7 +35,8 @@ const AdminController = {
   // GET /api/admin/stats - Thống kê dashboard
   async getDashboardStats(req, res) {
     try {
-      const stats = await AdminService.getDashboardStats();
+      const { range = "24h" } = req.query;
+      const stats = await AdminService.getDashboardStats(range);
 
       res.json({
         success: true,
@@ -191,6 +192,29 @@ const AdminController = {
       });
     } catch (err) {
       console.error("GET POSTS ERROR:", err);
+      res.status(500).json({ message: err.message });
+    }
+  },
+
+  // GET /api/admin/posts/:id - Xem chi tiết post (admin có thể xem tất cả)
+  async getPostById(req, res) {
+    try {
+      const { id } = req.params;
+      const result = await AdminService.getPostById(id);
+
+      if (!result) {
+        return res.status(404).json({
+          success: false,
+          message: "Post not found",
+        });
+      }
+
+      res.json({
+        success: true,
+        data: result,
+      });
+    } catch (err) {
+      console.error("GET POST BY ID ERROR:", err);
       res.status(500).json({ message: err.message });
     }
   },

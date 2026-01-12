@@ -85,6 +85,13 @@ const GoogleAuthService = {
         });
       }
 
+      // Check if user is banned
+      if (user.is_banned) {
+        throw new Error(
+          "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để biết thêm chi tiết."
+        );
+      }
+
       // Generate tokens
       const accessToken = generateAccessToken({ id: user.user_id });
       const refreshToken = generateRefreshToken({ id: user.user_id });
@@ -162,6 +169,13 @@ const GoogleAuthService = {
           avatar_url: picture,
           is_verified: true,
         });
+      }
+
+      // Check if user is banned
+      if (user.is_banned) {
+        throw new Error(
+          "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để biết thêm chi tiết."
+        );
       }
 
       // Generate tokens
