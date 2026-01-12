@@ -22,6 +22,7 @@ import {
 import CommentSection from "./CommentSection";
 import { videoService } from "../../services/videoService";
 import { playlistService } from "../../services/playlistService";
+import { interactionService } from "../../services/interactionService";
 import { useComments } from "../../context/CommentsContext";
 import { useFollow } from "../../context/FollowContext";
 import ImageCarousel from "../ImageCarousel";
@@ -46,14 +47,20 @@ export default function VideoCard({
   const viewCountedRef = useRef(false); // Use ref to avoid closure issues
   const viewTimeoutRef = useRef(null); // Store timeout ID to cancel if user scrolls away
   const { getComments } = useComments();
-  const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
+  const {
+    isFollowing: isFollowingFromContext,
+    setUserFollowStatus,
+    toggleFollow,
+  } = useFollow();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isOnScreen, setIsOnScreen] = useState(false);
   const [localLikes, setLocalLikes] = useState(data.likes || 0);
   const [isLiked, setIsLiked] = useState(data.isLiked || false);
   const [isSaved, setIsSaved] = useState(data.isSaved || false); // Use isSaved from backend
   const [localSaves, setLocalSaves] = useState(data.saves_count || 0);
-  const [localShares, setLocalShares] = useState(data.shares);
+  const [localShares, setLocalShares] = useState(
+    data.shares_count || data.shares || 0
+  );
 
   // Get follow status from context
   const isFollowing = isFollowingFromContext(data.userId);
@@ -72,7 +79,8 @@ export default function VideoCard({
     setLocalLikes(data.likes);
     setLocalSaves(data.saves_count || 0);
     // Use data.comments first (from page mapping), fallback to data.comments_count
-    const commentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+    const commentsCount =
+      data.comments !== undefined ? data.comments : data.comments_count || 0;
     setLocalComments(commentsCount);
   }, [
     data.isLiked,
@@ -85,7 +93,8 @@ export default function VideoCard({
   ]);
 
   // Initialize localComments from backend data instead of localStorage
-  const initialCommentsCount = data.comments !== undefined ? data.comments : (data.comments_count || 0);
+  const initialCommentsCount =
+    data.comments !== undefined ? data.comments : data.comments_count || 0;
   const [localComments, setLocalComments] = useState(initialCommentsCount);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -289,12 +298,13 @@ export default function VideoCard({
   };
 
   // --- HÀM XỬ LÝ SHARE (ĐƠN GIẢN) ---
-  const handleShare = (e) => {
+  const handleShare = async (e) => {
     e.stopPropagation();
 
     if (!isLoggedIn) return router.push("/login");
 
-    // Tăng số lượng share (Giả lập)
+    // Optimistic Update
+    const previousCount = localShares;
     setLocalShares((prev) => prev + 1);
 
     // Tạo link web giống TikTok: domain/@username/video/id
@@ -303,6 +313,15 @@ export default function VideoCard({
 
     // Thông báo nhỏ
     alert("Đã sao chép liên kết.");
+
+    // Gọi API để lưu share count
+    try {
+      await interactionService.sharePost(data.id, "copy_link");
+    } catch (error) {
+      // Nếu lỗi thì revert lại
+      console.error("Lỗi share:", error);
+      setLocalShares(previousCount);
+    }
   };
 
   const handleSave = async (e) => {
@@ -340,8 +359,6 @@ export default function VideoCard({
       }
     }
   };
-
-
 
   // --- LOGIC XỬ LÝ CLICK THỦ CÔNG ---
   const handleGuestAction = (e) => {
@@ -382,20 +399,17 @@ export default function VideoCard({
   // Tự động phát khi video lọt vào giữa màn hình (nhìn thấy > 80%)
   // Tự động dừng khi video trượt ra ngoài
   useEffect(() => {
-    
     if (!containerRef.current) return;
-    
+
     // Tăng threshold lên 0.8 (80%) để chỉ tính view khi post thực sự ở giữa màn hình
     const options = { root: null, rootMargin: "0px", threshold: 0.8 };
-    
+
     // Capture videoId and title to avoid closure issues
     const videoId = data.id;
     const videoTitle = data.title;
 
     const handleIntersection = (entries) => {
       entries.forEach((entry) => {
-
-        
         if (entry.isIntersecting) {
           // Card đang hiện trên màn hình (>80%)
           setIsOnScreen(true);
@@ -418,18 +432,36 @@ export default function VideoCard({
                     viewTimeoutRef.current = setTimeout(() => {
                       // Double check in case of race condition
                       if (viewCountedRef.current) return;
-                      console.log('👁️ Incrementing view for video:', videoId, 'Title:', videoTitle?.substring(0, 30));
+                      console.log(
+                        "👁️ Incrementing view for video:",
+                        videoId,
+                        "Title:",
+                        videoTitle?.substring(0, 30)
+                      );
                       viewCountedRef.current = true; // Set immediately to prevent duplicate calls
-                      videoService.incrementView(videoId)
-                        .then(result => {
+                      videoService
+                        .incrementView(videoId)
+                        .then((result) => {
                           if (result) {
-                            console.log('✅ View incremented successfully:', videoId, 'Count:', result.data?.views_count);
+                            console.log(
+                              "✅ View incremented successfully:",
+                              videoId,
+                              "Count:",
+                              result.data?.views_count
+                            );
                           } else {
-                            console.warn('⚠️ View increment returned null:', videoId);
+                            console.warn(
+                              "⚠️ View increment returned null:",
+                              videoId
+                            );
                           }
                         })
-                        .catch(err => {
-                          console.error('❌ Error incrementing view:', videoId, err);
+                        .catch((err) => {
+                          console.error(
+                            "❌ Error incrementing view:",
+                            videoId,
+                            err
+                          );
                           // Reset on error so it can retry
                           viewCountedRef.current = false;
                         });
@@ -448,18 +480,36 @@ export default function VideoCard({
               }
               viewTimeoutRef.current = setTimeout(() => {
                 if (viewCountedRef.current) return;
-                console.log('👁️📸 Incrementing view for photo post:', videoId, 'Title:', videoTitle?.substring(0, 30));
+                console.log(
+                  "👁️📸 Incrementing view for photo post:",
+                  videoId,
+                  "Title:",
+                  videoTitle?.substring(0, 30)
+                );
                 viewCountedRef.current = true;
-                videoService.incrementView(videoId)
-                  .then(result => {
+                videoService
+                  .incrementView(videoId)
+                  .then((result) => {
                     if (result) {
-                      console.log('✅ View incremented successfully for photo:', videoId, 'Count:', result.data?.views_count);
+                      console.log(
+                        "✅ View incremented successfully for photo:",
+                        videoId,
+                        "Count:",
+                        result.data?.views_count
+                      );
                     } else {
-                      console.warn('⚠️ View increment returned null for photo:', videoId);
+                      console.warn(
+                        "⚠️ View increment returned null for photo:",
+                        videoId
+                      );
                     }
                   })
-                  .catch(err => {
-                    console.error('❌ Error incrementing view for photo:', videoId, err);
+                  .catch((err) => {
+                    console.error(
+                      "❌ Error incrementing view for photo:",
+                      videoId,
+                      err
+                    );
                     viewCountedRef.current = false;
                   });
                 viewTimeoutRef.current = null; // Clear ref after execution
@@ -486,10 +536,10 @@ export default function VideoCard({
     };
 
     const observer = new IntersectionObserver(handleIntersection, options);
-    
+
     // Quan sát container bao ngoài (div chứa cả video/ảnh)
     observer.observe(containerRef.current);
-    
+
     return () => {
       if (containerRef.current) observer.unobserve(containerRef.current);
     };
@@ -498,7 +548,7 @@ export default function VideoCard({
   // --- LOGIC LƯU LỊCH SỬ XEM (WATCH HISTORY) ---
   useEffect(() => {
     let historyTimer;
-    
+
     // Điều kiện lưu:
     // 1. User đã đăng nhập và có data ID
     // 2. VÀ (Video đang phát HOẶC (Là ảnh và đang hiển thị trên màn hình))
@@ -508,17 +558,23 @@ export default function VideoCard({
       // Đợi 5 giây xem liên tục mới tính là "đã xem"
       historyTimer = setTimeout(() => {
         const typeLabel = isVideo ? "video" : "ảnh";
-        
+
         if (userService.updateWatchHistory) {
-            userService.updateWatchHistory(data.id, 0, 0)
-                .then(() => console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`))
-                .catch(err => console.error("❌ Lỗi lưu lịch sử:", err));
+          userService
+            .updateWatchHistory(data.id, 0, 0)
+            .then(() =>
+              console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`)
+            )
+            .catch((err) => console.error("❌ Lỗi lưu lịch sử:", err));
         } else if (userService.addToWatchHistory) {
-             userService.addToWatchHistory(data.id, 0, 0)
-                .then(() => console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`))
-                .catch(err => console.error("❌ Lỗi lưu lịch sử:", err));
+          userService
+            .addToWatchHistory(data.id, 0, 0)
+            .then(() =>
+              console.log(`✅ Đã lưu lịch sử xem ${typeLabel}: ${data.id}`)
+            )
+            .catch((err) => console.error("❌ Lỗi lưu lịch sử:", err));
         }
-      }, 5000); 
+      }, 5000);
     }
 
     return () => clearTimeout(historyTimer);
@@ -702,7 +758,8 @@ export default function VideoCard({
             </div>
             {/* Nút Follow/Following - Hiện cho guest và user đã đăng nhập (trừ video của chính mình) */}
             {data.userId &&
-              (!currentUser || String(currentUser.id) !== String(data.userId)) && (
+              (!currentUser ||
+                String(currentUser.id) !== String(data.userId)) && (
                 <div
                   onClick={handleFollow}
                   className={`
@@ -793,6 +850,16 @@ export default function VideoCard({
             variant="icon"
           />
 
+          {/* Edit Button - Only show if current user owns this video */}
+          {currentUser && String(currentUser.id) === String(data.userId) && (
+            <div onClick={() => setIsEditOpen(true)}>
+              <ActionButton
+                icon={<Edit2 size={28} className="text-blue-500" />}
+                label="Sửa"
+              />
+            </div>
+          )}
+
           {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
           <div
             className={`
@@ -829,8 +896,6 @@ export default function VideoCard({
         )}
       </div>
 
-
-
       {/* --- MODAL EDIT VIDEO --- */}
       {isEditOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
@@ -850,7 +915,8 @@ export default function VideoCard({
             <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto">
               {/* General info about edit limit */}
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-700">
-                ℹ️ Bạn chỉ được phép chỉnh sửa tiêu đề và mô tả tối đa 3 lần. Quyền riêng tư có thể thay đổi không giới hạn.
+                ℹ️ Bạn chỉ được phép chỉnh sửa tiêu đề và mô tả tối đa 3 lần.
+                Quyền riêng tư có thể thay đổi không giới hạn.
               </div>
 
               {/* Edit count warning */}
@@ -868,7 +934,12 @@ export default function VideoCard({
               {/* Title */}
               <div>
                 <label className="block text-sm font-semibold mb-2">
-                  Tiêu đề {editCount >= 3 && <span className="text-red-500 text-xs font-bold ml-1">🔒 Đã khóa</span>}
+                  Tiêu đề{" "}
+                  {editCount >= 3 && (
+                    <span className="text-red-500 text-xs font-bold ml-1">
+                      🔒 Đã khóa
+                    </span>
+                  )}
                 </label>
                 <input
                   type="text"
@@ -890,13 +961,21 @@ export default function VideoCard({
                   }}
                   disabled={editCount >= 3}
                   readOnly={editCount >= 3}
-                  style={editCount >= 3 ? { userSelect: 'none', pointerEvents: 'none' } : {}}
+                  style={
+                    editCount >= 3
+                      ? { userSelect: "none", pointerEvents: "none" }
+                      : {}
+                  }
                   className={`w-full px-3 py-2 border rounded-lg outline-none transition-all disabled:opacity-60 ${
                     editCount >= 3
-                      ? 'bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed'
-                      : 'border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent'
+                      ? "bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed"
+                      : "border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent"
                   }`}
-                  placeholder={editCount >= 3 ? "Đã hết lượt chỉnh sửa" : "Nhập tiêu đề video..."}
+                  placeholder={
+                    editCount >= 3
+                      ? "Đã hết lượt chỉnh sửa"
+                      : "Nhập tiêu đề video..."
+                  }
                   maxLength={150}
                 />
                 <div className="text-xs text-gray-500 mt-1 text-right">
@@ -907,7 +986,12 @@ export default function VideoCard({
               {/* Caption/Description */}
               <div>
                 <label className="block text-sm font-semibold mb-2">
-                  Mô tả {editCount >= 3 && <span className="text-red-500 text-xs font-bold ml-1">🔒 Đã khóa</span>}
+                  Mô tả{" "}
+                  {editCount >= 3 && (
+                    <span className="text-red-500 text-xs font-bold ml-1">
+                      🔒 Đã khóa
+                    </span>
+                  )}
                 </label>
                 <textarea
                   value={editCaption}
@@ -928,13 +1012,21 @@ export default function VideoCard({
                   }}
                   disabled={editCount >= 3}
                   readOnly={editCount >= 3}
-                  style={editCount >= 3 ? { userSelect: 'none', pointerEvents: 'none' } : {}}
+                  style={
+                    editCount >= 3
+                      ? { userSelect: "none", pointerEvents: "none" }
+                      : {}
+                  }
                   className={`w-full px-3 py-2 border rounded-lg outline-none resize-none transition-all disabled:opacity-60 ${
                     editCount >= 3
-                      ? 'bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed'
-                      : 'border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent'
+                      ? "bg-gray-200 border-gray-400 text-gray-600 cursor-not-allowed"
+                      : "border-gray-300 focus:ring-2 focus:ring-[#FE2C55] focus:border-transparent"
                   }`}
-                  placeholder={editCount >= 3 ? "Đã hết lượt chỉnh sửa" : "Nhập mô tả video..."}
+                  placeholder={
+                    editCount >= 3
+                      ? "Đã hết lượt chỉnh sửa"
+                      : "Nhập mô tả video..."
+                  }
                   rows={4}
                   maxLength={500}
                 />
@@ -945,7 +1037,9 @@ export default function VideoCard({
 
               {/* Privacy */}
               <div>
-                <label className="block text-sm font-semibold mb-2">Quyền riêng tư</label>
+                <label className="block text-sm font-semibold mb-2">
+                  Quyền riêng tư
+                </label>
                 <div className="space-y-2">
                   <div
                     onClick={() => setEditPrivacy("public")}
@@ -955,10 +1049,19 @@ export default function VideoCard({
                         : "border-gray-200 hover:border-gray-300"
                     }`}
                   >
-                    <Globe size={20} className={editPrivacy === "public" ? "text-[#FE2C55]" : "text-gray-600"} />
+                    <Globe
+                      size={20}
+                      className={
+                        editPrivacy === "public"
+                          ? "text-[#FE2C55]"
+                          : "text-gray-600"
+                      }
+                    />
                     <div className="flex-1">
                       <div className="font-semibold text-sm">Công khai</div>
-                      <div className="text-xs text-gray-500">Mọi người đều có thể xem</div>
+                      <div className="text-xs text-gray-500">
+                        Mọi người đều có thể xem
+                      </div>
                     </div>
                     {editPrivacy === "public" && (
                       <div className="w-4 h-4 rounded-full bg-[#FE2C55]"></div>
@@ -973,10 +1076,19 @@ export default function VideoCard({
                         : "border-gray-200 hover:border-gray-300"
                     }`}
                   >
-                    <Users size={20} className={editPrivacy === "followers" ? "text-[#FE2C55]" : "text-gray-600"} />
+                    <Users
+                      size={20}
+                      className={
+                        editPrivacy === "followers"
+                          ? "text-[#FE2C55]"
+                          : "text-gray-600"
+                      }
+                    />
                     <div className="flex-1">
                       <div className="font-semibold text-sm">Bạn bè</div>
-                      <div className="text-xs text-gray-500">Chỉ người theo dõi xem được</div>
+                      <div className="text-xs text-gray-500">
+                        Chỉ người theo dõi xem được
+                      </div>
                     </div>
                     {editPrivacy === "followers" && (
                       <div className="w-4 h-4 rounded-full bg-[#FE2C55]"></div>
@@ -991,10 +1103,19 @@ export default function VideoCard({
                         : "border-gray-200 hover:border-gray-300"
                     }`}
                   >
-                    <Lock size={20} className={editPrivacy === "private" ? "text-[#FE2C55]" : "text-gray-600"} />
+                    <Lock
+                      size={20}
+                      className={
+                        editPrivacy === "private"
+                          ? "text-[#FE2C55]"
+                          : "text-gray-600"
+                      }
+                    />
                     <div className="flex-1">
                       <div className="font-semibold text-sm">Riêng tư</div>
-                      <div className="text-xs text-gray-500">Chỉ mình bạn xem được</div>
+                      <div className="text-xs text-gray-500">
+                        Chỉ mình bạn xem được
+                      </div>
                     </div>
                     {editPrivacy === "private" && (
                       <div className="w-4 h-4 rounded-full bg-[#FE2C55]"></div>
@@ -1020,23 +1141,26 @@ export default function VideoCard({
                     // Check if title or caption changed
                     const titleChanged = editTitle !== (data.title || "");
                     const captionChanged = editCaption !== (data.caption || "");
-                    const privacyChanged = editPrivacy !== (data.privacy || "public");
-                    
+                    const privacyChanged =
+                      editPrivacy !== (data.privacy || "public");
+
                     // Check if user is trying to edit title/caption but has no quota left
                     if ((titleChanged || captionChanged) && editCount >= 3) {
-                      alert("⚠️ Bạn đã hết lượt chỉnh sửa tiêu đề và mô tả (3/3 lần). Chỉ có thể thay đổi quyền riêng tư.");
+                      alert(
+                        "⚠️ Bạn đã hết lượt chỉnh sửa tiêu đề và mô tả (3/3 lần). Chỉ có thể thay đổi quyền riêng tư."
+                      );
                       setIsSaving(false);
                       return;
                     }
-                    
+
                     // Prepare update data
                     const updateData = {};
-                    
+
                     // Privacy can always be changed (doesn't count toward edit limit)
                     if (privacyChanged) {
                       updateData.privacy = editPrivacy;
                     }
-                    
+
                     // Only include title and caption if changed AND user still has edit quota
                     if (editCount < 3) {
                       if (titleChanged) {
@@ -1046,27 +1170,32 @@ export default function VideoCard({
                         updateData.description = editCaption;
                       }
                     }
-                    
+
                     // If nothing changed, don't call API
                     if (Object.keys(updateData).length === 0) {
                       alert("ℹ️ Không có thay đổi nào để lưu.");
                       setIsSaving(false);
                       return;
                     }
-                    
+
                     // Call API
-                    const result = await videoService.updateVideo(data.id, updateData);
-                    
+                    const result = await videoService.updateVideo(
+                      data.id,
+                      updateData
+                    );
+
                     if (result.data) {
                       alert("✅ Cập nhật video thành công!");
                       setIsEditOpen(false);
-                      
+
                       // Reload page to reflect changes
                       window.location.reload();
                     }
                   } catch (error) {
                     console.error("Error saving:", error);
-                    alert(`❌ ${error.message || "Có lỗi xảy ra khi lưu thay đổi"}`);
+                    alert(
+                      `❌ ${error.message || "Có lỗi xảy ra khi lưu thay đổi"}`
+                    );
                   } finally {
                     setIsSaving(false);
                   }
@@ -1125,15 +1254,17 @@ export default function VideoCard({
                   try {
                     // Call API to delete video
                     await videoService.deleteVideo(data.id);
-                    
+
                     alert("✅ Video đã được xóa thành công!");
                     setIsDeleteOpen(false);
-                    
+
                     // Reload page to reflect changes
                     window.location.reload();
                   } catch (error) {
                     console.error("Error deleting:", error);
-                    alert(`❌ ${error.message || "Có lỗi xảy ra khi xóa video"}`);
+                    alert(
+                      `❌ ${error.message || "Có lỗi xảy ra khi xóa video"}`
+                    );
                   } finally {
                     setIsDeleting(false);
                   }

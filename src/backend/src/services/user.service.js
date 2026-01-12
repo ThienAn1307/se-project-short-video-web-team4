@@ -16,7 +16,7 @@ const UserService = {
     // Tìm xem đã có lịch sử chưa
     let history = await WatchHistory.findOne({
       user_id: parseInt(userId),
-      video_id: videoId
+      video_id: videoId,
     });
 
     const isCompleted = percentage >= 90; // Coi như xem xong nếu > 90%
@@ -35,7 +35,7 @@ const UserService = {
         video_id: videoId,
         watch_duration: duration,
         watch_percentage: percentage,
-        is_completed: isCompleted
+        is_completed: isCompleted,
       });
     }
     return history;
@@ -52,15 +52,16 @@ const UserService = {
       .limit(limit)
       .populate({
         path: "video_id",
-        select: "title thumbnail_url video_url duration user_id views_count likes_count", // Chọn các trường cần hiển thị
-        match: { is_deleted: false } // Chỉ lấy video chưa xóa
+        select:
+          "title thumbnail_url video_url duration user_id views_count likes_count", // Chọn các trường cần hiển thị
+        match: { is_deleted: false }, // Chỉ lấy video chưa xóa
       });
 
     // Filter bỏ các history mà video bị null (do video bị xóa hoặc private k xem dc)
-    const validHistories = histories.filter(h => h.video_id);
+    const validHistories = histories.filter((h) => h.video_id);
 
     // Format lại data trả về giống cấu trúc video card
-    const videos = validHistories.map(h => {
+    const videos = validHistories.map((h) => {
       const video = h.video_id.toObject ? h.video_id.toObject() : h.video_id;
       return {
         ...video,
@@ -68,19 +69,21 @@ const UserService = {
         watch_progress: {
           percentage: h.watch_percentage,
           duration: h.watch_duration,
-          watched_at: h.updatedAt
-        }
+          watched_at: h.updatedAt,
+        },
       };
     });
 
-    const total = await WatchHistory.countDocuments({ user_id: parseInt(userId) });
+    const total = await WatchHistory.countDocuments({
+      user_id: parseInt(userId),
+    });
 
     return {
       videos,
       page,
       limit,
       total,
-      pages: Math.ceil(total / limit)
+      pages: Math.ceil(total / limit),
     };
   },
 
@@ -139,15 +142,45 @@ const UserService = {
       "address",
       "city",
       "nationality",
-      "website"
+      "website",
     ];
 
     const sanitizedUpdate = {};
     for (const field of allowedFields) {
       if (updateData.hasOwnProperty(field)) {
-        // Only add non-empty values or explicitly allow empty strings for clearing fields
-        if (updateData[field] !== undefined && updateData[field] !== null) {
-          sanitizedUpdate[field] = updateData[field];
+        // Xử lý đặc biệt cho birth_date - chuyển giá trị rỗng thành null
+        if (field === "birth_date") {
+          if (
+            updateData[field] === "" ||
+            updateData[field] === null ||
+            updateData[field] === undefined
+          ) {
+            sanitizedUpdate[field] = null;
+          } else {
+            sanitizedUpdate[field] = updateData[field];
+          }
+        }
+        // Các field khác - chỉ thêm nếu có giá trị
+        else if (
+          updateData[field] !== undefined &&
+          updateData[field] !== null
+        ) {
+          // Chuyển chuỗi rỗng thành null cho các field có thể null
+          if (
+            updateData[field] === "" &&
+            [
+              "phone_number",
+              "address",
+              "city",
+              "nationality",
+              "website",
+              "full_name",
+            ].includes(field)
+          ) {
+            sanitizedUpdate[field] = null;
+          } else {
+            sanitizedUpdate[field] = updateData[field];
+          }
         }
       }
     }
@@ -344,10 +377,10 @@ const UserService = {
       const saveCounts = await Playlist.aggregate([
         { $unwind: "$videos" },
         { $match: { "videos.video_id": { $in: videoIds } } },
-        { $group: { _id: "$videos.video_id", count: { $sum: 1 } } }
+        { $group: { _id: "$videos.video_id", count: { $sum: 1 } } },
       ]);
       const saveCountMap = {};
-      saveCounts.forEach(item => {
+      saveCounts.forEach((item) => {
         saveCountMap[item._id.toString()] = item.count;
       });
 
@@ -485,21 +518,27 @@ const UserService = {
       .filter((v) => v); // Loại bỏ videos không tồn tại
 
     // Fetch user info for each video owner
-    const userIds = [...new Set(sortedVideos.map(v => v.user_id))];
+    const userIds = [...new Set(sortedVideos.map((v) => v.user_id))];
     const videoOwners = await User.findAll({
       where: { user_id: userIds },
-      attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified']
+      attributes: [
+        "user_id",
+        "username",
+        "display_name",
+        "avatar_url",
+        "is_verified",
+      ],
     });
 
     // Create a map for quick lookup
     const userMap = {};
-    videoOwners.forEach(owner => {
+    videoOwners.forEach((owner) => {
       userMap[owner.user_id] = {
         user_id: owner.user_id,
         username: owner.username,
         display_name: owner.display_name,
         avatar_url: owner.avatar_url,
-        is_verified: owner.is_verified
+        is_verified: owner.is_verified,
       };
     });
 
@@ -522,10 +561,10 @@ const UserService = {
     const saveCounts = await Playlist.aggregate([
       { $unwind: "$videos" },
       { $match: { "videos.video_id": { $in: visibleVideoIds } } }, // Dùng biến mới
-      { $group: { _id: "$videos.video_id", count: { $sum: 1 } } }
+      { $group: { _id: "$videos.video_id", count: { $sum: 1 } } },
     ]);
     const saveCountMap = {};
-    saveCounts.forEach(item => {
+    saveCounts.forEach((item) => {
       saveCountMap[item._id.toString()] = item.count;
     });
 
@@ -585,8 +624,10 @@ const UserService = {
         const videoIdStr = video.video_id.toString();
         videoIdsSet.add(videoIdStr);
         // Keep the earliest added_at time
-        if (!videoAddedAtMap.has(videoIdStr) ||
-          video.added_at < videoAddedAtMap.get(videoIdStr)) {
+        if (
+          !videoAddedAtMap.has(videoIdStr) ||
+          video.added_at < videoAddedAtMap.get(videoIdStr)
+        ) {
           videoAddedAtMap.set(videoIdStr, video.added_at);
         }
       });
@@ -609,7 +650,7 @@ const UserService = {
 
     // Fetch video details
     const videos = await Video.find({
-      _id: { $in: sortedVideoIds.map(id => new mongoose.Types.ObjectId(id)) },
+      _id: { $in: sortedVideoIds.map((id) => new mongoose.Types.ObjectId(id)) },
       is_deleted: false,
       $or: [
         { privacy: "public" },
@@ -629,20 +670,26 @@ const UserService = {
       .filter((v) => v);
 
     // Fetch user info for each video owner
-    const userIds = [...new Set(sortedVideos.map(v => v.user_id))];
+    const userIds = [...new Set(sortedVideos.map((v) => v.user_id))];
     const videoOwners = await User.findAll({
       where: { user_id: userIds },
-      attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified']
+      attributes: [
+        "user_id",
+        "username",
+        "display_name",
+        "avatar_url",
+        "is_verified",
+      ],
     });
 
     const userMap = {};
-    videoOwners.forEach(owner => {
+    videoOwners.forEach((owner) => {
       userMap[owner.user_id] = {
         user_id: owner.user_id,
         username: owner.username,
         display_name: owner.display_name,
         avatar_url: owner.avatar_url,
-        is_verified: owner.is_verified
+        is_verified: owner.is_verified,
       };
     });
 
@@ -651,20 +698,22 @@ const UserService = {
     const likedVideos = await Like.find({
       user_id: parseInt(userId),
       target_type: "video",
-      target_id: { $in: sortedVideos.map(v => v._id) },
+      target_id: { $in: sortedVideos.map((v) => v._id) },
     }).select("target_id");
 
-    const likedVideoIds = new Set(likedVideos.map(like => like.target_id.toString()));
+    const likedVideoIds = new Set(
+      likedVideos.map((like) => like.target_id.toString())
+    );
 
     // Count saves for each video
     const videoIds = sortedVideos.map((v) => v._id);
     const saveCounts = await Playlist.aggregate([
       { $unwind: "$videos" },
       { $match: { "videos.video_id": { $in: videoIds } } },
-      { $group: { _id: "$videos.video_id", count: { $sum: 1 } } }
+      { $group: { _id: "$videos.video_id", count: { $sum: 1 } } },
     ]);
     const saveCountMap = {};
-    saveCounts.forEach(item => {
+    saveCounts.forEach((item) => {
       saveCountMap[item._id.toString()] = item.count;
     });
 
@@ -703,8 +752,8 @@ const UserService = {
     const existingFollow = await Follow.findOne({
       where: {
         follower_id: currentUserId,
-        following_id: targetUserId
-      }
+        following_id: targetUserId,
+      },
     });
 
     if (existingFollow) {
@@ -715,12 +764,16 @@ const UserService = {
       // 3b. Nếu chưa follow -> Tạo mới (Follow)
       await Follow.create({
         follower_id: currentUserId,
-        following_id: targetUserId
+        following_id: targetUserId,
       });
 
       //trigger follow
       try {
-        await NotificationService.notifyNewFollower(targetUserId, currentUserId, app);
+        await NotificationService.notifyNewFollower(
+          targetUserId,
+          currentUserId,
+          app
+        );
       } catch (error) {
         console.error("Notification Error:", error.message);
       }

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { Search, MoreHorizontal, User } from "lucide-react";
+import { Search, Lock, LockOpen, User } from "lucide-react";
 import AdminProtectedRoute from "@/components/AdminProtectedRoute";
 import adminService from "@/services/adminService";
 
@@ -82,9 +82,9 @@ function UserManagementContent() {
   };
 
   const renderStatus = (user) => {
-    const isActive = user.is_active;
-    const colorClass = isActive ? "text-green-500" : "text-rose-500";
-    const statusText = isActive ? "Đang hoạt động" : "Đã khóa";
+    const isBanned = user.is_banned;
+    const colorClass = isBanned ? "text-rose-500" : "text-green-500";
+    const statusText = isBanned ? "Đã khóa" : "Đang hoạt động";
 
     return (
       <div
@@ -266,25 +266,27 @@ function UserManagementContent() {
                       {renderStatus(user)}
                     </td>
 
-                    {/* Menu Action */}
+                    {/* Action Button */}
                     <td className="py-3 px-4 text-center">
-                      <div className="relative group">
-                        <button className="p-1 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
-                          <MoreHorizontal size={20} />
+                      {user.is_banned ? (
+                        <button
+                          onClick={() => handleUnbanUser(user.user_id)}
+                          className="p-2 hover:bg-green-50 rounded-lg text-green-600 transition-colors flex items-center gap-1.5 mx-auto"
+                          title="Mở khóa tài khoản"
+                        >
+                          <LockOpen size={18} />
+                          <span className="text-sm font-medium">Mở khóa</span>
                         </button>
-                        <div className="hidden group-hover:block absolute right-0 top-8 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-[150px]">
-                          <button
-                            onClick={() =>
-                              user.is_active
-                                ? handleBanUser(user.user_id)
-                                : handleUnbanUser(user.user_id)
-                            }
-                            className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
-                          >
-                            {user.is_active ? "Khóa tài khoản" : "Mở khóa"}
-                          </button>
-                        </div>
-                      </div>
+                      ) : (
+                        <button
+                          onClick={() => handleBanUser(user.user_id)}
+                          className="p-2 hover:bg-red-50 rounded-lg text-red-600 transition-colors flex items-center gap-1.5 mx-auto"
+                          title="Khóa tài khoản"
+                        >
+                          <Lock size={18} />
+                          <span className="text-sm font-medium">Khóa</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

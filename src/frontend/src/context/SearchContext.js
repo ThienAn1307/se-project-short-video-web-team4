@@ -15,14 +15,24 @@ export function SearchProvider({ children }) {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
-  
+
+  // Helper function to get user-specific localStorage key
+  const getStorageKey = () => {
+    if (user?.id) {
+      return `recentSearches_user_${user.id}`;
+    }
+    return "recentSearches_guest";
+  };
+
   // Load lịch sử từ API khi mount, with fallback to localStorage
   useEffect(() => {
     const loadSearchHistory = async () => {
+      const storageKey = getStorageKey();
+
       // TRƯỜNG HỢP 1: KHÁCH (Chưa đăng nhập)
       if (!user) {
         // Lấy lịch sử từ bộ nhớ trình duyệt (nếu có)
-        const savedHistory = localStorage.getItem("recentSearches");
+        const savedHistory = localStorage.getItem(storageKey);
         if (savedHistory) {
           try {
             setRecentSearches(JSON.parse(savedHistory));
@@ -39,21 +49,23 @@ export function SearchProvider({ children }) {
         // Gọi API để lấy lịch sử "chuẩn" từ Database
         const response = await searchService.getSearchHistory(10, 1);
         if (response.success && response.data.history) {
-          const historyQueries = response.data.history.map(item => item.query);
+          const historyQueries = response.data.history.map(
+            (item) => item.query
+          );
           setRecentSearches(historyQueries);
-          
-          // Đồng bộ ngược lại vào localStorage để cache
-          localStorage.setItem("recentSearches", JSON.stringify(historyQueries));
+
+          // Đồng bộ ngược lại vào localStorage để cache (với key riêng của user)
+          localStorage.setItem(storageKey, JSON.stringify(historyQueries));
         }
       } catch (error) {
         console.log("API lỗi, dùng tạm localStorage:", error);
-        // Nếu API lỗi (mạng lag), dùng tạm localStorage
-        const savedHistory = localStorage.getItem("recentSearches");
+        // Nếu API lỗi (mạng lag), dùng tạm localStorage (với key riêng của user)
+        const savedHistory = localStorage.getItem(storageKey);
         if (savedHistory) {
           setRecentSearches(JSON.parse(savedHistory));
         }
       }
-    }; 
+    };
 
     loadSearchHistory();
   }, [user]);
@@ -69,7 +81,7 @@ export function SearchProvider({ children }) {
           const trendingItems = res.data.map((video, index) => ({
             id: video._id || video.id || index,
             text: video.title || "Video thịnh hành",
-            type: "trend" // Để hiển thị icon TrendingUp
+            type: "trend", // Để hiển thị icon TrendingUp
           }));
           setYouMayLike(trendingItems);
         }
@@ -78,7 +90,7 @@ export function SearchProvider({ children }) {
         // Fallback nếu lỗi
         setYouMayLike([
           { id: 1, text: "trend biến hình", type: "trend" },
-          { id: 2, text: "review phim", type: "normal" }
+          { id: 2, text: "review phim", type: "normal" },
         ]);
       }
     };
@@ -94,10 +106,14 @@ export function SearchProvider({ children }) {
           const res = await searchService.search(searchQuery, "all", 1, 5);
 
           if (res.success && res.data) {
-            const userSuggestions = res.data.users.map(u => u.username || u.display_name);
-            const videoSuggestions = res.data.videos.map(v => v.title);
+            const userSuggestions = res.data.users.map(
+              (u) => u.username || u.display_name
+            );
+            const videoSuggestions = res.data.videos.map((v) => v.title);
 
-            const merged = [...new Set([...userSuggestions, ...videoSuggestions])].slice(0, 8);
+            const merged = [
+              ...new Set([...userSuggestions, ...videoSuggestions]),
+            ].slice(0, 8);
             setSuggestions(merged);
           }
         } catch (error) {
@@ -113,7 +129,6 @@ export function SearchProvider({ children }) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-
   // Logic mở search
   const openSearch = () => setIsSearchOpen(true);
 
@@ -128,11 +143,15 @@ export function SearchProvider({ children }) {
     if (!query.trim()) return;
 
     // Update local state immediately for better UX
-    const newHistory = [query, ...recentSearches.filter(i => i !== query)].slice(0, 10);
+    const newHistory = [
+      query,
+      ...recentSearches.filter((i) => i !== query),
+    ].slice(0, 10);
     setRecentSearches(newHistory);
 
-    // Update localStorage as cache
-    localStorage.setItem("recentSearches", JSON.stringify(newHistory));
+    // Update localStorage as cache (with user-specific key)
+    const storageKey = getStorageKey();
+    localStorage.setItem(storageKey, JSON.stringify(newHistory));
 
     // Note: Backend API will save search history automatically when search is performed
     // through the /api/search endpoint in the search page
@@ -142,35 +161,41 @@ export function SearchProvider({ children }) {
   };
 
   const removeHistory = async (item) => {
-    // Update giao diện ngay lập tức (Optimistic UI)
-    const newHistory = recentSearches.filter(i => i !== item);
-    setRecentSearches(newHistory);
-    localStorage.setItem("recentSearches", JSON.stringify(newHistory));
+    // Update giao diện ngay lập tức (Optimistic UI)
+    const newHistory = recentSearches.filter((i) => i !== item);
+    setRecentSearches(newHistory);
 
-    // CHỈ GỌI API NẾU LÀ USER (Đã đăng nhập)
-    if (user) { 
-      try {
-        await searchService.deleteSearchHistory(item);
-      } catch (error) {
-        console.error("Failed to delete search history from API:", error);
-      }
+    // Update localStorage with user-specific key
+    const storageKey = getStorageKey();
+    localStorage.setItem(storageKey, JSON.stringify(newHistory));
+
+    // CHỈ GỌI API NẾU LÀ USER (Đã đăng nhập)
+    if (user) {
+      try {
+        await searchService.deleteSearchHistory(item);
+      } catch (error) {
+        console.error("Failed to delete search history from API:", error);
+      }
     }
-  };
+  };
 
   const clearAllHistory = async () => {
-    // Update giao diện ngay lập tức
-    setRecentSearches([]);
-    localStorage.removeItem("recentSearches");
+    // Update giao diện ngay lập tức
+    setRecentSearches([]);
 
-    // CHỈ GỌI API NẾU LÀ USER
+    // Remove from localStorage with user-specific key
+    const storageKey = getStorageKey();
+    localStorage.removeItem(storageKey);
+
+    // CHỈ GỌI API NẾU LÀ USER
     if (user) {
-      try {
-        await searchService.clearSearchHistory();
-      } catch (error) {
-        console.error("Failed to clear search history from API:", error);
-      }
+      try {
+        await searchService.clearSearchHistory();
+      } catch (error) {
+        console.error("Failed to clear search history from API:", error);
+      }
     }
-  };
+  };
 
   return (
     <SearchContext.Provider
@@ -186,7 +211,7 @@ export function SearchProvider({ children }) {
         suggestions,
         isLoading,
         removeHistory,
-        clearAllHistory
+        clearAllHistory,
       }}
     >
       {children}

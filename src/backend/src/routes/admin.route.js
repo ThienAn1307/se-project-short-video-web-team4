@@ -45,6 +45,9 @@ router.post(
 // GET /api/admin/posts - Quản lý posts
 router.get("/admin/posts", authMiddleware, AdminController.getPosts);
 
+// GET /api/admin/posts/:id - Xem chi tiết post (admin có thể xem tất cả)
+router.get("/admin/posts/:id", authMiddleware, AdminController.getPostById);
+
 // DELETE /api/admin/posts/:id - Xóa post
 router.delete("/admin/posts/:id", authMiddleware, AdminController.deletePost);
 

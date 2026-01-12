@@ -32,7 +32,8 @@ const PostController = {
     try {
       const { postId } = req.params;
       const viewerId = req.user?.id; // Optional - for privacy checking
-      const post = await PostService.getPostById(postId, viewerId);
+      const isAdmin = req.admin?.id ? true : false; // Check if request is from admin
+      const post = await PostService.getPostById(postId, viewerId, isAdmin);
       if (!post) {
         return res.status(404).json({ message: "Post not found" });
       }

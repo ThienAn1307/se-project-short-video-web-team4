@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import VideoCard from "../../../../components/video/VideoCard";
 import FollowListModal from "../../../../components/profile/FollowListModal";
+import ReportButton from "../../../../components/report/ReportButton";
 import { userService } from "../../../../services/userService";
 import { interactionService } from "../../../../services/interactionService";
 import { postService } from "../../../../services/postService";
@@ -36,7 +37,11 @@ export default function ProfilePage() {
   const searchParams = useSearchParams();
   const params = useParams();
   const { user: currentUser } = useAuth();
-  const { isFollowing: isFollowingFromContext, setUserFollowStatus, toggleFollow } = useFollow();
+  const {
+    isFollowing: isFollowingFromContext,
+    setUserFollowStatus,
+    toggleFollow,
+  } = useFollow();
 
   const [activeTab, setActiveTab] = useState("videos");
   const [sortKey, setSortKey] = useState("trending");
@@ -54,16 +59,16 @@ export default function ProfilePage() {
   const handleLikeChange = (videoId, delta, isLiked) => {
     // Update total likes count
     setTotalLikes((prev) => Math.max(0, prev + delta));
-    
+
     // Trigger refetch of liked videos to reflect changes immediately
     // This ensures liked tab is always up-to-date
-    setLikedVideosRefreshTrigger(prev => prev + 1);
+    setLikedVideosRefreshTrigger((prev) => prev + 1);
   };
 
   // Handle save change from VideoCard
   const handleSaveChange = (videoId, isSaved) => {
     // Trigger refetch of saved videos to reflect changes immediately
-    setSavedVideosRefreshTrigger(prev => prev + 1);
+    setSavedVideosRefreshTrigger((prev) => prev + 1);
   };
 
   const [showCopyNotification, setShowCopyNotification] = useState(false);
@@ -88,24 +93,26 @@ export default function ProfilePage() {
   // Check if viewing own profile - compare with both ID and username
   const isOwnProfile = useMemo(() => {
     if (!currentUser) return false;
-    
+
     // Compare numeric ID if profileId is numeric
     const numericProfileId = parseInt(profileId);
     if (!isNaN(numericProfileId) && currentUser.id === numericProfileId) {
       return true;
     }
-    
+
     // Compare username if profileId is string
     if (currentUser.username === profileId) {
       return true;
     }
-    
+
     return false;
   }, [currentUser, profileId]);
 
   // Get follow status from context - try numeric ID first
   const numericProfileId = parseInt(profileId);
-  const isFollowing = !isNaN(numericProfileId) ? isFollowingFromContext(numericProfileId) : false;
+  const isFollowing = !isNaN(numericProfileId)
+    ? isFollowingFromContext(numericProfileId)
+    : false;
 
   // Fetch user profile data
   useEffect(() => {
@@ -117,7 +124,7 @@ export default function ProfilePage() {
         // Backend accepts both numeric ID and username
         const response = await userService.getUserProfile(profileId);
         setProfileData(response.data);
-        
+
         // Get the numeric user_id from response for API calls
         const userId = response.data.user_id;
 
@@ -137,11 +144,21 @@ export default function ProfilePage() {
         if (currentUser && currentUser.id !== userId) {
           // Check API to get actual follow status
           try {
-            const followStatus = await interactionService.checkFollowStatus(userId);
+            const followStatus = await interactionService.checkFollowStatus(
+              userId
+            );
             // Backend returns { success: true, data: { isFollowing: true/false } }
             // axiosClient already unwraps to response.data, so we get the outer object
-            const isFollowingUser = followStatus?.data?.isFollowing || followStatus?.isFollowing || false;
-            console.log('🔍 Profile - Follow status from API:', isFollowingUser, 'Full response:', followStatus);
+            const isFollowingUser =
+              followStatus?.data?.isFollowing ||
+              followStatus?.isFollowing ||
+              false;
+            console.log(
+              "🔍 Profile - Follow status from API:",
+              isFollowingUser,
+              "Full response:",
+              followStatus
+            );
             setUserFollowStatus(userId, isFollowingUser);
           } catch (error) {
             console.error("Error checking follow status:", error);
@@ -152,7 +169,8 @@ export default function ProfilePage() {
           // Check block status
           try {
             const blockStatus = await userService.checkBlockStatus(userId);
-            const isBlockedUser = blockStatus?.data?.isBlocked || blockStatus?.isBlocked || false;
+            const isBlockedUser =
+              blockStatus?.data?.isBlocked || blockStatus?.isBlocked || false;
             setIsBlocked(isBlockedUser);
           } catch (error) {
             console.error("Error checking block status:", error);
@@ -234,7 +252,10 @@ export default function ProfilePage() {
 
     // Fetch when switching to liked tab OR when in feed mode (viewMode === "feed" && feedType === "liked")
     // This ensures data is available after reload in feed mode
-    if (activeTab === "liked" || (viewMode === "feed" && feedType === "liked")) {
+    if (
+      activeTab === "liked" ||
+      (viewMode === "feed" && feedType === "liked")
+    ) {
       fetchLikedVideos();
     }
   }, [activeTab, profileId, likedVideosRefreshTrigger, viewMode, feedType]);
@@ -267,7 +288,10 @@ export default function ProfilePage() {
     // Always refetch when switching to playlists tab to ensure fresh data
     // Also fetch when in feed mode (viewMode === "feed" && feedType === "playlists")
     // This ensures data is available after reload in feed mode
-    if (activeTab === "playlists" || (viewMode === "feed" && feedType === "playlists")) {
+    if (
+      activeTab === "playlists" ||
+      (viewMode === "feed" && feedType === "playlists")
+    ) {
       fetchSavedVideos();
     }
   }, [activeTab, profileId, savedVideosRefreshTrigger, viewMode, feedType]);
@@ -278,12 +302,17 @@ export default function ProfilePage() {
       return;
     }
 
-    console.log('👉 Profile - Toggling follow for userId:', numericProfileId, 'Current status:', isFollowing);
+    console.log(
+      "👉 Profile - Toggling follow for userId:",
+      numericProfileId,
+      "Current status:",
+      isFollowing
+    );
 
     const wasFollowing = isFollowing;
     try {
       const result = await toggleFollow(numericProfileId);
-      console.log('✅ Profile - Follow toggled successfully:', result);
+      console.log("✅ Profile - Follow toggled successfully:", result);
       if (result.success) {
         // Update followers count
         if (result.isFollowing) {
@@ -339,10 +368,10 @@ export default function ProfilePage() {
       return;
     }
 
-    const confirmMessage = isBlocked 
+    const confirmMessage = isBlocked
       ? "Bạn có chắc muốn bỏ chặn người dùng này?"
       : "Bạn có chắc muốn chặn người dùng này? Bạn sẽ không thấy nội dung của họ và họ không thể theo dõi bạn.";
-    
+
     if (!window.confirm(confirmMessage)) {
       return;
     }
@@ -375,7 +404,7 @@ export default function ProfilePage() {
     // Apply sorting only for videos tab
     if (videos.length > 0 && feedType === "videos") {
       console.log(`🔄 Sorting videos by: ${sortKey}`);
-      
+
       switch (sortKey) {
         case "new":
           // Mới nhất - Sort by upload date (newest first)
@@ -384,10 +413,13 @@ export default function ProfilePage() {
             const dateB = new Date(b.createdAt || b.created_at || 0);
             return dateB - dateA; // Newest first
           });
-          console.log('📅 Sorted by date (newest first):', videos.slice(0, 3).map(v => ({
-            title: v.title,
-            date: v.createdAt || v.created_at
-          })));
+          console.log(
+            "📅 Sorted by date (newest first):",
+            videos.slice(0, 3).map((v) => ({
+              title: v.title,
+              date: v.createdAt || v.created_at,
+            }))
+          );
           break;
         case "old":
           // Cũ nhất - Sort by upload date (oldest first)
@@ -396,10 +428,13 @@ export default function ProfilePage() {
             const dateB = new Date(b.createdAt || b.created_at || 0);
             return dateA - dateB; // Oldest first
           });
-          console.log('📅 Sorted by date (oldest first):', videos.slice(0, 3).map(v => ({
-            title: v.title,
-            date: v.createdAt || v.created_at
-          })));
+          console.log(
+            "📅 Sorted by date (oldest first):",
+            videos.slice(0, 3).map((v) => ({
+              title: v.title,
+              date: v.createdAt || v.created_at,
+            }))
+          );
           break;
         case "trending":
         default:
@@ -407,22 +442,25 @@ export default function ProfilePage() {
           videos.sort((a, b) => {
             const viewsA = a.views_count || a.views || 0;
             const viewsB = b.views_count || b.views || 0;
-            
+
             // If views are different, sort by views
             if (viewsB !== viewsA) {
               return viewsB - viewsA;
             }
-            
+
             // If views are equal (or both 0), sort by likes
             const likesA = a.likes_count || a.likes || 0;
             const likesB = b.likes_count || b.likes || 0;
             return likesB - likesA;
           });
-          console.log('🔥 Sorted by trending (views, then likes):', videos.slice(0, 3).map(v => ({
-            title: v.title,
-            views: v.views_count || v.views || 0,
-            likes: v.likes_count || v.likes || 0
-          })));
+          console.log(
+            "🔥 Sorted by trending (views, then likes):",
+            videos.slice(0, 3).map((v) => ({
+              title: v.title,
+              views: v.views_count || v.views || 0,
+              likes: v.likes_count || v.likes || 0,
+            }))
+          );
           break;
       }
     }
@@ -437,7 +475,7 @@ export default function ProfilePage() {
       setTimeout(() => {
         const videoElement = document.getElementById(`video-${startIndex}`);
         if (videoElement) {
-          videoElement.scrollIntoView({ behavior: 'instant', block: 'start' });
+          videoElement.scrollIntoView({ behavior: "instant", block: "start" });
         }
       }, 100);
     }
@@ -486,19 +524,27 @@ export default function ProfilePage() {
     // 4. Lấy thông tin user từ video (user_info hoặc populated data)
     // Nếu video có user_info thì dùng, không thì fallback về video.user_id
     const videoUserId = video.user_info?.user_id || video.user_id;
-    const videoUsername = video.user_info?.username || video.username || `user_${videoUserId}`;
-    
+    const videoUsername =
+      video.user_info?.username || video.username || `user_${videoUserId}`;
+
     // Ưu tiên: profileData (nếu là video của profile đang xem) > user_info > video.avatar_url > fallback
     // Điều này đảm bảo avatar luôn mới nhất khi xem chính profile của user
     let videoAvatarUrl;
     if (profileData && videoUserId === profileData.user_id) {
       // Nếu video thuộc về chính profile đang xem, dùng avatar mới nhất từ profileData
-      videoAvatarUrl = profileData.avatar_url || 
-        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(profileData.username)}`;
+      videoAvatarUrl =
+        profileData.avatar_url ||
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+          profileData.username
+        )}`;
     } else {
       // Nếu là video của người khác (tab liked), dùng user_info hoặc fallback
-      videoAvatarUrl = video.user_info?.avatar_url || video.avatar_url || 
-        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(videoUsername)}`;
+      videoAvatarUrl =
+        video.user_info?.avatar_url ||
+        video.avatar_url ||
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
+          videoUsername
+        )}`;
     }
 
     // 5. Return object luôn (không return null) để tránh crash UI
@@ -526,16 +572,16 @@ export default function ProfilePage() {
       // Check if current user is following the video owner, not the profile being viewed
       isFollowing: videoUserId ? isFollowingFromContext(videoUserId) : false,
     };
-    
-    console.log('🎬 Transform video:', {
+
+    console.log("🎬 Transform video:", {
       id: video._id,
       title: video.title?.substring(0, 30),
       views_count: video.views_count,
       view_count: video.view_count,
       views: video.views,
-      mapped_views: result.views
+      mapped_views: result.views,
     });
-    
+
     return result;
   };
 
@@ -717,7 +763,9 @@ export default function ProfilePage() {
                 {/* Display Name and Username */}
                 <div className="flex flex-col gap-1">
                   <h1 className="text-2xl font-bold">
-                    {profileData?.display_name || profileData?.username || profileId}
+                    {profileData?.display_name ||
+                      profileData?.username ||
+                      profileId}
                   </h1>
                   <p className="text-gray-600 text-lg">
                     @{profileData?.username || profileId}
@@ -791,13 +839,24 @@ export default function ProfilePage() {
                       >
                         <Share2 size={18} />
                       </button>
+                      <ReportButton
+                        reportedType="user"
+                        reportedId={numericProfileId}
+                        reportedTitle={
+                          profileData?.username ||
+                          profileData?.display_name ||
+                          profileId
+                        }
+                        variant="icon"
+                        className="border border-gray-300 bg-white"
+                      />
                     </>
                   )}
                 </div>
 
                 {/* Stats */}
                 <div className="flex items-center gap-6 text-sm lg:justify-start">
-                  <div 
+                  <div
                     className="flex items-center gap-1 cursor-pointer hover:text-gray-700 transition-colors"
                     onClick={() => {
                       setFollowModalType("following");
@@ -807,7 +866,7 @@ export default function ProfilePage() {
                     <span className="font-bold text-lg">{followingCount}</span>
                     <span className="text-gray-600">Đang Follow</span>
                   </div>
-                  <div 
+                  <div
                     className="flex items-center gap-1 cursor-pointer hover:text-gray-700 transition-colors"
                     onClick={() => {
                       setFollowModalType("followers");
@@ -989,7 +1048,9 @@ export default function ProfilePage() {
                 {playlists.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                     <ListVideo size={64} className="mb-4" />
-                    <p className="text-lg font-semibold">Chưa có video đã lưu</p>
+                    <p className="text-lg font-semibold">
+                      Chưa có video đã lưu
+                    </p>
                     <p className="text-sm">
                       {isOwnProfile
                         ? "Video bạn lưu sẽ hiển thị ở đây"

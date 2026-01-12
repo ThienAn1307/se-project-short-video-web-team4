@@ -8,7 +8,6 @@ require("dotenv").config();
 
 const AuthService = {
   async register({ username, password }) {
-
     // validate input
     if (!username || username.trim() === "") {
       const err = new Error("Không được để trống username");
@@ -77,6 +76,15 @@ const AuthService = {
       throw err;
     }
 
+    // Check if user is banned
+    if (user.is_banned) {
+      const err = new Error(
+        "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để biết thêm chi tiết."
+      );
+      err.statusCode = 403;
+      throw err;
+    }
+
     const ok = await bcrypt.compare(password, user.password_hash);
     if (!ok) {
       const err = new Error("Invalid username or password");
@@ -91,22 +99,22 @@ const AuthService = {
     // const expiresAt = new Date();
 
     // expiresAt.setDate(expiresAt.getDate() + Number(process.env.JWT_REFRESH_EXPIRE)); // CHECK THIS LINE AGAIN !!!
-    
+
     // await RefreshToken.create({
     //   userId: user.user_id,
     //   token: refreshTokenValue,
     //   expiresAt,
     // });
 
-    return { 
-      accessToken, 
-      refreshToken: refreshTokenValue, 
+    return {
+      accessToken,
+      refreshToken: refreshTokenValue,
       user: {
         id: user.user_id,
         username: user.username,
         display_name: user.display_name,
-        avatar_url: user.avatar_url
-      }
+        avatar_url: user.avatar_url,
+      },
     };
   },
 
@@ -116,17 +124,21 @@ const AuthService = {
 
     const jwt = require("jsonwebtoken");
 
-    return new Promise(( resolve, reject ) => {
-      jwt.verify(token, process.env.REFRESH_TOKEN_SECRET, async (err, payload) => {
-        if (err) {
-          // if token is expired, delete it from db
-          await RefreshToken.destroy({ where: { token } });
-          return reject(new Error("Refresh token expired"));
-        }
+    return new Promise((resolve, reject) => {
+      jwt.verify(
+        token,
+        process.env.REFRESH_TOKEN_SECRET,
+        async (err, payload) => {
+          if (err) {
+            // if token is expired, delete it from db
+            await RefreshToken.destroy({ where: { token } });
+            return reject(new Error("Refresh token expired"));
+          }
 
-        const newAccessToken = generateAccessToken({ id: payload.id });
-        resolve({ accessToken: newAccessToken });
-      });
+          const newAccessToken = generateAccessToken({ id: payload.id });
+          resolve({ accessToken: newAccessToken });
+        }
+      );
     });
   },
 

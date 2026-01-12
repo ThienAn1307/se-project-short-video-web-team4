@@ -8,7 +8,7 @@ const REPORT_STATUSES = [
   { value: "pending", label: "Chờ xử lý" },
   { value: "reviewing", label: "Đang xem xét" },
   { value: "resolved", label: "Đã giải quyết" },
-  { value: "dismissed", label: "Đã bỏ qua" },
+  { value: "rejected", label: "Đã bỏ qua" },
 ];
 
 const REPORT_REASONS = {
@@ -366,7 +366,36 @@ export default function ReportsPage() {
  * Report Detail Modal Component
  */
 function ReportDetailModal({ report, onClose, onStatusUpdate }) {
+  const [isProcessing, setIsProcessing] = useState(false);
   const statusInfo = getStatusInfo(report.status);
+
+  const handleActionWithStatus = async (action, newStatus) => {
+    if (isProcessing) return;
+
+    const actionMessages = {
+      delete_comment: "Xác nhận xóa comment này?",
+      ban_user: "Xác nhận khóa user này?",
+      delete_post: "Xác nhận xóa video này?",
+    };
+
+    if (!window.confirm(actionMessages[action] || "Xác nhận thực hiện?")) {
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      await adminService.handleReport(report.report_id, {
+        status: newStatus,
+        action,
+      });
+      alert("Đã xử lý báo cáo thành công");
+      onStatusUpdate(newStatus);
+    } catch (err) {
+      alert(err.message || "Lỗi khi xử lý báo cáo");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -400,6 +429,117 @@ function ReportDetailModal({ report, onClose, onStatusUpdate }) {
               </label>
               <p className="text-gray-900">{report.reported_id}</p>
             </div>
+
+            {/* Hiển thị nội dung comment nếu là báo cáo comment */}
+            {report.reported_type === "comment" && report.comment_content && (
+              <>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">
+                    Nội dung comment:
+                  </label>
+                  <div className="bg-gray-50 p-3 rounded border border-gray-200 mt-1">
+                    <p className="text-gray-900">{report.comment_content}</p>
+                    {report.comment_deleted && (
+                      <span className="inline-block mt-2 px-2 py-1 bg-red-100 text-red-800 text-xs rounded">
+                        Đã xóa
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {report.comment_user && (
+                  <div>
+                    <label className="text-sm font-medium text-gray-600">
+                      Tác giả comment:
+                    </label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <img
+                        src={
+                          report.comment_user.avatar_url ||
+                          `https://api.dicebear.com/7.x/avataaars/svg?seed=${report.comment_user.user_id}`
+                        }
+                        alt={report.comment_user.username}
+                        className="w-8 h-8 rounded-full"
+                      />
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900">
+                          {report.comment_user.display_name ||
+                            report.comment_user.username}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          @{report.comment_user.username}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {report.video_info && (
+                  <div>
+                    <label className="text-sm font-medium text-gray-600">
+                      Video:
+                    </label>
+                    <p className="text-sm text-gray-700 mt-1">
+                      {report.video_info.title ||
+                        report.video_info.caption ||
+                        "Không có tiêu đề"}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Hiển thị thông tin video nếu là báo cáo video */}
+            {report.reported_type === "video" && report.video_info && (
+              <div>
+                <label className="text-sm font-medium text-gray-600">
+                  Nội dung video:
+                </label>
+                <div className="bg-gray-50 p-3 rounded border border-gray-200 mt-1">
+                  <p className="text-gray-900">
+                    {report.video_info.title ||
+                      report.video_info.caption ||
+                      "Không có tiêu đề"}
+                  </p>
+                  {report.video_info.is_deleted && (
+                    <span className="inline-block mt-2 px-2 py-1 bg-red-100 text-red-800 text-xs rounded">
+                      Đã xóa
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Hiển thị thông tin user nếu là báo cáo user */}
+            {report.reported_type === "user" && report.reported_user_info && (
+              <div>
+                <label className="text-sm font-medium text-gray-600">
+                  Người dùng bị báo cáo:
+                </label>
+                <div className="flex items-center gap-3 mt-2 bg-gray-50 p-3 rounded border border-gray-200">
+                  <img
+                    src={
+                      report.reported_user_info.avatar_url ||
+                      `https://api.dicebear.com/7.x/avataaars/svg?seed=${report.reported_user_info.user_id}`
+                    }
+                    alt={report.reported_user_info.username}
+                    className="w-12 h-12 rounded-full"
+                  />
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900">
+                      {report.reported_user_info.display_name ||
+                        report.reported_user_info.username}
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      @{report.reported_user_info.username}
+                    </p>
+                    {report.reported_user_info.is_banned && (
+                      <span className="inline-block mt-1 px-2 py-1 bg-red-100 text-red-800 text-xs rounded">
+                        Đã khóa
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="text-sm font-medium text-gray-600">
@@ -458,29 +598,75 @@ function ReportDetailModal({ report, onClose, onStatusUpdate }) {
           </div>
 
           {/* Actions */}
-          <div className="mt-6 flex gap-3">
-            <button
-              onClick={onClose}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              Đóng
-            </button>
+          <div className="mt-6 space-y-3">
+            {/* Status update buttons */}
             {report.status === "pending" && (
-              <>
+              <div className="flex gap-3">
                 <button
                   onClick={() => onStatusUpdate("reviewing")}
-                  className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+                  disabled={isProcessing}
+                  className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50"
                 >
                   Đang xem xét
                 </button>
                 <button
-                  onClick={() => onStatusUpdate("resolved")}
-                  className="flex-1 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600"
+                  onClick={() => onStatusUpdate("rejected")}
+                  disabled={isProcessing}
+                  className="flex-1 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 disabled:opacity-50"
                 >
-                  Giải quyết
+                  Bỏ qua
                 </button>
-              </>
+              </div>
             )}
+
+            {/* Action buttons based on report type */}
+            {(report.status === "pending" || report.status === "reviewing") && (
+              <div className="flex gap-3">
+                {report.reported_type === "comment" && (
+                  <button
+                    onClick={() =>
+                      handleActionWithStatus("delete_comment", "resolved")
+                    }
+                    disabled={isProcessing}
+                    className="flex-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:opacity-50 font-semibold"
+                  >
+                    {isProcessing ? "Đang xử lý..." : "🗑️ Xóa Comment"}
+                  </button>
+                )}
+                {report.reported_type === "user" && (
+                  <button
+                    onClick={() =>
+                      handleActionWithStatus("ban_user", "resolved")
+                    }
+                    disabled={isProcessing}
+                    className="flex-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:opacity-50 font-semibold"
+                  >
+                    {isProcessing ? "Đang xử lý..." : "🔒 Khóa User"}
+                  </button>
+                )}
+                {report.reported_type === "video" && (
+                  <button
+                    onClick={() =>
+                      handleActionWithStatus("delete_post", "resolved")
+                    }
+                    disabled={isProcessing}
+                    className="flex-1 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:opacity-50 font-semibold"
+                  >
+                    {isProcessing ? "Đang xử lý..." : "🗑️ Xóa Video"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Close button */}
+            <div className="flex gap-3">
+              <button
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
       </div>
