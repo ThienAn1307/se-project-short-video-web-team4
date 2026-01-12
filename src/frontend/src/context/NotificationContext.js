@@ -65,6 +65,19 @@ export function NotificationProvider({ children }) {
     };
   };
 
+  const fetchUnreadCountOnly = async () => {
+      if (!isLoggedIn) return;
+      try {
+          const countRes = await notificationService.getUnreadCount();
+          if (countRes.success) {
+              // setUnreadMessageCount(countRes.data.unreadCount);
+              setUnreadCount(countRes.data.unreadCount);
+          }
+      } catch (error) {
+          console.error("Failed to fetch unread count", error);
+      }
+  };
+
   const fetchNotifications = async () => {
     if (!isLoggedIn) return;
     setIsLoading(true);
@@ -75,16 +88,19 @@ export function NotificationProvider({ children }) {
         setNotifications(mappedData);
       }
 
-      const countRes = await notificationService.getUnreadCount();
-      if (countRes.success) {
-        setUnreadCount(countRes.data.unreadCount);
-      }
+      fetchUnreadCountOnly();
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
     } finally {
       setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+      if (isLoggedIn && user) {
+          fetchUnreadCountOnly();
+      }
+  }, [isLoggedIn, user]);
 
   useEffect(() => {
     if (isLoggedIn && user) {
@@ -95,10 +111,15 @@ export function NotificationProvider({ children }) {
       });
 
       socketRef.current.on("notification:new", (newNotif) => {
+        if (newNotif.type === 'message') return;
         console.log("⚡ New Notification received:", newNotif);
         const mappedNotif = mapNotificationToUI(newNotif);
         
-        setNotifications((prev) => [mappedNotif, ...prev]);
+        setNotifications((prev) => {
+            const exists = prev.some(n => n.id === mappedNotif.id);
+            if (exists) return prev; 
+            return [mappedNotif, ...prev];
+        });
         setUnreadCount((prev) => prev + 1);
       });
 

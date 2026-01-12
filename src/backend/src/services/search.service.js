@@ -99,10 +99,91 @@ const SearchService = {
         }
 
         // get videos with ranking
-        const videos = await Video.find(filter)
+        let videos = await Video.find(filter)
             .sort(this.calculateRankingSort())
             .skip(skip)
-            .limit(limit);
+            .limit(limit)
+            .lean();
+
+        if (videos.length > 0) {
+            try {
+                const userIds = [...new Set(videos.map(v => v.user_id).filter(id => id != null))];
+
+                let userMap = {};
+                if (userIds.length > 0) {
+                    const users = await User.findAll({
+                        where: {
+                            user_id: { [Op.in]: userIds }
+                        },
+                        attributes: ['user_id', 'username', 'display_name', 'avatar_url', 'is_verified'],
+                        raw: true 
+                    });
+
+                    users.forEach(u => {
+                        userMap[u.user_id] = u;
+                    });
+                }
+
+                const likedVideoIds = new Set();
+                const followingUserIds = new Set();
+                const savedVideoIds = new Set();
+
+                if (userId) {
+                    const Like = require("../models/Like_mongo");
+                    const Playlist = require("../models/Playlist_mongo");
+                    const Follow = require("../models/Follow_mysql");
+
+                    const videoIds = videos.map((v) => v._id);
+
+                    const userLikes = await Like.find({
+                        user_id: parseInt(userId),
+                        target_type: "video",
+                        target_id: { $in: videoIds },
+                    });
+                    userLikes.forEach(like => likedVideoIds.add(like.target_id.toString()));
+
+                    const authorIdsForFollow = [...new Set(videos.map((v) => v.user_id))];
+                    if (authorIdsForFollow.length > 0) {
+                        const userFollows = await Follow.findAll({
+                            where: {
+                                follower_id: userId,
+                                following_id: authorIdsForFollow,
+                            },
+                            attributes: ["following_id"],
+                            raw: true
+                        });
+                        userFollows.forEach(f => followingUserIds.add(f.following_id));
+                    }
+
+                    const userPlaylists = await Playlist.find({
+                        user_id: parseInt(userId),
+                    }).select("videos.video_id");
+                    
+                    userPlaylists.forEach((playlist) => {
+                        playlist.videos.forEach((video) => {
+                            savedVideoIds.add(video.video_id.toString());
+                        });
+                    });
+                }
+
+                videos = videos.map(video => {
+                    const userInfo = userMap[video.user_id] || {};
+                    
+                    return {
+                        ...video,
+                        user: userInfo, 
+                        is_liked: likedVideoIds.has(video._id.toString()),
+                        is_following: followingUserIds.has(video.user_id),
+                        is_saved: savedVideoIds.has(video._id.toString()),
+                        author_avatar: userInfo.avatar_url,
+                        author_name: userInfo.display_name || userInfo.username
+                    };
+                });
+
+            } catch (err) {
+                console.error("Error enriching video data in search:", err);
+            }
+        }
 
         const total = await Video.countDocuments(filter);
 

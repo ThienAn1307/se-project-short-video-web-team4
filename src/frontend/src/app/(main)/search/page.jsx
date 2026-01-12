@@ -119,7 +119,7 @@ function SearchContent() {
       shares: video.shares_count || 0,
       isLiked: video.is_liked || false,
       isSaved: video.is_saved || false,
-      isFollowing: false,
+      isFollowing: video.is_following || false,
       watchProgress: video.watch_progress || null 
     };
   };
