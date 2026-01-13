@@ -45,11 +45,11 @@ export const postService = {
   },
 
   /**
-   * Lấy danh sách bài đăng của một user
-   * @param {number} userId - ID của user
+   * Lấy danh sách bài đăng của một user (by username)
+   * @param {string} username - Username cần lấy bài đăng
    * @param {Object} params - { page, limit }
    */
-  getUserPosts: async (userId, params = {}) => {
+  getUserPosts: async (username, params = {}) => {
     const { page = 1, limit = 10 } = params;
     const queryParams = new URLSearchParams({
       page: page.toString(),
@@ -57,7 +57,7 @@ export const postService = {
     });
 
     const response = await axiosClient.get(
-      `/posts/user/${userId}?${queryParams.toString()}`
+      `/posts/user/${username}?${queryParams.toString()}`
     );
     // Backend trả về: { message, data: posts, pagination: {...} }
     return response;

@@ -302,8 +302,8 @@ const SettingsService = {
         // Soft delete: set is_active to false
         await user.update({
             is_active: false,
-            email: `deleted_${user.user_id}_${user.email}`, // Prevent email conflicts
-            username: `deleted_${user.user_id}_${user.username}`, // Prevent username conflicts
+            email: `deleted_${user.user_id}_${Date.now()}@deleted.local`, // Tạo email hợp lệ
+            username: `deleted_${user.user_id}_${user.username || 'user'}`, // Prevent username conflicts
         });
 
         // Note: This is a soft delete. User data is preserved but account is deactivated.

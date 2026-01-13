@@ -283,7 +283,7 @@ export default function Sidebar({ isOpen, onClose }) {
                       {/* Avatar */}
                       <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
                         <img
-                          src={account.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${account.username}`}
+                          src={account.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${account.user_id}`}
                           alt={account.display_name || account.username}
                           className="w-full h-full object-cover"
                         />

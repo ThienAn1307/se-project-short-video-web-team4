@@ -22,7 +22,7 @@ export default function PostViewModal({ postId, isOpen, onClose }) {
       // Load post details using admin endpoint to bypass privacy
       // Note: adminAxiosClient already unwraps response.data in interceptor
       const postRes = await adminAxiosClient.get(`/admin/posts/${postId}`);
-      console.log("Post response:", postRes);
+      // console.log("Post response:", postRes);
       // postRes is already unwrapped, check for .data property or use directly
       const postData = postRes.data || postRes;
       setPost(postData);
@@ -31,7 +31,7 @@ export default function PostViewModal({ postId, isOpen, onClose }) {
       const commentsRes = await adminAxiosClient.get(
         `/interactions/posts/${postId}/comments?limit=50`
       );
-      console.log("Comments response:", commentsRes);
+      // console.log("Comments response:", commentsRes);
       // commentsRes is already unwrapped array
       const commentsData = Array.isArray(commentsRes)
         ? commentsRes

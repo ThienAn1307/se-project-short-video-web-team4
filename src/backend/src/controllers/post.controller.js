@@ -59,11 +59,11 @@ const PostController = {
       const userId = req.user?.id; // Optional - nếu user đã login
 
       // Debug log
-      console.log(
-        "🔍 getAllPosts - req.user:",
-        req.user ? "exists" : "null/undefined"
-      );
-      console.log("🔍 getAllPosts - userId:", userId);
+      // console.log(
+      //   "🔍 getAllPosts - req.user:",
+      //   req.user ? "exists" : "null/undefined"
+      // );
+      // console.log("🔍 getAllPosts - userId:", userId);
 
       const posts = await PostService.getAllPosts({
         page: parseInt(page),
@@ -74,14 +74,14 @@ const PostController = {
       });
 
       // Debug log enrichment
-      if (posts.posts.length > 0) {
-        console.log("🔍 First post enrichment:", {
-          has_is_liked: "is_liked" in posts.posts[0],
-          has_is_saved: "is_saved" in posts.posts[0],
-          is_liked_value: posts.posts[0].is_liked,
-          is_saved_value: posts.posts[0].is_saved,
-        });
-      }
+      // if (posts.posts.length > 0) {
+      //   console.log("🔍 First post enrichment:", {
+      //     has_is_liked: "is_liked" in posts.posts[0],
+      //     has_is_saved: "is_saved" in posts.posts[0],
+      //     is_liked_value: posts.posts[0].is_liked,
+      //     is_saved_value: posts.posts[0].is_saved,
+      //   });
+      // }
 
       return res.status(200).json({
         message: "Posts retrieved successfully",
@@ -102,10 +102,10 @@ const PostController = {
   // READ - Lấy bài đăng của một user
   async getUserPosts(req, res) {
     try {
-      const { userId } = req.params;
+      const { username } = req.params;
       const { page = 1, limit = 10 } = req.query;
       const viewerId = req.user?.id; // Optional - for privacy filtering
-      const posts = await PostService.getUserPosts(parseInt(userId), {
+      const posts = await PostService.getUserPosts(username, {
         page: parseInt(page),
         limit: parseInt(limit),
         viewerId,

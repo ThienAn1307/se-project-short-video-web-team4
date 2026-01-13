@@ -20,7 +20,7 @@ export function NotificationProvider({ children }) {
   const mapNotificationToUI = (notif) => {
     // Map Actor (Người gửi)
     const actorName = notif.actor?.display_name || notif.actor?.username || "Người dùng";
-    const actorAvatar = notif.actor?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${actorName}`;
+    const actorAvatar = notif.actor?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${notif.actor?.user_id}`;
     
     // Map Content
     let contentText = notif.content; 
@@ -112,7 +112,7 @@ export function NotificationProvider({ children }) {
 
       socketRef.current.on("notification:new", (newNotif) => {
         if (newNotif.type === 'message') return;
-        console.log("⚡ New Notification received:", newNotif);
+        // console.log("⚡ New Notification received:", newNotif);
         const mappedNotif = mapNotificationToUI(newNotif);
         
         setNotifications((prev) => {

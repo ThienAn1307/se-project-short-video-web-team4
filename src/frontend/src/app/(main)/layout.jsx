@@ -50,7 +50,7 @@ function LayoutContent({ children }) {
           h-[100vh] 
           overflow-y-scroll 
           scroll-smooth
-          snap-y snap-proximity
+          snap-y snap-mandatory
           no-scrollbar 
           bg-white
           flex flex-col items-center

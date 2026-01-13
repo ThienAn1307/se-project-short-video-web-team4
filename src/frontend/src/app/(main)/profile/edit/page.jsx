@@ -88,22 +88,22 @@ export default function EditProfilePage() {
       reader.readAsDataURL(file);
 
       // Upload to server
-      console.log("Starting avatar upload...", {
-        fileName: file.name,
-        fileSize: file.size,
-        fileType: file.type
-      });
+      // console.log("Starting avatar upload...", {
+      //   fileName: file.name,
+      //   fileSize: file.size,
+      //   fileType: file.type
+      // });
       
       const response = await uploadService.uploadAvatar(file);
       
-      console.log("Upload response:", response);
+      // console.log("Upload response:", response);
 
       if (response && response.data && response.data.url) {
         setFormData((prev) => ({
           ...prev,
           avatar_url: response.data.url,
         }));
-        console.log("Avatar URL updated:", response.data.url);
+        // console.log("Avatar URL updated:", response.data.url);
       } else {
         throw new Error("Invalid response format");
       }
