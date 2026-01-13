@@ -1,6 +1,7 @@
 const Video = require("../models/Video_mongo");
 const Like = require("../models/Like_mongo");
 const Comment = require("../models/Comment_mongo");
+const Share = require("../models/Share_mongo");
 const Follow = require("../models/Follow_mysql");
 const User = require("../models/User_mysql");
 const WatchHistory = require("../models/WatchHistory_mongo");
@@ -46,11 +47,11 @@ const StudioService = {
         createdAt: { $gte: startDate },
       });
 
-      // Tính tổng shares từ tất cả videos
-      const totalShares = userVideos.reduce(
-        (sum, video) => sum + (video.shares_count || 0),
-        0
-      );
+      // Tính tổng shares TRONG KHOẢNG THỜI GIAN từ Share model
+      const totalShares = await Share.countDocuments({
+        video_id: { $in: videoIds },
+        createdAt: { $gte: startDate },
+      });
 
       // Lấy profile views của user (nếu có tracking)
       // Tạm thời set 0 vì chưa có model tracking profile views
@@ -95,6 +96,15 @@ const StudioService = {
           },
         });
 
+        // Count shares for this day
+        const dayShares = await Share.countDocuments({
+          video_id: { $in: videoIds },
+          createdAt: {
+            $gte: date,
+            $lt: nextDate,
+          },
+        });
+
         chartData.push({
           date: date.toLocaleDateString("en-US", {
             month: "short",
@@ -104,7 +114,7 @@ const StudioService = {
           profileViews: 0, // Tạm thời set 0 (cần tracking riêng)
           likes: dayLikes,
           comments: dayComments,
-          shares: 0, // Tạm thời set 0 (cần tracking riêng)
+          shares: dayShares,
         });
       }
 

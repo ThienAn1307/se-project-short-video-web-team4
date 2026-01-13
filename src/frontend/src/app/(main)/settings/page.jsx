@@ -293,11 +293,7 @@ export default function Page() {
     setLoading(true);
 
     try {
-      // TODO: Uncomment khi Backend có endpoint DELETE /api/users/account
-      // await settingsService.deleteAccount();
-
-      // Mock success
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await settingsService.deleteAccount();
 
       // Logout và chuyển về trang đăng nhập
       await authService.logout();

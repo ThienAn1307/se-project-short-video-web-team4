@@ -131,7 +131,6 @@ export default function HomePage() {
 
     // Fetch thông tin user thực
     const userInfo = await fetchUserInfo(v.user_id);
-
     // Backend đã enrich data với is_liked, is_following, và is_saved (nếu user đã login)
     // Không cần gọi API check riêng nữa
     const isLiked = v.is_liked || false;
@@ -266,7 +265,7 @@ export default function HomePage() {
       (entries) => {
         // Khi video cuối cùng visible > 50%, load more
         if (entries[0].isIntersecting) {
-          console.log("Last video is visible, loading more...");
+          // console.log("Last video is visible, loading more...");
           loadMoreVideos();
         }
       },
@@ -299,7 +298,7 @@ export default function HomePage() {
         <div
           key={video.id}
           ref={index === videos.length - 1 ? lastVideoRef : null}
-          className="w-full h-full snap-start"
+          className="w-full h-full snap-center"
         >
           <VideoCard
             data={video}

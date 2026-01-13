@@ -33,7 +33,7 @@ export default function FollowingPage() {
 
     // Kiểm tra cache
     if (userCacheRef.current[userId]) {
-      console.log(`User ${userId} found in cache`);
+      // console.log(`User ${userId} found in cache`);
       return userCacheRef.current[userId];
     }
 
@@ -104,7 +104,7 @@ export default function FollowingPage() {
         );
         // Try to swap if thumbnail looks like video
         if (thumbnailUrl && isVideoUrl(thumbnailUrl)) {
-          console.log("Swapping video and thumbnail URLs");
+          // console.log("Swapping video and thumbnail URLs");
           [videoUrl, thumbnailUrl] = [thumbnailUrl, videoUrl];
         } else {
           console.warn(
@@ -114,12 +114,12 @@ export default function FollowingPage() {
         }
       }
     } else {
-      console.log(
-        "Photo Mode detected for:",
-        v._id,
-        "images count:",
-        v.images.length
-      );
+      // console.log(
+      //   "Photo Mode detected for:",
+      //   v._id,
+      //   "images count:",
+      //   v.images.length
+      // );
     }
 
     // Fetch thông tin user thực
@@ -178,7 +178,7 @@ export default function FollowingPage() {
       try {
         const data = await videoService.getFollowingFeed(1, 5);
 
-        console.log("🔍 Following Feed API Response:", data);
+        // console.log("🔍 Following Feed API Response:", data);
 
         if (data && data.data) {
           const mappedPromises = data.data.map((v) => mapVideoData(v));
@@ -239,7 +239,7 @@ export default function FollowingPage() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          console.log("Last video is visible, loading more...");
+          // console.log("Last video is visible, loading more...");
           loadMoreVideos();
         }
       },

@@ -150,7 +150,7 @@ export default function HomePage() {
   // Lấy chart data dựa trên activeMetric
   const getChartData = () => {
     if (!stats || !stats.chartData) {
-      console.log('⚠️ No chart data available');
+      // console.log('⚠️ No chart data available');
       return [];
     }
         

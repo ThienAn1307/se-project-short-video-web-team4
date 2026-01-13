@@ -41,9 +41,9 @@ const VideoProcessingController = {
         });
       }
 
-      console.log("=== Starting video trim process ===");
-      console.log("Video URL:", videoUrl);
-      console.log("Trim range:", startTime, "-", endTime, "(", duration, "s)");
+      // console.log("=== Starting video trim process ===");
+      // console.log("Video URL:", videoUrl);
+      // console.log("Trim range:", startTime, "-", endTime, "(", duration, "s)");
 
       // Ensure temp directory exists
       await videoProcessingService.ensureTempDir();
@@ -56,36 +56,35 @@ const VideoProcessingController = {
       const inputPath = videoUrl;
 
       // Step 2: Trim video
-      console.log("Trimming video...");
+      // console.log("Trimming video...");
       trimmedFile = await videoProcessingService.trimVideo(
         inputPath,
         startTime,
         endTime
       );
-      console.log("Video trimmed:", trimmedFile);
+      // console.log("Video trimmed:", trimmedFile);
 
       // Step 3: Generate thumbnail
-      console.log("Generating thumbnail...");
+      // console.log("Generating thumbnail...");
       thumbnailFile = await videoProcessingService.generateThumbnail(
         trimmedFile,
         0
       );
-      console.log("Thumbnail generated:", thumbnailFile);
+      // console.log("Thumbnail generated:", thumbnailFile);
 
       // Step 4: Upload trimmed video to Cloudinary
-      console.log("Uploading trimmed video to Cloudinary...");
+      // console.log("Uploading trimmed video to Cloudinary...");
       const videoUploadResult = await videoProcessingService.uploadToCloudinary(
         trimmedFile
       );
-      console.log("Video uploaded:", videoUploadResult.url);
-
+      // console.log("Video uploaded:", videoUploadResult.url);
       // Step 5: Upload thumbnail to Cloudinary
-      console.log("Uploading thumbnail to Cloudinary...");
+      // console.log("Uploading thumbnail to Cloudinary...");
       const thumbnailResult = await cloudinary.uploader.upload(thumbnailFile, {
         resource_type: "image",
         folder: "thumbnails",
       });
-      console.log("Thumbnail uploaded:", thumbnailResult.secure_url);
+      // console.log("Thumbnail uploaded:", thumbnailResult.secure_url);
 
       // Step 6: Clean up temporary files
       await videoProcessingService.cleanupFiles([trimmedFile, thumbnailFile]);

@@ -39,11 +39,7 @@ const CommentItem = ({ comment, onDelete, onReport, onNavigate }) => (
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
-              {comment.user?.avatar_url ? (
-                <img src={comment.user.avatar_url} alt={comment.user.username} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-blue-400 to-purple-400" />
-              )}
+                <img src={comment.user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user.user_id || 'user'}`} alt={comment.user.username} className="w-full h-full object-cover" />
             </div>
             <div>
               <p className="text-sm font-semibold text-gray-900">{comment.user?.username || 'Unknown'}</p>
