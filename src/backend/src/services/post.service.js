@@ -373,8 +373,30 @@ const PostService = {
       });
     }
 
+    // Enrich với user info (username, display_name, avatar_url)
+    const userIds = [...new Set(enrichedPosts.map((p) => p.user_id))];
+    const users = await User.findAll({
+      where: { user_id: userIds },
+      attributes: ["user_id", "username", "display_name", "avatar_url"],
+    });
+
+    const userMap = new Map();
+    users.forEach((user) => {
+      userMap.set(user.user_id, {
+        id: user.user_id,
+        username: user.username,
+        full_name: user.display_name,
+        avatar: user.avatar_url,
+      });
+    });
+
+    const enrichedWithUser = enrichedPosts.map((post) => ({
+      ...post,
+      user: userMap.get(post.user_id) || null,
+    }));
+
     return {
-      posts: enrichedPosts,
+      posts: enrichedWithUser,
       page,
       limit,
       total,

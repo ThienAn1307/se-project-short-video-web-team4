@@ -28,8 +28,8 @@ export default function VideoDetailPage() {
           const mappedVideos = data.data.map((v) => ({
             id: v._id,
             userId: v.user_id,
-            username: `user_${v.user_id}`,
-            avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
+            username: v.user?.username || `user_${v.user_id}`,
+            avatarUrl: v.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
             title: v.title || "",
             caption: v.description || "",
             videoUrl: v.video_url,
