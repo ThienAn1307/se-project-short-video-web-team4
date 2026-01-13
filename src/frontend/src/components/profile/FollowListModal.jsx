@@ -125,7 +125,7 @@ export default function FollowListModal({ isOpen, onClose, userId, type }) {
                         <img
                           src={
                             avatarUrl ||
-                            `https://api.dicebear.com/7.x/avataaars/svg?seed=${username}`
+                            `https://api.dicebear.com/7.x/avataaars/svg?seed=${targetUserId}`
                           }
                           alt={username}
                           className="w-full h-full object-cover"

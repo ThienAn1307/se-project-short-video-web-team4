@@ -5,6 +5,7 @@ import VideoCard from "../../../../../components/video/VideoCard";
 import { useAuth } from "../../../../../context/AuthContext";
 import { useFollow } from "../../../../../context/FollowContext";
 import { videoService } from "../../../../../services/videoService";
+import { userService } from "../../../../../services/userService";
 
 export default function VideoDetailPage() {
   const params = useParams();
@@ -21,9 +22,13 @@ export default function VideoDetailPage() {
     const fetchVideos = async () => {
       try {
         setLoading(true);
-        // Fetch toàn bộ feed
-        const data = await videoService.getFeed(1);
-
+        const username = params.username;
+        
+        // Debug: Check if token exists
+        const token = localStorage.getItem("accessToken");
+        
+        // Fetch posts by username
+        const data = await videoService.getUserPosts(username, 1);
         if (data && data.data) {
           const mappedVideos = data.data.map((v) => ({
             id: v._id,
@@ -93,7 +98,7 @@ export default function VideoDetailPage() {
     if (params.videoId) {
       fetchVideos();
     }
-  }, [params.videoId, router]);
+  }, [params.videoId, params.username, router]);
 
   if (loading) {
     return (
@@ -127,6 +132,7 @@ export default function VideoDetailPage() {
             currentUser={
               user
                 ? {
+                    id: user.id || user.user_id,
                     username:
                       user.username || user.email?.split("@")[0] || "User",
                     avatarUrl:

@@ -6,14 +6,14 @@ module.exports = function optionalAuthMiddleware(req, res, next) {
 
   if (!token) {
     req.user = null;
-    console.log("🔍 optionalAuth - No token, setting req.user = null");
+     console.log("🔍 optionalAuth - No token, setting req.user = null");
     return next();
   }
 
   jwt.verify(token, process.env.JWT_TOKEN_SECRET, (err, user) => {
     if (!err) {
       req.user = user;
-      console.log("🔍 optionalAuth - Token valid, user ID:", user.id);
+      // console.log("🔍 optionalAuth - Token valid, user ID:", user.id);
     } else {
       req.user = null;
       console.log("🔍 optionalAuth - Token invalid/expired:", err.message);

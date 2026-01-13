@@ -15,7 +15,7 @@ router.get("/search/posts", PostController.searchPosts);
 router.get("/trending/posts", PostController.getTrendingPosts);
 
 // Lấy bài đăng của một user - Phải đứng trước /:postId
-router.get("/user/:userId", PostController.getUserPosts);
+router.get("/user/:username", authMiddleware.optionalAuth, PostController.getUserPosts);
 
 // Lấy chi tiết một bài đăng - Phải đứng sau các route có path cụ thể
 router.get("/:postId", authMiddleware.optionalAuth, PostController.getPostById);

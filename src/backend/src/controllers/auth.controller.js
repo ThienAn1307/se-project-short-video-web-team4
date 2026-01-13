@@ -3,7 +3,6 @@ const GoogleAuthService = require("../services/google-auth.service");
 
 const AuthController = {
   async register(req, res) {
-    console.log("req.body =", req.body);
     try {
       const result = await AuthService.register(req.body);
       return res.status(201).json(result);

@@ -51,6 +51,38 @@ export const videoService = {
     }
   },
 
+  // Lấy danh sách video của một user cụ thể
+  async getUserPosts(username, page = 1, limit = 10) {
+    try {
+      const token = localStorage.getItem("accessToken");
+      const headers = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      const res = await fetch(
+        `${POSTS_URL}/user/${username}?page=${page}&limit=${limit}`,
+        {
+          method: "GET",
+          headers,
+        }
+      );
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error("API Error:", errorText);
+        throw new Error(
+          `Failed to fetch user posts: ${res.status} ${res.statusText}`
+        );
+      }
+      const responseData = await res.json();
+      return responseData;
+    } catch (error) {
+      console.error("Error fetching user posts:", error);
+      throw error;
+    }
+  },
+
   async likeVideo(postId) {
     // POST /api/interactions/posts/:postId/like
     return fetch(`${INTERACTIONS_URL}/posts/${postId}/like`, {

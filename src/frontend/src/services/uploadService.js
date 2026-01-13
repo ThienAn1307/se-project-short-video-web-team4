@@ -17,30 +17,30 @@ uploadClient.interceptors.request.use(
   (config) => {
     if (typeof window !== "undefined") {
       const accessToken = localStorage.getItem("accessToken");
-      console.log("=== UPLOAD TOKEN DEBUG ===");
-      console.log("Token found:", accessToken ? "Yes" : "No");
+      // console.log("=== UPLOAD TOKEN DEBUG ===");
+      // console.log("Token found:", accessToken ? "Yes" : "No");
 
       if (accessToken) {
         // Check token format
         const parts = accessToken.split(".");
-        console.log(
-          "Token parts count:",
-          parts.length,
-          "(JWT should have 3 parts)"
-        );
+        // console.log(
+        //   "Token parts count:",
+        //   parts.length,
+        //   "(JWT should have 3 parts)"
+        // );
 
         if (parts.length === 3) {
-          console.log("✅ Token format is valid JWT");
+          // console.log("✅ Token format is valid JWT");
 
           // Try to decode payload to see userId
           try {
             const payload = JSON.parse(atob(parts[1]));
-            console.log("Token payload:", payload);
-            console.log("User ID in token:", payload.id);
-            console.log(
-              "Token expires:",
-              new Date(payload.exp * 1000).toLocaleString()
-            );
+            // console.log("Token payload:", payload);
+            // console.log("User ID in token:", payload.id);
+            // console.log(
+            //   "Token expires:",
+            //   new Date(payload.exp * 1000).toLocaleString()
+            // );
           } catch (e) {
             console.error("❌ Cannot decode token payload:", e);
           }
@@ -49,11 +49,11 @@ uploadClient.interceptors.request.use(
         }
 
         config.headers["Authorization"] = `Bearer ${accessToken}`;
-        console.log("Authorization header set");
+        // console.log("Authorization header set");
       } else {
         console.warn("⚠️ No access token found");
       }
-      console.log("=========================");
+      // console.log("=========================");
     }
     return config;
   },
@@ -63,7 +63,7 @@ uploadClient.interceptors.request.use(
 // Thêm interceptor để xử lý error
 uploadClient.interceptors.response.use(
   (response) => {
-    console.log("Upload response success:", response.status);
+    // console.log("Upload response success:", response.status);
     return response;
   },
   (error) => {
@@ -395,10 +395,10 @@ export const uploadService = {
    */
   trimVideo: async (videoUrl, startTime, endTime, onProgress) => {
     try {
-      console.log("=== Trimming video ===");
-      console.log("Video URL:", videoUrl);
-      console.log("Start time:", startTime);
-      console.log("End time:", endTime);
+      // console.log("=== Trimming video ===");
+      // console.log("Video URL:", videoUrl);
+      // console.log("Start time:", startTime);
+      // console.log("End time:", endTime);
 
       const response = await uploadClient.post("/videos/trim", {
         videoUrl,
@@ -406,7 +406,7 @@ export const uploadService = {
         endTime,
       });
 
-      console.log("Trim response:", response.data);
+      // console.log("Trim response:", response.data);
 
       return response.data;
     } catch (error) {

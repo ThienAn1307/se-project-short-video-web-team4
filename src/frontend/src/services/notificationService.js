@@ -178,7 +178,9 @@ export const notificationService = {
       case "comment": 
       case "mention":
         if (videoAuthor) {
-            return `/@${videoAuthor}/video/${related_id}`;
+            const cleanAuthorName = videoAuthor.replace(/^@/, '');
+
+            return `/${cleanAuthorName}/video/${related_id}`;
         }
         return `/`;
       case "user":

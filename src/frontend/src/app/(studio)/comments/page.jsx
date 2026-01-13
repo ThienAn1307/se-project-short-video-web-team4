@@ -39,11 +39,7 @@ const CommentItem = ({ comment, onDelete, onReport, onNavigate }) => (
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden flex-shrink-0">
-              {comment.user?.avatar_url ? (
-                <img src={comment.user.avatar_url} alt={comment.user.username} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-blue-400 to-purple-400" />
-              )}
+                <img src={comment.user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user.user_id || 'user'}`} alt={comment.user.username} className="w-full h-full object-cover" />
             </div>
             <div>
               <p className="text-sm font-semibold text-gray-900">{comment.user?.username || 'Unknown'}</p>
@@ -394,7 +390,7 @@ export default function CommentsPage() {
          <a href={user?.id ? `/profile/${user.id}` : "/login"} className="flex items-center gap-3 cursor-pointer hover:bg-gray-50 p-2 rounded-lg transition-all">
             <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center border border-gray-300 overflow-hidden">
                 <img
-                    src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`}
+                    src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.id || 'user'}`}
                     alt={user?.display_name || "Hồ sơ"}
                     className="w-full h-full object-cover"
                 />
@@ -433,7 +429,7 @@ export default function CommentsPage() {
             </div>
             <input 
               type="text"
-              placeholder="Tìm kiếm bình luận hoặc người dùng" 
+              placeholder="Tìm kiếm bình luận" 
               className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-md text-sm focus:outline-none focus:border-gray-400 text-gray-700 placeholder-gray-400"
               value={searchQuery}
               onChange={handleSearch}

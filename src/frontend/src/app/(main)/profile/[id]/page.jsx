@@ -153,12 +153,12 @@ export default function ProfilePage() {
               followStatus?.data?.isFollowing ||
               followStatus?.isFollowing ||
               false;
-            console.log(
-              "🔍 Profile - Follow status from API:",
-              isFollowingUser,
-              "Full response:",
-              followStatus
-            );
+            // console.log(
+            //   "🔍 Profile - Follow status from API:",
+            //   isFollowingUser,
+            //   "Full response:",
+            //   followStatus
+            // );
             setUserFollowStatus(userId, isFollowingUser);
           } catch (error) {
             console.error("Error checking follow status:", error);
@@ -204,8 +204,8 @@ export default function ProfilePage() {
           limit: 50,
         });
         const videos = response.videos || [];
-        console.log("📹 User videos received:", videos.length);
-        console.log("📊 First video data:", videos[0]);
+        // console.log("📹 User videos received:", videos.length);
+        // console.log("📊 First video data:", videos[0]);
         setUserVideos(videos);
 
         // Calculate total likes
@@ -232,17 +232,16 @@ export default function ProfilePage() {
         const numericId = parseInt(profileId);
         if (isNaN(numericId)) return;
 
-        console.log("=== Fetching liked videos for userId:", numericId);
+        //  console.log("=== Fetching liked videos for userId:", numericId);
         const response = await userService.getUserLikedVideos(numericId, {
           page: 1,
           limit: 50,
         });
-        console.log("=== getUserLikedVideos response:", response);
+        // console.log("=== getUserLikedVideos response:", response);
 
         // response = { videos: [...], page, limit, total, pages }
         const videos = response.videos || [];
-        console.log("=== Liked videos received:", videos.length);
-
+        // console.log("=== Liked videos received:", videos.length);
         setLikedVideos(videos);
       } catch (error) {
         console.error("Error fetching liked videos:", error);
@@ -267,16 +266,16 @@ export default function ProfilePage() {
         const numericId = parseInt(profileId);
         if (isNaN(numericId)) return;
 
-        console.log("=== Fetching saved videos for userId:", numericId);
+        // console.log("=== Fetching saved videos for userId:", numericId);
         const response = await userService.getUserSavedVideos(numericId, {
           page: 1,
           limit: 50,
         });
-        console.log("=== getUserSavedVideos response:", response);
+        // console.log("=== getUserSavedVideos response:", response);
 
         // response = { videos: [...], page, limit, total, pages }
         const videos = response.videos || [];
-        console.log("=== Saved videos received:", videos.length);
+        // console.log("=== Saved videos received:", videos.length);
 
         setPlaylists(videos);
       } catch (error) {
@@ -302,17 +301,17 @@ export default function ProfilePage() {
       return;
     }
 
-    console.log(
-      "👉 Profile - Toggling follow for userId:",
-      numericProfileId,
-      "Current status:",
-      isFollowing
-    );
+    // console.log(
+    //   "👉 Profile - Toggling follow for userId:",
+    //   numericProfileId,
+    //   "Current status:",
+    //   isFollowing
+    // );
 
     const wasFollowing = isFollowing;
     try {
       const result = await toggleFollow(numericProfileId);
-      console.log("✅ Profile - Follow toggled successfully:", result);
+      // console.log("✅ Profile - Follow toggled successfully:", result);
       if (result.success) {
         // Update followers count
         if (result.isFollowing) {
@@ -340,8 +339,14 @@ export default function ProfilePage() {
       const response = await messageService.createOrGetConversation({
         participantIds: [currentUser.id, profileId],
       });
-      const conversationId = response.data._id || response.data.id;
-      router.push(`/messages?conversation=${conversationId}`);
+      // Backend trầ về conversation object trực tiếp, không có wrapper .data
+      const conversationId = response._id || response.id || response.data?._id || response.data?.id;
+      if (conversationId) {
+        router.push(`/messages?conversation=${conversationId}`);
+      } else {
+        console.error("No conversation ID found in response:", response);
+        router.push("/messages");
+      }
     } catch (error) {
       console.error("Error creating conversation:", error);
       router.push("/messages");
@@ -403,7 +408,7 @@ export default function ProfilePage() {
 
     // Apply sorting only for videos tab
     if (videos.length > 0 && feedType === "videos") {
-      console.log(`🔄 Sorting videos by: ${sortKey}`);
+      // console.log(`🔄 Sorting videos by: ${sortKey}`);
 
       switch (sortKey) {
         case "new":
@@ -413,13 +418,13 @@ export default function ProfilePage() {
             const dateB = new Date(b.createdAt || b.created_at || 0);
             return dateB - dateA; // Newest first
           });
-          console.log(
-            "📅 Sorted by date (newest first):",
-            videos.slice(0, 3).map((v) => ({
-              title: v.title,
-              date: v.createdAt || v.created_at,
-            }))
-          );
+          // console.log(
+          //   "📅 Sorted by date (newest first):",
+          //   videos.slice(0, 3).map((v) => ({
+          //     title: v.title,
+          //     date: v.createdAt || v.created_at,
+          //   }))
+          // );
           break;
         case "old":
           // Cũ nhất - Sort by upload date (oldest first)
@@ -428,13 +433,13 @@ export default function ProfilePage() {
             const dateB = new Date(b.createdAt || b.created_at || 0);
             return dateA - dateB; // Oldest first
           });
-          console.log(
-            "📅 Sorted by date (oldest first):",
-            videos.slice(0, 3).map((v) => ({
-              title: v.title,
-              date: v.createdAt || v.created_at,
-            }))
-          );
+          // console.log(
+          //   "📅 Sorted by date (oldest first):",
+          //   videos.slice(0, 3).map((v) => ({
+          //     title: v.title,
+          //     date: v.createdAt || v.created_at,
+          //   }))
+          // );
           break;
         case "trending":
         default:
@@ -453,14 +458,14 @@ export default function ProfilePage() {
             const likesB = b.likes_count || b.likes || 0;
             return likesB - likesA;
           });
-          console.log(
-            "🔥 Sorted by trending (views, then likes):",
-            videos.slice(0, 3).map((v) => ({
-              title: v.title,
-              views: v.views_count || v.views || 0,
-              likes: v.likes_count || v.likes || 0,
-            }))
-          );
+          // console.log(
+          //   "🔥 Sorted by trending (views, then likes):",
+          //   videos.slice(0, 3).map((v) => ({
+          //     title: v.title,
+          //     views: v.views_count || v.views || 0,
+          //     likes: v.likes_count || v.likes || 0,
+          //   }))
+          // );
           break;
       }
     }
@@ -573,14 +578,14 @@ export default function ProfilePage() {
       isFollowing: videoUserId ? isFollowingFromContext(videoUserId) : false,
     };
 
-    console.log("🎬 Transform video:", {
-      id: video._id,
-      title: video.title?.substring(0, 30),
-      views_count: video.views_count,
-      view_count: video.view_count,
-      views: video.views,
-      mapped_views: result.views,
-    });
+    // console.log("🎬 Transform video:", {
+    //   id: video._id,
+    //   title: video.title?.substring(0, 30),
+    //   views_count: video.views_count,
+    //   view_count: video.view_count,
+    //   views: video.views,
+    //   mapped_views: result.views,
+    // });
 
     return result;
   };

@@ -85,6 +85,15 @@ const AuthService = {
       throw err;
     }
 
+    // Check if account is deleted (is_active = false)
+    if (user.is_active === false) {
+      const err = new Error(
+        "Tài khoản này đã bị xóa. Vui lòng liên hệ admin nếu bạn cho rằng đây là sai sót."
+      );
+      err.statusCode = 403;
+      throw err;
+    }
+
     const ok = await bcrypt.compare(password, user.password_hash);
     if (!ok) {
       const err = new Error("Invalid username or password");

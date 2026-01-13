@@ -270,7 +270,7 @@ export default function HomePage() {
       (entries) => {
         // Khi video cuối cùng visible > 50%, load more
         if (entries[0].isIntersecting) {
-          console.log("Last video is visible, loading more...");
+          // console.log("Last video is visible, loading more...");
           loadMoreVideos();
         }
       },
@@ -303,7 +303,7 @@ export default function HomePage() {
         <div
           key={video.id}
           ref={index === videos.length - 1 ? lastVideoRef : null}
-          className="w-full h-full snap-start"
+          className="w-full h-full snap-center"
         >
           <VideoCard
             data={video}

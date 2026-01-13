@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
     });
 
     const data = await res.json();
-    console.log(data);
+    // console.log(data);
     if (!res.ok) {
       throw new Error(data.message || "Đăng nhập thất bại");
     }

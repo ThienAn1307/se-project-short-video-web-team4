@@ -432,23 +432,23 @@ export default function VideoCard({
                     viewTimeoutRef.current = setTimeout(() => {
                       // Double check in case of race condition
                       if (viewCountedRef.current) return;
-                      console.log(
-                        "👁️ Incrementing view for video:",
-                        videoId,
-                        "Title:",
-                        videoTitle?.substring(0, 30)
-                      );
+                      // console.log(
+                      //   "👁️ Incrementing view for video:",
+                      //   videoId,
+                      //   "Title:",
+                      //   videoTitle?.substring(0, 30)
+                      // );
                       viewCountedRef.current = true; // Set immediately to prevent duplicate calls
                       videoService
                         .incrementView(videoId)
                         .then((result) => {
                           if (result) {
-                            console.log(
-                              "✅ View incremented successfully:",
-                              videoId,
-                              "Count:",
-                              result.data?.views_count
-                            );
+                            // console.log(
+                            //   "✅ View incremented successfully:",
+                            //   videoId,
+                            //   "Count:",
+                            //   result.data?.views_count
+                            // );
                           } else {
                             console.warn(
                               "⚠️ View increment returned null:",
@@ -480,23 +480,23 @@ export default function VideoCard({
               }
               viewTimeoutRef.current = setTimeout(() => {
                 if (viewCountedRef.current) return;
-                console.log(
-                  "👁️📸 Incrementing view for photo post:",
-                  videoId,
-                  "Title:",
-                  videoTitle?.substring(0, 30)
-                );
+                // console.log(
+                //   "👁️📸 Incrementing view for photo post:",
+                //   videoId,
+                //   "Title:",
+                //   videoTitle?.substring(0, 30)
+                // );
                 viewCountedRef.current = true;
                 videoService
                   .incrementView(videoId)
                   .then((result) => {
                     if (result) {
-                      console.log(
-                        "✅ View incremented successfully for photo:",
-                        videoId,
-                        "Count:",
-                        result.data?.views_count
-                      );
+                      // console.log(
+                      //   "✅ View incremented successfully for photo:",
+                      //   videoId,
+                      //   "Count:",
+                      //   result.data?.views_count
+                      // );
                     } else {
                       console.warn(
                         "⚠️ View increment returned null for photo:",
@@ -829,7 +829,6 @@ export default function VideoCard({
                   className={isSaved ? "fill-[#eab308] text-[#eab308]" : ""}
                 />
               }
-              count={localSaves}
             />
           </div>
 
@@ -849,16 +848,6 @@ export default function VideoCard({
             reportedTitle={data.title || `Video của @${data.username}`}
             variant="icon"
           />
-
-          {/* Edit Button - Only show if current user owns this video */}
-          {currentUser && String(currentUser.id) === String(data.userId) && (
-            <div onClick={() => setIsEditOpen(true)}>
-              <ActionButton
-                icon={<Edit2 size={28} className="text-blue-500" />}
-                label="Sửa"
-              />
-            </div>
-          )}
 
           {/* Đĩa nhạc (Chỉ quay khi video đang PLAY) */}
           <div

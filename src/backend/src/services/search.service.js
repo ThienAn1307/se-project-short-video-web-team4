@@ -541,7 +541,7 @@ const SearchService = {
         const { limit = 20, page = 1 } = options;
         const skip = (page - 1) * limit;
 
-        console.log(`🔍 getFollowingVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
+        // console.log(`🔍 getFollowingVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
 
         // Import Follow model from MySQL
         const Follow = require("../models/Follow_mysql");
@@ -553,12 +553,11 @@ const SearchService = {
             raw: true,
         });
 
-        console.log(`📋 Following records found:`, followingRecords);
+        // console.log(`📋 Following records found:`, followingRecords);
 
         const followingIds = followingRecords.map(f => f.following_id);
 
-        console.log(`👥 Following IDs:`, followingIds);
-
+        // console.log(`👥 Following IDs:`, followingIds);
         if (followingIds.length === 0) {
             console.log(`⚠️ User ${userId} is not following anyone`);
             return [];
@@ -586,7 +585,7 @@ const SearchService = {
             .skip(skip)
             .limit(limit);
 
-        console.log(`🎥 Found ${videos.length} videos from following users`);
+        // console.log(`🎥 Found ${videos.length} videos from following users`);
 
         // Enrich videos với is_liked, is_following, và is_saved
         if (videos.length > 0) {
@@ -654,7 +653,7 @@ const SearchService = {
         const { limit = 20, page = 1 } = options;
         const skip = (page - 1) * limit;
 
-        console.log(`🔍 getFriendsVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
+        // console.log(`🔍 getFriendsVideos called for userId: ${userId}, page: ${page}, limit: ${limit}`);
 
         // Import Follow model from MySQL
         const Follow = require("../models/Follow_mysql");
@@ -668,7 +667,7 @@ const SearchService = {
 
         const followingIds = following.map(f => f.following_id);
 
-        console.log(`👥 User ${userId} is following:`, followingIds);
+        // console.log(`👥 User ${userId} is following:`, followingIds);
 
         if (followingIds.length === 0) {
             console.log(`⚠️ User ${userId} is not following anyone`);
@@ -687,7 +686,7 @@ const SearchService = {
 
         const friendIds = mutualFriends.map(f => f.follower_id);
 
-        console.log(`🤝 Mutual friends (who follow back):`, friendIds);
+        // console.log(`🤝 Mutual friends (who follow back):`, friendIds);
 
         if (friendIds.length === 0) {
             console.log(`⚠️ User ${userId} has no mutual friends`);
@@ -716,7 +715,7 @@ const SearchService = {
             .skip(skip)
             .limit(limit);
 
-        console.log(`🎥 Found ${videos.length} videos from friends`);
+        // console.log(`🎥 Found ${videos.length} videos from friends`);
 
         // Enrich videos với is_liked, is_following, và is_saved
         if (videos.length > 0) {

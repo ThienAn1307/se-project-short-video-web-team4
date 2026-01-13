@@ -405,18 +405,21 @@ const PostService = {
   },
 
   // READ - Lấy bài đăng của một user
-  async getUserPosts(userId, { page = 1, limit = 10, viewerId = null }) {
+  async getUserPosts(username, { page = 1, limit = 10, viewerId = null }) {
     const skip = (page - 1) * limit;
 
-    // Check if the profile owner has a private account
+    // Find user by username
     const User = require("../models/User_mysql");
-    const profileOwner = await User.findByPk(userId, {
+    const profileOwner = await User.findOne({
+      where: { username },
       attributes: ["user_id", "is_private"],
     });
 
     if (!profileOwner) {
       throw new Error("User not found");
     }
+
+    const userId = profileOwner.user_id;
 
     // If account is private, check permissions
     if (profileOwner.is_private) {
@@ -673,7 +676,11 @@ const PostService = {
 
   // Get trending posts based on views and recent creation
   async getTrendingPosts({ limit = 10, category_id = null }) {
-    const filter = { is_deleted: false };
+    const filter = { 
+      is_deleted: false,
+      privacy: "public",
+      is_published: true
+    };
     if (category_id) {
       filter.category_id = category_id;
     }

@@ -239,12 +239,12 @@ export default function Page() {
       setUploadError(null);
       setUploadProgress(0);
 
-      console.log("=== Starting video trim ===");
+      // console.log("=== Starting video trim ===");
 
       // If video not uploaded yet, upload first
       let videoUrl;
       if (uploadedUrls.length === 0) {
-        console.log("Uploading video first...");
+        // console.log("Uploading video first...");
         setUploadProgress(10);
 
         const uploadResult = await uploadService.uploadVideo(
@@ -256,14 +256,14 @@ export default function Page() {
         );
 
         videoUrl = uploadResult.data.video.url;
-        console.log("Video uploaded:", videoUrl);
+        // console.log("Video uploaded:", videoUrl);
       } else {
         videoUrl = uploadedUrls[0].url;
       }
 
-      console.log("Trimming video...");
-      console.log("Video URL:", videoUrl);
-      console.log("Trim range:", trimStart, "-", trimEnd);
+      // console.log("Trimming video...");
+      // console.log("Video URL:", videoUrl);
+      // console.log("Trim range:", trimStart, "-", trimEnd);
 
       setUploadProgress(50);
 
@@ -274,7 +274,7 @@ export default function Page() {
         trimEnd
       );
 
-      console.log("Trim result:", trimResult);
+      // console.log("Trim result:", trimResult);
       setUploadProgress(100);
 
       // Update uploaded URLs with trimmed video
@@ -480,10 +480,10 @@ export default function Page() {
       setIsUploading(true);
       setUploadError(null);
 
-      console.log("=== Starting upload process ===");
-      console.log("User:", user);
-      console.log("Files:", selectedFiles);
-      console.log("File type:", fileType);
+      // console.log("=== Starting upload process ===");
+      // console.log("User:", user);
+      // console.log("Files:", selectedFiles);
+      // console.log("File type:", fileType);
 
       // Check token validity
       const token = localStorage.getItem("accessToken");
@@ -498,9 +498,9 @@ export default function Page() {
       let urls = uploadedUrls;
 
       if (urls.length === 0) {
-        console.log("Uploading files...");
+        // console.log("Uploading files...");
         urls = await handleUploadFiles();
-        console.log("Files uploaded:", urls);
+        // console.log("Files uploaded:", urls);
       }
 
       if (!urls || urls.length === 0) {
@@ -526,7 +526,7 @@ export default function Page() {
         // Combine date and time into ISO string
         const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
         postData.scheduled_at = scheduledDateTime.toISOString();
-        console.log("📅 Scheduling post for:", scheduledDateTime);
+        // console.log("📅 Scheduling post for:", scheduledDateTime);
       }
 
       if (fileType === "video") {
@@ -551,11 +551,11 @@ export default function Page() {
         }
       }
 
-      console.log("Creating post with data:", postData);
+      // console.log("Creating post with data:", postData);
 
       const response = await postService.createPost(postData);
 
-      console.log("Post created successfully:", response);
+      // console.log("Post created successfully:", response);
 
       // Show success message
       if (formData.schedule === "schedule") {
@@ -607,7 +607,7 @@ export default function Page() {
                 src={
                   user?.avatar_url ||
                   `https://api.dicebear.com/7.x/avataaars/svg?seed=${
-                    user?.username || "user"
+                    user?.id || "user"
                   }`
                 }
                 alt={user?.display_name || "Hồ sơ"}

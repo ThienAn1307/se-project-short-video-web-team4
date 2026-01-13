@@ -78,7 +78,7 @@ export default function PostsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
-  const itemsPerPage = 20;
+  const itemsPerPage = 5;
 
   // Tab counts state
   const [tabCounts, setTabCounts] = useState({
@@ -175,7 +175,7 @@ export default function PostsPage() {
         // Gọi API lấy bài đăng của user
         const response = await studioService.getStudioPosts(params);
 
-        console.log("Posts fetched:", response);
+        // console.log("Posts fetched:", response);
 
         // Transform data để match với UI
         const transformedPosts = response.posts.map((post) => ({
@@ -383,7 +383,7 @@ export default function PostsPage() {
               src={
                 user?.avatar_url ||
                 `https://api.dicebear.com/7.x/avataaars/svg?seed=${
-                  user?.username || "user"
+                  user?.id || "user"
                 }`
               }
               alt={user?.display_name || "Hồ sơ"}
