@@ -654,7 +654,11 @@ const PostService = {
 
   // Get trending posts based on views and recent creation
   async getTrendingPosts({ limit = 10, category_id = null }) {
-    const filter = { is_deleted: false };
+    const filter = { 
+      is_deleted: false,
+      privacy: "public",
+      is_published: true
+    };
     if (category_id) {
       filter.category_id = category_id;
     }

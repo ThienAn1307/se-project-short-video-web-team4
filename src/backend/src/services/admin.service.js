@@ -36,7 +36,7 @@ const AdminService = {
         periodStart = new Date(now.getTime() - hours * 60 * 60 * 1000);
       }
 
-      // Count users
+      // Count users (exclude deleted accounts)
       let usersCount;
       if (timeRange === "all") {
         usersCount = await User.count({
@@ -46,6 +46,7 @@ const AdminService = {
         usersCount = await User.count({
           where: {
             created_at: { [Op.gte]: periodStart },
+            is_active: true,
           },
         });
       }
@@ -147,7 +148,9 @@ const AdminService = {
     const offset = (page - 1) * limit;
 
     // Build where clause
-    const whereClause = {};
+    const whereClause = {
+      is_active: true, // Always exclude deleted accounts
+    };
 
     if (search) {
       whereClause[Op.or] = [
@@ -158,13 +161,12 @@ const AdminService = {
     }
 
     if (status !== "all") {
-      if (status === "active") {
-        whereClause.is_active = true;
-      } else if (status === "inactive") {
-        whereClause.is_active = false;
+      if (status === "banned") {
+        whereClause.is_banned = true;
       } else if (status === "verified") {
         whereClause.is_verified = true;
       }
+      // Note: 'active' and 'inactive' filters removed since we only show is_active=true users
     }
 
     const { count, rows } = await User.findAndCountAll({
@@ -447,7 +449,8 @@ const AdminService = {
         {
           model: User,
           as: "reporter",
-          attributes: ["user_id", "username", "display_name", "avatar_url"],
+          attributes: ["user_id", "username", "display_name", "avatar_url", "is_active"],
+          required: false, // LEFT JOIN to include reports even if reporter is deleted
         },
       ],
     });
@@ -516,6 +519,7 @@ const AdminService = {
                 "display_name",
                 "avatar_url",
                 "is_banned",
+                "is_active",
               ],
             });
 
@@ -627,10 +631,11 @@ const AdminService = {
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - daysAgo);
 
-      // Lấy số lượng users mới theo ngày
+      // Lấy số lượng users mới theo ngày (exclude deleted accounts)
       const usersByDay = await User.findAll({
         where: {
           created_at: { [Op.gte]: startDate },
+          is_active: true,
         },
         attributes: [
           [User.sequelize.fn("DATE", User.sequelize.col("created_at")), "date"],
@@ -708,9 +713,12 @@ const AdminService = {
       // Lấy danh sách user_id
       const userIds = videos.map((v) => v.user_id).filter((id) => id);
 
-      // Populate user data từ MySQL
+      // Populate user data từ MySQL (exclude deleted accounts)
       const users = await User.findAll({
-        where: { user_id: { [Op.in]: userIds } },
+        where: { 
+          user_id: { [Op.in]: userIds },
+          is_active: true,
+        },
         attributes: ["user_id", "username", "display_name", "avatar_url"],
       });
 

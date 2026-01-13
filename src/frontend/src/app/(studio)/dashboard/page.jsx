@@ -33,7 +33,7 @@ const MetricTab = ({ label, value, subValue, active, onClick }) => (
   </button>
 );
 
-const PostItem = ({ post }) => {
+const PostItem = ({ post, router }) => {
   // Format duration từ seconds sang MM:SS
   const formatDuration = (seconds) => {
     if (!seconds) return "00:00";
@@ -43,7 +43,10 @@ const PostItem = ({ post }) => {
   };
 
   return (
-    <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0">
+    <div 
+      onClick={() => router.push(`/post/${post._id}`)}
+      className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0 cursor-pointer"
+    >
       <div className="flex items-center gap-4">
         <div className="w-12 h-16 rounded-md bg-gray-200 flex-shrink-0 relative overflow-hidden">
           {post.thumbnail_url ? (
@@ -190,31 +193,10 @@ export default function HomePage() {
       {/* Header */}
       <header className="sticky top-0 bg-white z-20 px-8 py-3 flex justify-end items-center border-b border-gray-200">
         <div className="relative flex items-center gap-4">
-          <button
-            onClick={() => setShowDropdown(!showDropdown)}
-            className="text-sm text-gray-600 border border-gray-300 rounded px-3 py-1.5 flex items-center gap-2 hover:bg-gray-50"
-          >
-            {selectedDays} ngày qua <ChevronDown size={14} />
-          </button>
-          {showDropdown && (
-            <div className="absolute right-0 mt-2 w-32 bg-white border border-gray-200 rounded-lg shadow-lg z-10">
-              {[7, 14, 30, 60].map(days => (
-                <button
-                  key={days}
-                  onClick={() => {
-                    setSelectedDays(days);
-                    setShowDropdown(false);
-                  }}
-                  className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${selectedDays === days ? 'bg-blue-50 text-blue-600 font-semibold' : 'text-gray-700'}`}
-                >
-                  {days} ngày
-                </button>
-              ))}
-            </div>
-          )}
+
           <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden border border-gray-300 ml-4">
             <img
-              src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`}
+              src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.id || 'user'}`}
               alt={user?.display_name || "Hồ sơ"}
               className="w-full h-full object-cover"
             />
@@ -228,7 +210,7 @@ export default function HomePage() {
         {/* 1. User Info Header */}
         <div className="flex items-center gap-4">
            <div className="w-16 h-16 rounded-full bg-gray-200 overflow-hidden border border-gray-300">
-              <img src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'user'}`} className="w-full h-full object-cover" />
+              <img src={user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.id || 'user'}`} className="w-full h-full object-cover" />
            </div>
            <div>
              <h1 className="text-xl font-bold text-gray-900">{user?.username || "User"}</h1>
@@ -270,7 +252,6 @@ export default function HomePage() {
            
            <div className="flex border-b border-gray-100">
              <MetricTab label="Video views" value={getMetricValue('views').total} subValue={`${getMetricValue('views').change >= 0 ? '+' : ''}${getMetricValue('views').change} (--)`} active={activeMetric === 'views'} onClick={() => setActiveMetric('views')} />
-             <MetricTab label="Profile views" value={getMetricValue('profile').total} subValue={`${getMetricValue('profile').change >= 0 ? '+' : ''}${getMetricValue('profile').change} (--)`} active={activeMetric === 'profile'} onClick={() => setActiveMetric('profile')} />
              <MetricTab label="Likes" value={getMetricValue('likes').total} subValue={`${getMetricValue('likes').change >= 0 ? '+' : ''}${getMetricValue('likes').change} (--)`} active={activeMetric === 'likes'} onClick={() => setActiveMetric('likes')} />
              <MetricTab label="Comments" value={getMetricValue('comments').total} subValue={`${getMetricValue('comments').change >= 0 ? '+' : ''}${getMetricValue('comments').change} (--)`} active={activeMetric === 'comments'} onClick={() => setActiveMetric('comments')} />
              <MetricTab label="Shares" value={getMetricValue('shares').total} subValue={`${getMetricValue('shares').change >= 0 ? '+' : ''}${getMetricValue('shares').change} (--)`} active={activeMetric === 'shares'} onClick={() => setActiveMetric('shares')} />
@@ -300,7 +281,7 @@ export default function HomePage() {
                {loading ? (
                  <div className="p-4 text-center text-gray-400">Đang tải...</div>
                ) : recentPosts.length > 0 ? (
-                 recentPosts.map(post => <PostItem key={post._id} post={post} />)
+                 recentPosts.map(post => <PostItem key={post._id} post={post} router={router} />)
                ) : (
                  <div className="p-4 text-center text-gray-400">Chưa có bài đăng nào</div>
                )}
