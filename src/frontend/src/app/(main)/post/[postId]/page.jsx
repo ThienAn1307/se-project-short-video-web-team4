@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { postService } from "../../../../services/postService";
+import { interactionService } from "../../../../services/interactionService";
 import { useAuth } from "../../../../context/AuthContext";
 import { Heart, MessageCircle, Share2, ArrowLeft, Edit, X, AlertCircle } from "lucide-react";
 import ImageCarousel from "../../../../components/ImageCarousel";
@@ -13,6 +14,10 @@ export default function PostDetailPage() {
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // Follow state
+  const [isFollowing, setIsFollowing] = useState(false);
+  const [followLoading, setFollowLoading] = useState(false);
   
   // Edit modal state
   const [showEditModal, setShowEditModal] = useState(false);
@@ -29,6 +34,16 @@ export default function PostDetailPage() {
         const response = await postService.getPostById(params.postId);
         
         setPost(response.data.data);
+        
+        // Check follow status if user is logged in and viewing someone else's post
+        if (user && response.data.data.user_id && user.id !== response.data.data.user_id) {
+          try {
+            const followStatus = await interactionService.checkFollowStatus(response.data.data.user_id);
+            setIsFollowing(followStatus?.isFollowing || false);
+          } catch (err) {
+            console.error("Error checking follow status:", err);
+          }
+        }
       } catch (err) {
         console.error("Error fetching post:", err);
         setError(err.response?.data?.message || err.message || "Lỗi tải bài đăng");
@@ -40,7 +55,27 @@ export default function PostDetailPage() {
     if (params.postId) {
       fetchPost();
     }
-  }, [params.postId]);
+  }, [params.postId, user]);
+
+  const handleFollowToggle = async () => {
+    if (!user || !post?.user_id) return;
+    
+    try {
+      setFollowLoading(true);
+      
+      if (isFollowing) {
+        await interactionService.unfollowUser(post.user_id);
+        setIsFollowing(false);
+      } else {
+        await interactionService.followUser(post.user_id);
+        setIsFollowing(true);
+      }
+    } catch (err) {
+      console.error("Error toggling follow:", err);
+    } finally {
+      setFollowLoading(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -140,7 +175,7 @@ export default function PostDetailPage() {
                   onClick={() => post.user?.id && router.push(`/profile/${post.user.id}`)}
                 >
                   <img
-                    src={post.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.user?.username || 'user'}`}
+                    src={post.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${post.user?.id || 'user'}`}
                     alt={post.user?.username}
                     className="w-full h-full object-cover"
                   />
@@ -171,8 +206,16 @@ export default function PostDetailPage() {
                   Chỉnh sửa
                 </button>
               ) : user && user.id !== post.user_id ? (
-                <button className="px-6 py-2 bg-[#FE2C55] text-white font-semibold rounded hover:bg-[#FE2C55]/90 transition-colors">
-                  Follow
+                <button 
+                  onClick={handleFollowToggle}
+                  disabled={followLoading}
+                  className={`px-6 py-2 font-semibold rounded transition-colors ${
+                    isFollowing 
+                      ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' 
+                      : 'bg-[#FE2C55] text-white hover:bg-[#FE2C55]/90'
+                  } ${followLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                >
+                  {followLoading ? 'Đang xử lý...' : isFollowing ? 'Đang follow' : 'Follow'}
                 </button>
               ) : null}
             </div>

@@ -216,7 +216,7 @@ function UserManagementContent() {
                           <img
                             src={
                               user.avatar_url ||
-                              `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.username}`
+                              `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.user_id}`
                             }
                             alt={user.display_name || user.username}
                             className="w-full h-full object-cover"
