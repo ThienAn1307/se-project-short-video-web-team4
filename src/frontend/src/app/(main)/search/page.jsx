@@ -326,7 +326,7 @@ function SearchContent() {
                    {data.users.map(u => (
                      <div key={u.user_id || u.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer" onClick={() => router.push(`/profile/${u.user_id || u.id}`)}>
                         <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 border border-gray-300">
-                           <img src={u.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`} alt={u.username} className="w-full h-full object-cover" />
+                           <img src={u.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.user_id}`} alt={u.user_id} className="w-full h-full object-cover" />
                         </div>
                         <div className="flex-1 min-w-0">
                            <h4 className="font-bold truncate">{u.display_name || u.username}</h4>
