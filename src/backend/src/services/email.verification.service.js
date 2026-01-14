@@ -34,7 +34,7 @@ class EmailVerificationService {
       }
 
       // Kiểm tra nếu đã verify rồi
-      if (user.email_verified) {
+      if (user.is_verified) {
         throw new Error("Email already verified");
       }
 
@@ -90,7 +90,7 @@ class EmailVerificationService {
       }
 
       // Kiểm tra đã verify chưa
-      if (user.email_verified) {
+      if (user.is_verified) {
         throw new Error("Email already verified");
       }
 
@@ -116,7 +116,7 @@ class EmailVerificationService {
 
       // OTP đúng - Cập nhật trạng thái
       await user.update({
-        email_verified: true,
+        is_verified: true,
         otp_code: null,
         otp_expires: null,
       });
@@ -137,7 +137,7 @@ class EmailVerificationService {
         user: {
           user_id: user.user_id,
           email: user.email,
-          email_verified: true,
+          is_verified: true,
         },
       };
     } catch (error) {
@@ -154,7 +154,7 @@ class EmailVerificationService {
   async checkVerificationStatus(userId) {
     try {
       const user = await User.findByPk(userId, {
-        attributes: ["user_id", "email", "email_verified", "type"],
+        attributes: ["user_id", "email", "is_verified", "type"],
       });
 
       if (!user) {
@@ -164,10 +164,10 @@ class EmailVerificationService {
       return {
         user_id: user.user_id,
         email: user.email,
-        email_verified: user.email_verified,
+        is_verified: user.is_verified,
         type: user.type,
         canVerify:
-          user.type === "local" && !user.email_verified && !!user.email,
+          user.type === "local" && !user.is_verified && !!user.email,
       };
     } catch (error) {
       console.error("CHECK VERIFICATION STATUS ERROR:", error);

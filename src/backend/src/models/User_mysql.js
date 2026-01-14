@@ -76,10 +76,6 @@ const User = sequelize.define(
       type: DataTypes.BOOLEAN,
       defaultValue: false,
     },
-    email_verified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-    },
     otp_code: {
       type: DataTypes.STRING(6),
       allowNull: true,

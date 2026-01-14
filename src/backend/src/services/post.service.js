@@ -1,4 +1,5 @@
 const Video = require("../models/Video_mongo");
+const User = require("../models/User_mysql");
 const mongoose = require("mongoose");
 
 const PostService = {
@@ -497,8 +498,84 @@ const PostService = {
     const total = await Video.countDocuments(filter);
     const pages = Math.ceil(total / limit);
 
+    // Enrich data with user info, is_liked, is_saved if viewerId exists
+    const profileUser = await User.findByPk(userId, {
+      attributes: ["user_id", "username", "avatar_url", "display_name"],
+    });
+
+    let enrichedPosts = posts.map((post) => {
+      const postObj = post.toObject ? post.toObject() : post;
+      return {
+        ...postObj,
+        user: profileUser ? {
+          user_id: profileUser.user_id,
+          username: profileUser.username,
+          avatar: profileUser.avatar_url,
+          display_name: profileUser.display_name,
+        } : null,
+      };
+    });
+
+    // Add is_liked, is_saved, is_following if viewerId exists
+    if (viewerId) {
+      const Like = require("../models/Like_mongo");
+      const Playlist = require("../models/Playlist_mongo");
+      const Follow = require("../models/Follow_mysql");
+
+      const postIds = posts.map((p) => p._id);
+
+      // Batch check likes
+      const userLikes = await Like.find({
+        user_id: parseInt(viewerId),
+        target_type: "video",
+        target_id: { $in: postIds },
+      });
+      const likedPostIds = new Set(
+        userLikes.map((like) => like.target_id.toString())
+      );
+
+      // Batch check saved
+      const userPlaylists = await Playlist.find({
+        user_id: parseInt(viewerId),
+      }).select("videos.video_id");
+
+      const savedPostIds = new Set();
+      userPlaylists.forEach((playlist) => {
+        playlist.videos.forEach((video) => {
+          savedPostIds.add(video.video_id.toString());
+        });
+      });
+
+      // Count saves for each post
+      const saveCounts = await Playlist.aggregate([
+        { $unwind: "$videos" },
+        { $match: { "videos.video_id": { $in: postIds } } },
+        { $group: { _id: "$videos.video_id", count: { $sum: 1 } } },
+      ]);
+      const saveCountMap = {};
+      saveCounts.forEach((item) => {
+        saveCountMap[item._id.toString()] = item.count;
+      });
+
+      // Check if viewer is following the post owner
+      const isFollowing = await Follow.findOne({
+        where: {
+          follower_id: parseInt(viewerId),
+          following_id: parseInt(userId),
+        },
+      });
+
+      enrichedPosts = enrichedPosts.map((post) => ({
+        ...post,
+        is_liked: likedPostIds.has(post._id.toString()),
+        is_saved: savedPostIds.has(post._id.toString()),
+        saves_count: saveCountMap[post._id.toString()] || 0,
+        is_following: !!isFollowing,
+      }));
+    }
+
     return {
-      posts,
+      posts: enrichedPosts,
       page,
       limit,
       total,
