@@ -129,10 +129,15 @@ export default function HomePage() {
       thumbnailUrl = null;
     }
 
-    // Fetch thông tin user thực
-    const userInfo = await fetchUserInfo(v.user_id);
-    // Backend đã enrich data với is_liked, is_following, và is_saved (nếu user đã login)
-    // Không cần gọi API check riêng nữa
+    // Backend đã enrich data với user info, is_liked, is_following, và is_saved (nếu user đã login)
+    // Sử dụng user info từ backend trước, fallback về fetchUserInfo nếu cần
+    let userInfo = v.user || null;
+    
+    // Nếu backend không trả về user info, fetch thủ công (fallback)
+    if (!userInfo) {
+      userInfo = await fetchUserInfo(v.user_id);
+    }
+
     const isLiked = v.is_liked || false;
     const isFollowing = v.is_following || false;
     const isSaved = v.is_saved || false;
@@ -142,10 +147,10 @@ export default function HomePage() {
       userId: v.user_id,
       username: userInfo.username || `user_${v.user_id}`,
       avatarUrl:
-        userInfo.avatar_url ||
+        userInfo.avatar || userInfo.avatar_url ||
         `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
       displayName:
-        userInfo.display_name || userInfo.username || `User ${v.user_id}`,
+        userInfo.full_name || userInfo.display_name || userInfo.username || `User ${v.user_id}`,
       title: v.title || "",
       caption: v.description || "",
       videoUrl: videoUrl || "", // Empty for Photo Mode

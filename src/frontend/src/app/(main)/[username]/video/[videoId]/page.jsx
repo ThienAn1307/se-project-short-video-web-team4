@@ -30,45 +30,28 @@ export default function VideoDetailPage() {
         // Fetch posts by username
         const data = await videoService.getUserPosts(username, 1);
         if (data && data.data) {
-          // Fetch user info cho tất cả videos song song
-          const mappedVideos = await Promise.all(data.data.map(async (v) => {
-            // Lấy user info từ API để có avatar và username thực
-            let avatarUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`;
-            let usernameDisplay = `user_${v.user_id}`;
-            
-            try {
-              const userInfo = await userService.getUserProfile(v.user_id);
-              if (userInfo && userInfo.data) {
-                avatarUrl = userInfo.data.avatar_url || avatarUrl;
-                usernameDisplay = userInfo.data.username || userInfo.data.display_name || usernameDisplay;
-              }
-            } catch (error) {
-              console.warn(`Could not fetch user info for ${v.user_id}`);
-            }
-
-            return {
-              id: v._id,
-              userId: v.user_id,
-              username: usernameDisplay,
-              avatarUrl: avatarUrl,
-              title: v.title || "",
-              caption: v.description || "",
-              videoUrl: v.video_url,
-              imageUrl:
-                v.thumbnail_url ||
-                "https://via.placeholder.com/400x600?text=No+Thumbnail",
-              images: v.images || [], // Thêm mảng ảnh cho Photo Mode
-              music: v.music
-                ? `${v.music.title} - ${v.music.artist}`
-                : "Original Sound",
-              likes: v.likes_count || 0,
-              comments: v.comments_count || 0,
-              shares: v.shares_count || 0,
-              saves_count: v.saves_count || 0,
-              isLiked: v.is_liked || false,
-              isFollowing: v.is_following || false,
-              isSaved: v.is_saved || false,
-            };
+          const mappedVideos = data.data.map((v) => ({
+            id: v._id,
+            userId: v.user_id,
+            username: v.user?.username || `user_${v.user_id}`,
+            avatarUrl: v.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${v.user_id}`,
+            title: v.title || "",
+            caption: v.description || "",
+            videoUrl: v.video_url,
+            imageUrl:
+              v.thumbnail_url ||
+              "https://via.placeholder.com/400x600?text=No+Thumbnail",
+            images: v.images || [], // Thêm mảng ảnh cho Photo Mode
+            music: v.music
+              ? `${v.music.title} - ${v.music.artist}`
+              : "Original Sound",
+            likes: v.likes_count || 0,
+            comments: v.comments_count || 0,
+            shares: v.shares_count || 0,
+            saves_count: v.saves_count || 0,
+            isLiked: v.is_liked || false,
+            isFollowing: v.is_following || false,
+            isSaved: v.is_saved || false,
           }));
 
           // Sync follow status to context
