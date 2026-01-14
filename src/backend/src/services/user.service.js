@@ -759,12 +759,29 @@ const UserService = {
     if (existingFollow) {
       // 3a. Nếu đã follow rồi -> Xóa đi (Unfollow)
       await existingFollow.destroy();
+      
+      // Giảm follower_count và following_count
+      await User.decrement("following_count", {
+        where: { user_id: currentUserId },
+      });
+      await User.decrement("follower_count", {
+        where: { user_id: targetUserId },
+      });
+      
       return { isFollowing: false };
     } else {
       // 3b. Nếu chưa follow -> Tạo mới (Follow)
       await Follow.create({
         follower_id: currentUserId,
         following_id: targetUserId,
+      });
+
+      // Tăng follower_count và following_count
+      await User.increment("following_count", {
+        where: { user_id: currentUserId },
+      });
+      await User.increment("follower_count", {
+        where: { user_id: targetUserId },
       });
 
       //trigger follow
@@ -820,7 +837,17 @@ const UserService = {
         blocked_id: targetUserId,
       });
 
-      // Khi block, cũng xóa follow relationships nếu có
+      // Khi block, kiểm tra và xóa follow relationships nếu có
+      // Kiểm tra trước khi xóa để cập nhật counts chính xác
+      const currentUserFollowedTarget = await Follow.findOne({
+        where: { follower_id: currentUserId, following_id: targetUserId },
+      });
+      
+      const targetUserFollowedCurrent = await Follow.findOne({
+        where: { follower_id: targetUserId, following_id: currentUserId },
+      });
+
+      // Xóa follow relationships
       await Follow.destroy({
         where: {
           [Op.or]: [
@@ -829,6 +856,27 @@ const UserService = {
           ],
         },
       });
+
+      // Cập nhật follower/following counts
+      // Nếu currentUser đã follow targetUser -> giảm counts
+      if (currentUserFollowedTarget) {
+        await User.decrement("following_count", {
+          where: { user_id: currentUserId },
+        });
+        await User.decrement("follower_count", {
+          where: { user_id: targetUserId },
+        });
+      }
+
+      // Nếu targetUser đã follow currentUser -> giảm counts
+      if (targetUserFollowedCurrent) {
+        await User.decrement("following_count", {
+          where: { user_id: targetUserId },
+        });
+        await User.decrement("follower_count", {
+          where: { user_id: currentUserId },
+        });
+      }
 
       return { isBlocked: true };
     }

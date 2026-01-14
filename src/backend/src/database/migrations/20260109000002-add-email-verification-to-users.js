@@ -3,12 +3,8 @@
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.addColumn("users", "email_verified", {
-      type: Sequelize.BOOLEAN,
-      defaultValue: false,
-      allowNull: false,
-      comment: "Indicates if the user email has been verified",
-    });
+    // Note: email_verified column removed - now using is_verified for all verification
+    // This migration kept for historical reference only
 
     await queryInterface.addColumn("users", "otp_code", {
       type: Sequelize.STRING(6),
@@ -25,13 +21,12 @@ module.exports = {
     // Auto-verify Google users since they already verified with Google
     await queryInterface.sequelize.query(`
       UPDATE users 
-      SET email_verified = true 
+      SET is_verified = true 
       WHERE type = 'google'
     `);
   },
 
   async down(queryInterface, Sequelize) {
-    await queryInterface.removeColumn("users", "email_verified");
     await queryInterface.removeColumn("users", "otp_code");
     await queryInterface.removeColumn("users", "otp_expires");
   },
