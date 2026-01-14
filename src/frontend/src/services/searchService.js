@@ -45,7 +45,7 @@ export const searchService = {
   deleteSearchHistory: async (query) => {
     try {
       const response = await axiosClient.delete('/search/history', {
-        params: { query },
+        params: { search_text: query },
       });
       return response.data;
     } catch (error) {
