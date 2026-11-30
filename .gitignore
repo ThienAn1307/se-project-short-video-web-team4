@@ -64,3 +64,9 @@ src/backend/cleanup-*.js
 # Temporary files
 *.txt
 *.json
+
+# Environment files: never commit real secrets
+.env
+.env.*
+!.env.example
+.test-token.txt
