@@ -83,7 +83,12 @@ const startServer = async () => {
   // Setup model associations before syncing
   setupAssociations();
 
-  await sequelize.sync({ alter: true }); // Sync models to DB
+  // Dev convenience only: in production the schema is managed by migrations
+  // (npm run db:migrate). alter:true issues ALTER TABLE on every start, which can
+  // change data unreviewed and emits statements TiDB Cloud does not support.
+  if (process.env.NODE_ENV !== "production") {
+    await sequelize.sync({ alter: true }); // Sync models to DB
+  }
 
   // Verify Cloudinary configuration
   const { verifyCloudinaryConfig } = require("./config/cloudinary");
