@@ -34,6 +34,10 @@ export default function GoogleLoginButton() {
     alert("Đăng nhập Google thất bại");
   };
 
+  // Google sign-in is optional: without a client ID there is no
+  // GoogleOAuthProvider above us, so rendering <GoogleLogin> would crash.
+  if (!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) return null;
+
   return (
     <div className="w-full">
       <GoogleLogin
