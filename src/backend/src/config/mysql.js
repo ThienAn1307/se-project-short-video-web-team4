@@ -1,6 +1,12 @@
 const { Sequelize } = require("sequelize");
 require("dotenv").config();
 
+// Managed MySQL hosts (e.g. TiDB Cloud) require TLS. Enable with DB_SSL=true.
+const sslOptions =
+  process.env.DB_SSL === "true"
+    ? { dialectOptions: { ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true } } }
+    : {};
+
 const sequelize = new Sequelize(
   process.env.DB_NAME,
   process.env.DB_USER,
@@ -10,6 +16,7 @@ const sequelize = new Sequelize(
     port: process.env.DB_PORT || 3306,
     dialect: process.env.DB_DIALECT || "mysql",
     logging: false,
+    ...sslOptions,
   }
 );
 
