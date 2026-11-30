@@ -1,4 +1,5 @@
 "use client";
+import { SOCKET_URL } from "@/lib/config";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import { formatDistanceToNow } from "date-fns";
@@ -104,7 +105,7 @@ export function NotificationProvider({ children }) {
 
   useEffect(() => {
     if (isLoggedIn && user) {
-      const socketUrl = "http://localhost:5000"; 
+      const socketUrl = SOCKET_URL; 
       
       socketRef.current = io(socketUrl, {
         auth: { token: localStorage.getItem("accessToken") },

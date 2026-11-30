@@ -1,4 +1,5 @@
 "use client";
+import { SOCKET_URL } from "@/lib/config";
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import ConversationList from '../../../components/messages/ConversationList';
@@ -8,7 +9,6 @@ import { userService } from '../../../services/userService';
 import { useMessage } from '../../../context/MessageContext';
 import io from 'socket.io-client';
 
-const SOCKET_URL = "http://localhost:5000"; 
 
 function MessagesContent() {
     const router = useRouter();

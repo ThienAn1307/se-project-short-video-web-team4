@@ -1,4 +1,5 @@
 "use client";
+import { API_URL } from "@/lib/config";
 import { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
@@ -42,7 +43,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = async ({ username, password }) => {
-    const res = await fetch("http://localhost:5000/api/auth/login", {
+    const res = await fetch(`${API_URL}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),

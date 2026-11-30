@@ -1,4 +1,5 @@
 "use client";
+import { SOCKET_URL } from "@/lib/config";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
@@ -7,7 +8,6 @@ import { userService } from "../services/userService";
 
 const MessageContext = createContext();
 
-const SOCKET_URL = "http://localhost:5000";
 
 export function MessageProvider({ children }) {
   const { user, isLoggedIn } = useAuth();

@@ -1,5 +1,6 @@
 // export default function Page() { return <h1>Login</h1> }
 "use client";
+import { API_URL } from "@/lib/config";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,7 +41,7 @@ export default function Page() {
 
     try {
       // Gọi API: Chỉ gửi username và password
-      const res = await fetch("http://localhost:5000/api/auth/register", {
+      const res = await fetch(`${API_URL}/auth/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

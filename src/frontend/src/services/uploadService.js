@@ -1,9 +1,10 @@
 // src/frontend/src/services/uploadService.js
 
+import { API_URL } from "@/lib/config";
 import axios from "axios";
 
 // Base URL cho upload API - dùng chung với API chính
-const uploadBaseURL = "http://localhost:5000/api";
+const uploadBaseURL = API_URL;
 
 // Tạo axios instance riêng cho upload
 // NOTE: Không set Content-Type ở đây vì khi upload file với FormData,

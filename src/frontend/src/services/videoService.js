@@ -1,7 +1,7 @@
-const API_URL = "http://localhost:5000/api";
-const POSTS_URL = "http://localhost:5000/api/posts";
-const INTERACTIONS_URL = "http://localhost:5000/api/interactions";
-const DISCOVER_URL = "http://localhost:5000/api/discover";
+import { API_URL } from "@/lib/config";
+const POSTS_URL = `${API_URL}/posts`;
+const INTERACTIONS_URL = `${API_URL}/interactions`;
+const DISCOVER_URL = `${API_URL}/discover`;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("accessToken");
