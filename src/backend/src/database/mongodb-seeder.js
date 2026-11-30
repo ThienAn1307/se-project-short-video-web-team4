@@ -14,9 +14,14 @@ async function seedMongoDB() {
     console.log("📦 Connecting to MySQL...");
     mysqlConnection = await mysql.createConnection({
       host: process.env.DB_HOST || "localhost",
+      port: process.env.DB_PORT || 3306,
       user: process.env.DB_USER || "root",
       password: process.env.DB_PASS,
       database: process.env.DB_NAME || "short_video_db",
+      // Same TLS switch as the Sequelize configs (needed for TiDB Cloud)
+      ...(process.env.DB_SSL === "true" && {
+        ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true },
+      }),
     });
     console.log("✅ MySQL connected");
 
